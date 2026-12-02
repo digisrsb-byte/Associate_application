@@ -19,7 +19,7 @@ import {
   SPREADSHEET_EXTENSIONS,
   type SpreadsheetExtension,
 } from '../import/spreadsheetFormats.ts';
-import { ExcelImportWizard } from './ExcelImportWizard.tsx';
+import { DirectExcelImport } from './DirectExcelImport.tsx';
 
 type Tab = 'export' | 'import';
 type Domain = MainSection;
@@ -380,10 +380,7 @@ export function DataTransferModal({
           )}
 
           {tab === 'import' && (
-            <ExcelImportWizard
-              initialDomain={domain}
-              onImported={onImported}
-            />
+            <DirectExcelImport domain={domain} onImported={onImported} />
           )}
         </div>
       </div>

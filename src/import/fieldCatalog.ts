@@ -31,7 +31,16 @@ export const IT_FIELDS: FieldDef[] = [
     key: 'phone',
     label: 'Mobile / Phone',
     required: false,
-    aliases: ['mobile', 'mobile (primary)', 'phone', 'primary mobile'],
+    aliases: [
+      'mobile',
+      'mobile (primary)',
+      'phone',
+      'primary mobile',
+      'mob no',
+      'mob. no',
+      'mobile no',
+      'mobile number',
+    ],
   },
   {
     key: 'otherMobiles',
@@ -55,7 +64,7 @@ export const IT_FIELDS: FieldDef[] = [
     key: 'fees',
     label: 'Fees / Amount Billed',
     required: false,
-    aliases: ['amount billed', 'fees', 'fee', 'billed'],
+    aliases: ['amount billed', 'fees', 'fee', 'billed', 'amount'],
   },
   {
     key: 'received',
@@ -73,13 +82,25 @@ export const IT_FIELDS: FieldDef[] = [
     key: 'paymentType',
     label: 'Payment Mode',
     required: false,
-    aliases: ['payment mode', 'payment type', 'mode'],
+    aliases: [
+      'payment mode',
+      'payment type',
+      'mode',
+      'bank/cash',
+      'bank / cash',
+      'bank cash',
+    ],
   },
   {
     key: 'paymentReceiveDate',
     label: 'Payment Date',
     required: false,
-    aliases: ['payment date', 'payment receive date', 'received date'],
+    aliases: [
+      'payment date',
+      'payment receive date',
+      'received date',
+      'date',
+    ],
   },
 ];
 
