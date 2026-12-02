@@ -14,7 +14,7 @@ import type {
   OthersWorkParticular,
   OthersWorkRecord,
 } from './src/types/ledger.ts';
-import { OTHERS_WORK_PARTICULARS, PAYMENT_TYPES } from './src/types/ledger.ts';
+import { PAYMENT_TYPES } from './src/types/ledger.ts';
 import {
   computeGstFilingOutstanding,
   computeGstFilingReceived,
@@ -648,11 +648,9 @@ function createInitialLedger(): LedgerState {
 }
 
 function sanitizeOthersWorkParticular(value: unknown): OthersWorkParticular | null {
-  const raw = String(value || '').trim();
-  if ((OTHERS_WORK_PARTICULARS as readonly string[]).includes(raw)) {
-    return raw as OthersWorkParticular;
-  }
-  return null;
+  const raw = String(value || '').trim().replace(/\s+/g, ' ');
+  if (!raw || raw.length > 120) return null;
+  return raw;
 }
 
 function sanitizeOthersWorkRecord(
@@ -661,10 +659,10 @@ function sanitizeOthersWorkRecord(
 ): OthersWorkRecord {
   const particular =
     sanitizeOthersWorkParticular(input.particular) ||
-    existing?.particular ||
+    sanitizeOthersWorkParticular(existing?.particular) ||
     null;
   if (!particular) {
-    throw new BusinessRouteError(400, 'Particular must be GST, Shot, or Con.');
+    throw new BusinessRouteError(400, 'Enter a particular (max 120 characters).');
   }
   const phone = String(input.phone ?? existing?.phone ?? '').trim();
   const email = String(input.email ?? existing?.email ?? '').trim().toLowerCase();

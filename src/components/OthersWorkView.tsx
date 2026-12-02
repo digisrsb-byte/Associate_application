@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { OthersWorkParticular, OthersWorkRecord } from '../types/ledger.ts';
-import { OTHERS_WORK_PARTICULARS } from '../types/ledger.ts';
 import { formatCurrency } from '../utils/ledgerUtils.ts';
-import { LimeSelect } from './LimeSelect.tsx';
 import {
   FIELD_LABEL_CLASS,
   MODAL_MONO_INPUT_CLASS,
@@ -42,7 +40,7 @@ type FormState = {
 };
 
 const emptyForm = (): FormState => ({
-  particular: 'GST',
+  particular: '',
   phone: '',
   email: '',
   date: new Date().toISOString().slice(0, 10),
@@ -118,6 +116,15 @@ export function OthersWorkView({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const particular = form.particular.trim();
+    if (!particular) {
+      setError('Enter a particular.');
+      return;
+    }
+    if (particular.length > 120) {
+      setError('Particular must be 120 characters or less.');
+      return;
+    }
     const email = form.email.trim().toLowerCase();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError('Enter a valid email address.');
@@ -127,7 +134,7 @@ export function OthersWorkView({
     try {
       await onSave({
         id: editingId || undefined,
-        particular: form.particular,
+        particular,
         phone: form.phone.trim(),
         email,
         date: form.date.trim(),
@@ -209,17 +216,21 @@ export function OthersWorkView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className={FIELD_LABEL_CLASS}>Particular</label>
-              <LimeSelect
+              <label className={FIELD_LABEL_CLASS} htmlFor="ow-particular">
+                Particular
+              </label>
+              <input
+                id="ow-particular"
+                type="text"
                 value={form.particular}
-                onChange={(v) =>
-                  setForm((f) => ({
-                    ...f,
-                    particular: v as OthersWorkParticular,
-                  }))
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, particular: e.target.value }))
                 }
-                options={[...OTHERS_WORK_PARTICULARS]}
-                ariaLabel="Particular"
+                className={MODAL_TEXT_INPUT_CLASS}
+                placeholder="Type particular"
+                maxLength={120}
+                required
+                autoComplete="off"
               />
             </div>
             <div>

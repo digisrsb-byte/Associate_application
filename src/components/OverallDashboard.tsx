@@ -486,11 +486,12 @@ export function OverallDashboard({
   const othersTotals = useMemo(() => {
     let paid = 0;
     let pending = 0;
-    const byParticular: Record<string, number> = { GST: 0, Shot: 0, Con: 0 };
+    const byParticular: Record<string, number> = {};
     for (const row of othersWorks) {
       paid += Math.max(0, Number(row.paymentPaid) || 0);
       pending += Math.max(0, Number(row.pending) || 0);
-      byParticular[row.particular] = (byParticular[row.particular] || 0) + 1;
+      const key = String(row.particular || '').trim() || '—';
+      byParticular[key] = (byParticular[key] || 0) + 1;
     }
     return {
       count: othersWorks.length,
@@ -1616,12 +1617,10 @@ export function OverallDashboard({
           </div>
           <div className="rounded-[13px] bg-[var(--frost-100)] px-3 py-2.5">
             <small className="text-[12.5px] text-[var(--muted)]">
-              GST / Shot / Con
+              Particulars
             </small>
             <b className="block text-[17px] mt-0.5 tabular-nums">
-              {othersTotals.byParticular.GST || 0}/
-              {othersTotals.byParticular.Shot || 0}/
-              {othersTotals.byParticular.Con || 0}
+              {Object.keys(othersTotals.byParticular).length}
             </b>
           </div>
         </div>

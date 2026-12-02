@@ -16,7 +16,6 @@ import type {
   OthersWorkParticular,
   OthersWorkRecord,
 } from '../types/ledger.ts';
-import { OTHERS_WORK_PARTICULARS } from '../types/ledger.ts';
 import type { DbPool } from '../db/passwordResetStore.ts';
 
 function num(v: unknown): number {
@@ -141,11 +140,7 @@ function mapPaymentRow(row: Record<string, unknown>): GstPaymentEntry {
 }
 
 function mapOthersWorkParticular(value: unknown): OthersWorkParticular {
-  const raw = str(value);
-  if ((OTHERS_WORK_PARTICULARS as readonly string[]).includes(raw)) {
-    return raw as OthersWorkParticular;
-  }
-  return 'GST';
+  return str(value).trim().replace(/\s+/g, ' ').slice(0, 120);
 }
 
 function mapOthersWorkRow(row: Record<string, unknown>): OthersWorkRecord {

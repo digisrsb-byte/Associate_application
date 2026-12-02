@@ -96,8 +96,8 @@ export interface GstClientRecord {
   updatedAt: string;
 }
 
-export const OTHERS_WORK_PARTICULARS = ['GST', 'Shot', 'Con'] as const;
-export type OthersWorkParticular = (typeof OTHERS_WORK_PARTICULARS)[number];
+/** Free-text work label entered by the user (not a fixed enum). */
+export type OthersWorkParticular = string;
 
 export interface OthersWorkRecord {
   id: string;
