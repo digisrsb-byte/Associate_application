@@ -338,7 +338,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                       onChange={(e) => setEmail(e.target.value)}
                       onFocus={() => setFocused('email')}
                       onBlur={() => setFocused(null)}
-                      placeholder="admin@srsbassociate.com"
+                      placeholder="owner@example.com"
                       className={fieldClass}
                     />
                   </motion.div>
@@ -787,7 +787,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     onChange={(e) => setEmail(e.target.value)}
                     onFocus={() => setFocused('email')}
                     onBlur={() => setFocused(null)}
-                    placeholder="admin@srsbassociate.com"
+                    placeholder="owner@example.com"
                     className="w-full rounded-2xl border border-[var(--line)] bg-[var(--frost-100)] px-4 py-4 text-base text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)]/70 focus:border-[var(--blue-500)] focus:bg-white"
                   />
                 </motion.div>

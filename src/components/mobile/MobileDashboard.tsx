@@ -6,7 +6,11 @@ import {
   Plus,
   Users,
 } from 'lucide-react';
-import type { ClientRecord, GstClientRecord } from '../../types/ledger.ts';
+import type {
+  ClientRecord,
+  GstClientRecord,
+  OthersWorkRecord,
+} from '../../types/ledger.ts';
 import {
   computeGstClientTotals,
   formatCurrency,
@@ -22,11 +26,13 @@ interface MobileDashboardProps {
   assessmentYears: string[];
   gstClients: GstClientRecord[];
   gstMonths: string[];
+  othersWorks?: OthersWorkRecord[];
   onAddClient: () => void;
   onAddCompany: () => void;
   onExportCsv: () => void;
   onOpenItAllData: () => void;
   onOpenGstAllData: () => void;
+  onOpenOthersWork?: () => void;
 }
 
 function inr(n: number): string {
@@ -38,11 +44,13 @@ export function MobileDashboard({
   assessmentYears,
   gstClients,
   gstMonths,
+  othersWorks = [],
   onAddClient,
   onAddCompany,
   onExportCsv,
   onOpenItAllData,
   onOpenGstAllData,
+  onOpenOthersWork,
 }: MobileDashboardProps) {
   const itSummary = useMemo(
     () => computeYearSummary(itClients, assessmentYears),
@@ -72,6 +80,15 @@ export function MobileDashboard({
     itSummary.totalOutstanding + gstCompanyWide.totalOutstanding;
   const collectionPct =
     totalBilled > 0 ? Math.min(100, (totalReceived / totalBilled) * 100) : 0;
+
+  const othersPaid = othersWorks.reduce(
+    (s, r) => s + Math.max(0, Number(r.paymentPaid) || 0),
+    0
+  );
+  const othersPending = othersWorks.reduce(
+    (s, r) => s + Math.max(0, Number(r.pending) || 0),
+    0
+  );
 
   const recentIt = useMemo(() => {
     return [...itSummary.rows]
@@ -239,6 +256,32 @@ export function MobileDashboard({
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-[var(--line)] bg-[var(--card)] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[var(--line)] flex items-center justify-between">
+          <h2 className="text-sm font-bold text-[var(--ink)]">Others Work</h2>
+          {onOpenOthersWork ? (
+            <button
+              type="button"
+              onClick={onOpenOthersWork}
+              className="inline-flex min-h-9 items-center gap-1 text-[11px] font-bold text-[var(--navy-900)] cursor-pointer"
+            >
+              Open <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          ) : null}
+        </div>
+        <div className="px-4 py-3 flex items-center justify-between gap-3">
+          <div>
+            <p className="font-mono text-xs font-bold text-[var(--ink)]">
+              {othersWorks.length}{' '}
+              {othersWorks.length === 1 ? 'entry' : 'entries'}
+            </p>
+            <p className="text-[11px] text-[var(--muted)] mt-0.5">
+              Paid {inr(othersPaid)} · Pending {inr(othersPending)}
+            </p>
+          </div>
+        </div>
       </section>
 
       <section className="grid grid-cols-1 gap-2">

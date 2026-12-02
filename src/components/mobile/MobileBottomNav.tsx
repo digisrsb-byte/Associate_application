@@ -26,6 +26,7 @@ function resolveActive(
 ): MobileNavTab {
   if (moreOpen) return 'more';
   if (activeTab === 'year-summary') return 'dashboard';
+  if (activeTab === 'others-work') return 'more';
   if (mainSection === 'gst') return 'gst';
   return 'it';
 }

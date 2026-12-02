@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Upload } from 'lucide-react';
 import type { LedgerState, MainSection } from '../types/ledger.ts';
+import {
+  isSupportedSpreadsheetFilename,
+  SPREADSHEET_EXTENSIONS,
+  SPREADSHEET_FILE_ACCEPT,
+} from '../import/spreadsheetFormats.ts';
 
 type Domain = MainSection;
 
@@ -175,8 +180,10 @@ export function ExcelImportWizard({
       setBusy(true);
       setError(null);
       try {
-        if (!/\.xlsx$/i.test(file.name)) {
-          setError('Only .xlsx files are supported.');
+        if (!isSupportedSpreadsheetFilename(file.name)) {
+          setError(
+            `Unsupported file type. Supported: ${SPREADSHEET_EXTENSIONS.map((e) => '.' + e).join(', ')}.`
+          );
           return;
         }
         const contentBase64 = await fileToBase64(file);
@@ -398,16 +405,18 @@ export function ExcelImportWizard({
           >
             <Upload className="w-6 h-6 mx-auto text-[var(--blue-500)] mb-2" />
             <p className="text-sm font-semibold text-[var(--ink)]">
-              Drop .xlsx here or choose a file
+              Drop a spreadsheet here or choose a file
             </p>
             <p className="text-[11px] text-[var(--muted)] mt-1">
-              .xls is not supported. Macros are never executed.
+              Supports{' '}
+              {SPREADSHEET_EXTENSIONS.map((e) => '.' + e).join(', ')}. Macros
+              are never executed.
             </p>
             <label className="inline-block mt-3 px-4 py-2 text-xs font-bold bg-[var(--card)] border border-[var(--navy-900)] rounded-xl cursor-pointer">
-              Choose .xlsx
+              Choose file
               <input
                 type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept={SPREADSHEET_FILE_ACCEPT}
                 className="hidden"
                 disabled={busy}
                 onChange={(e) => {

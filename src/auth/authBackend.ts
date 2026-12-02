@@ -18,9 +18,17 @@ export type ResolvedAuthBackend = {
   organizationId: string | null;
 };
 
+function isProductionEnv(env: NodeJS.ProcessEnv): boolean {
+  return String(env.NODE_ENV || '')
+    .trim()
+    .toLowerCase() === 'production';
+}
+
 /**
  * Resolve AUTH_BACKEND from env. Does not open a database connection.
  * Throws if postgres is selected without required config.
+ * Production refuses JSON / static auth.json login (fail closed).
+ * Local/dev may still use AUTH_BACKEND=json for single-admin JSON stores.
  */
 export function resolveAuthBackend(
   env: NodeJS.ProcessEnv = process.env
@@ -30,6 +38,11 @@ export function resolveAuthBackend(
     .toLowerCase();
 
   if (!raw || raw === 'json') {
+    if (isProductionEnv(env)) {
+      throw new Error(
+        'Production requires AUTH_BACKEND=postgres. JSON/static auth.json login is not a production fallback.'
+      );
+    }
     return { kind: 'json', organizationId: null };
   }
 

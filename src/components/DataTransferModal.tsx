@@ -14,6 +14,11 @@ import {
   gstExportFilename,
   type GstExportSheetFlags,
 } from '../utils/gstExcelExport.ts';
+import { convertXlsxBlobToFormat } from '../utils/spreadsheetExportFormat.ts';
+import {
+  SPREADSHEET_EXTENSIONS,
+  type SpreadsheetExtension,
+} from '../import/spreadsheetFormats.ts';
 import { ExcelImportWizard } from './ExcelImportWizard.tsx';
 
 type Tab = 'export' | 'import';
@@ -67,6 +72,8 @@ export function DataTransferModal({
   const [exporting, setExporting] = useState(false);
   const [exportNote, setExportNote] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exportFormat, setExportFormat] =
+    useState<SpreadsheetExtension>('xlsx');
 
   const filingCount = useMemo(() => countFilings(ledger), [ledger]);
   const gstFilingCount = useMemo(() => countGstFilings(ledger), [ledger]);
@@ -127,7 +134,12 @@ export function DataTransferModal({
     try {
       if (domain === 'gst') {
         const blob = await buildGstWorkbookBlob(ledger, gstExportFlags);
-        downloadBlob(blob, gstExportFilename(ledger));
+        const converted = await convertXlsxBlobToFormat(
+          blob,
+          exportFormat,
+          gstExportFilename(ledger)
+        );
+        downloadBlob(converted.blob, converted.filename);
       } else {
         const { blob, forcedSheets } = await buildWorkbookBlob(
           ledger,
@@ -138,7 +150,12 @@ export function DataTransferModal({
             `Also included required sheet(s): ${forcedSheets.join(', ')} (referenced by selected summaries).`
           );
         }
-        downloadBlob(blob, exportFilename(ledger));
+        const converted = await convertXlsxBlobToFormat(
+          blob,
+          exportFormat,
+          exportFilename(ledger)
+        );
+        downloadBlob(converted.blob, converted.filename);
       }
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Export failed.');
@@ -153,10 +170,20 @@ export function DataTransferModal({
     try {
       if (domain === 'gst') {
         const blob = await buildGstImportTemplateBlob(ledger.gstMonths);
-        downloadBlob(blob, 'GST_Filing_Master_Report_Import_Template.xlsx');
+        const converted = await convertXlsxBlobToFormat(
+          blob,
+          exportFormat,
+          'GST_Filing_Master_Report_Import_Template.xlsx'
+        );
+        downloadBlob(converted.blob, converted.filename);
       } else {
         const blob = await buildImportTemplateBlob(ledger.assessmentYears);
-        downloadBlob(blob, 'Filing_Master_Report_Import_Template.xlsx');
+        const converted = await convertXlsxBlobToFormat(
+          blob,
+          exportFormat,
+          'Filing_Master_Report_Import_Template.xlsx'
+        );
+        downloadBlob(converted.blob, converted.filename);
       }
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Template failed.');
@@ -304,6 +331,22 @@ export function DataTransferModal({
                       </label>
                     ))}
               </div>
+              <label className="flex flex-col gap-1 text-xs text-[var(--ink)] max-w-xs">
+                <span className="font-semibold">Export file format</span>
+                <select
+                  className="rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs"
+                  value={exportFormat}
+                  onChange={(e) =>
+                    setExportFormat(e.target.value as SpreadsheetExtension)
+                  }
+                >
+                  {SPREADSHEET_EXTENSIONS.map((ext) => (
+                    <option key={ext} value={ext}>
+                      .{ext}
+                    </option>
+                  ))}
+                </select>
+              </label>
               {exportNote && (
                 <p className="text-xs text-[var(--muted)]">{exportNote}</p>
               )}
@@ -322,7 +365,7 @@ export function DataTransferModal({
                   ) : (
                     <Download className="w-3.5 h-3.5" />
                   )}
-                  Download Excel (.xlsx)
+                  Download (.{exportFormat})
                 </button>
                 <button
                   type="button"

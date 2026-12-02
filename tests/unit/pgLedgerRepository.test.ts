@@ -32,6 +32,7 @@ function createOrgStore() {
     gst_companies: [] as Row[],
     gst_filings: [] as Row[],
     gst_payments: [] as Row[],
+    others_works: [] as Row[],
   };
 
   function scoped(table: keyof typeof store, orgId: string) {
@@ -64,6 +65,10 @@ function createOrgStore() {
       ...scoped('gst_payments', orgId).map(
         (r) =>
           `gp:${r.id}:${r.gst_company_id}:${r.month}:${r.amount}:${r.payment_date}:${r.payment_mode}:${r.reference ?? ''}:${r.idempotency_key ?? ''}:${r.created_at}:${r.updated_at ?? ''}`
+      ),
+      ...scoped('others_works', orgId).map(
+        (r) =>
+          `ow:${r.id}:${r.particular}:${r.phone}:${r.email}:${r.work_date}:${r.work_time}:${r.payment_paid}:${r.pending}:${r.updated_at}`
       ),
     ].sort();
     return parts.join('|');
@@ -170,6 +175,15 @@ function createOrgStore() {
           });
           return { rowCount: rows.length, rows };
         }
+        if (/FROM others_works/i.test(sql) && /SELECT id, particular/i.test(sql)) {
+          const orgId = String(v[0]);
+          const rows = [...scoped('others_works', orgId)].sort((a, b) => {
+            const byCreated = String(b.created_at).localeCompare(String(a.created_at));
+            if (byCreated !== 0) return byCreated;
+            return String(a.id).localeCompare(String(b.id));
+          });
+          return { rowCount: rows.length, rows };
+        }
 
         if (/INSERT INTO assessment_years/i.test(sql)) {
           store.assessment_years.push({
@@ -263,6 +277,22 @@ function createOrgStore() {
           });
           return { rowCount: 1, rows: [] };
         }
+        if (/INSERT INTO others_works/i.test(sql)) {
+          store.others_works.push({
+            id: String(v[0]),
+            organization_id: String(v[1]),
+            particular: String(v[2]),
+            phone: String(v[3]),
+            email: String(v[4]),
+            work_date: String(v[5]),
+            work_time: String(v[6]),
+            payment_paid: Number(v[7]),
+            pending: Number(v[8]),
+            created_at: String(v[9]),
+            updated_at: String(v[10]),
+          });
+          return { rowCount: 1, rows: [] };
+        }
 
         throw new Error(`Unhandled mock SQL: ${sql.slice(0, 120)}`);
       }),
@@ -327,6 +357,7 @@ function sampleLedger(overrides?: Partial<LedgerState>): LedgerState {
         updatedAt: '2025-01-02T00:00:00.000Z',
       },
     ],
+    othersWorks: [],
     ...overrides,
   };
 }

@@ -300,10 +300,10 @@ function assertFileSize(file: File) {
 
 async function loadWorkbook(file: File): Promise<ExcelJS.Workbook> {
   assertFileSize(file);
-  const buf = await file.arrayBuffer();
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buf);
-  return wb;
+  const { loadWorkbookFromImportBuffer } = await import(
+    '../import/loadSpreadsheetBuffer.ts'
+  );
+  return loadWorkbookFromImportBuffer(await file.arrayBuffer(), file.name);
 }
 
 function countDataRows(sheet: ExcelJS.Worksheet): number {

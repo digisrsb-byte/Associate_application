@@ -1,4 +1,5 @@
 import {
+  Briefcase,
   Building2,
   Download,
   FileSpreadsheet,
@@ -17,6 +18,7 @@ interface MobileMoreSheetProps {
   mainSection: MainSection;
   userEmail: string | null;
   onGoTab: (section: MainSection, tab: SheetTab) => void;
+  onOpenOthersWork?: () => void;
   onOpenDataTransfer: () => void;
   onExportCsv: () => void;
   onLogout: () => void;
@@ -28,6 +30,7 @@ export function MobileMoreSheet({
   mainSection,
   userEmail,
   onGoTab,
+  onOpenOthersWork,
   onOpenDataTransfer,
   onExportCsv,
   onLogout,
@@ -111,6 +114,24 @@ export function MobileMoreSheet({
               />
             </div>
           </section>
+
+          {onOpenOthersWork ? (
+            <section>
+              <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] mb-1.5">
+                Others
+              </p>
+              <div className="rounded-2xl border border-[var(--line)] overflow-hidden divide-y divide-[var(--line)]">
+                <MoreRow
+                  icon={Briefcase}
+                  label="Others Work"
+                  onClick={() => {
+                    onOpenOthersWork();
+                    onClose();
+                  }}
+                />
+              </div>
+            </section>
+          ) : null}
 
           <section>
             <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] mb-1.5">

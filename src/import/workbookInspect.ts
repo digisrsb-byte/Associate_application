@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
-import { cellText, looksLikeXlsxBuffer } from './excelCells.ts';
+import { cellText } from './excelCells.ts';
 import type { ImportDomain } from './fieldCatalog.ts';
+import { loadWorkbookFromImportBuffer } from './loadSpreadsheetBuffer.ts';
 
 export type SheetRole =
   | 'all_data'
@@ -65,22 +66,18 @@ export function headingsAt(
 }
 
 export async function loadWorkbookFromBuffer(
-  buf: Buffer
+  buf: Buffer,
+  filename = 'upload.xlsx'
 ): Promise<ExcelJS.Workbook> {
-  if (!looksLikeXlsxBuffer(buf)) {
-    throw new Error('File is not a valid .xlsx workbook (OOXML ZIP).');
-  }
-  const wb = new ExcelJS.Workbook();
-  // ExcelJS typings expect Buffer; runtime accepts Uint8Array/Buffer alike.
-  await wb.xlsx.load(buf as unknown as ExcelJS.Buffer);
-  return wb;
+  return loadWorkbookFromImportBuffer(buf, filename);
 }
 
 export async function inspectWorkbookBuffer(
   buf: Buffer,
-  domain: ImportDomain
+  domain: ImportDomain,
+  filename = 'upload.xlsx'
 ): Promise<{ workbook: ExcelJS.Workbook; inspection: WorkbookInspection }> {
-  const workbook = await loadWorkbookFromBuffer(buf);
+  const workbook = await loadWorkbookFromBuffer(buf, filename);
   const sheets: InspectedSheet[] = [];
 
   for (const sheet of workbook.worksheets) {

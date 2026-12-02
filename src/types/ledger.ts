@@ -96,11 +96,31 @@ export interface GstClientRecord {
   updatedAt: string;
 }
 
+export const OTHERS_WORK_PARTICULARS = ['GST', 'Shot', 'Con'] as const;
+export type OthersWorkParticular = (typeof OTHERS_WORK_PARTICULARS)[number];
+
+export interface OthersWorkRecord {
+  id: string;
+  particular: OthersWorkParticular;
+  phone: string;
+  email: string;
+  /** Calendar date as YYYY-MM-DD. */
+  date: string;
+  /** Local time as HH:mm. */
+  time: string;
+  paymentPaid: number;
+  pending: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface LedgerState {
   assessmentYears: string[];
   clients: ClientRecord[];
   gstMonths: string[];
   gstClients: GstClientRecord[];
+  /** Optional for older backups / fixtures; treat missing as []. */
+  othersWorks?: OthersWorkRecord[];
 }
 
 export interface ClientTotals {

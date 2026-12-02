@@ -11,8 +11,10 @@ import type {
   GstMonthlyFiling,
   GstPaymentEntry,
   LedgerState,
+  OthersWorkParticular,
+  OthersWorkRecord,
 } from './src/types/ledger.ts';
-import { PAYMENT_TYPES } from './src/types/ledger.ts';
+import { OTHERS_WORK_PARTICULARS, PAYMENT_TYPES } from './src/types/ledger.ts';
 import {
   computeGstFilingOutstanding,
   computeGstFilingReceived,
@@ -107,6 +109,10 @@ import {
 import { MAX_IMPORT_FILE_BYTES } from './src/import/excelCells.ts';
 import { fieldsForDomain, type ImportDomain } from './src/import/fieldCatalog.ts';
 import { parseGstSheetWithMapping } from './src/import/gstMappedParse.ts';
+import {
+  isSupportedSpreadsheetFilename,
+  SPREADSHEET_EXTENSIONS,
+} from './src/import/spreadsheetFormats.ts';
 import {
   createImportSession,
   deleteImportSession,
@@ -637,7 +643,82 @@ function createInitialLedger(): LedgerState {
     clients: [],
     gstMonths: [...BASELINE_GST_MONTHS],
     gstClients: [],
+    othersWorks: [],
   };
+}
+
+function sanitizeOthersWorkParticular(value: unknown): OthersWorkParticular | null {
+  const raw = String(value || '').trim();
+  if ((OTHERS_WORK_PARTICULARS as readonly string[]).includes(raw)) {
+    return raw as OthersWorkParticular;
+  }
+  return null;
+}
+
+function sanitizeOthersWorkRecord(
+  input: Partial<OthersWorkRecord> & { id?: string },
+  existing?: OthersWorkRecord
+): OthersWorkRecord {
+  const particular =
+    sanitizeOthersWorkParticular(input.particular) ||
+    existing?.particular ||
+    null;
+  if (!particular) {
+    throw new BusinessRouteError(400, 'Particular must be GST, Shot, or Con.');
+  }
+  const phone = String(input.phone ?? existing?.phone ?? '').trim();
+  const email = String(input.email ?? existing?.email ?? '').trim().toLowerCase();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new BusinessRouteError(400, 'Enter a valid email address.');
+  }
+  const date = String(input.date ?? existing?.date ?? '').trim();
+  const time = String(input.time ?? existing?.time ?? '').trim();
+  const paymentPaid = Math.max(
+    0,
+    Number(input.paymentPaid ?? existing?.paymentPaid ?? 0) || 0
+  );
+  const pending = Math.max(
+    0,
+    Number(input.pending ?? existing?.pending ?? 0) || 0
+  );
+  const now = new Date().toISOString();
+  return {
+    id: existing?.id || input.id || `ow-${crypto.randomUUID().slice(0, 8)}`,
+    particular,
+    phone,
+    email,
+    date,
+    time,
+    paymentPaid,
+    pending,
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+  };
+}
+
+function normalizeOthersWorks(raw: unknown): OthersWorkRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: OthersWorkRecord[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    const rec = row as Partial<OthersWorkRecord>;
+    const particular = sanitizeOthersWorkParticular(rec.particular);
+    const id = String(rec.id || '').trim();
+    if (!particular || !id) continue;
+    out.push({
+      id,
+      particular,
+      phone: String(rec.phone || '').trim(),
+      email: String(rec.email || '').trim().toLowerCase(),
+      date: String(rec.date || '').trim(),
+      time: String(rec.time || '').trim(),
+      paymentPaid: Math.max(0, Number(rec.paymentPaid) || 0),
+      pending: Math.max(0, Number(rec.pending) || 0),
+      createdAt: String(rec.createdAt || new Date().toISOString()),
+      updatedAt: String(rec.updatedAt || rec.createdAt || new Date().toISOString()),
+    });
+  }
+  return out;
 }
 
 function readLedger(): LedgerState {
@@ -686,6 +767,7 @@ function readLedger(): LedgerState {
       clients: Array.isArray(parsed.clients) ? parsed.clients : [],
       gstMonths: sortMonths([...allMonths]),
       gstClients: normalizedGstClients,
+      othersWorks: normalizeOthersWorks(parsed.othersWorks),
     };
 
     const migrateStats = migratePortalPasswordsInState(state);
@@ -897,6 +979,7 @@ function sanitizeLedgerForClient(state: LedgerState): LedgerState {
     clients: state.clients.map((c) => stripPublicSecrets(c) as ClientRecord),
     gstMonths: state.gstMonths,
     gstClients: state.gstClients.map((c) => stripPublicSecrets(c) as GstClientRecord),
+    othersWorks: Array.isArray(state.othersWorks) ? state.othersWorks : [],
   };
 }
 
@@ -1095,6 +1178,7 @@ function normalizeLedgerForPersist(state: LedgerState): LedgerState {
     clients: state.clients.map(persistClient),
     gstMonths: sortMonths([...allMonths]),
     gstClients: (state.gstClients || []).map(persistGst),
+    othersWorks: Array.isArray(state.othersWorks) ? state.othersWorks : [],
   };
 }
 
@@ -2290,9 +2374,9 @@ async function startServer() {
         req.body?.domain === 'gst' ? 'gst' : 'it';
       const filename = String(req.body?.filename || '').trim();
       const contentBase64 = String(req.body?.contentBase64 || '');
-      if (!filename || !/\.xlsx$/i.test(filename)) {
+      if (!filename || !isSupportedSpreadsheetFilename(filename)) {
         res.status(400).json({
-          error: 'Only .xlsx workbooks are supported. .xls files are rejected.',
+          error: `Unsupported spreadsheet type. Supported: ${SPREADSHEET_EXTENSIONS.map((e) => '.' + e).join(', ')}.`,
         });
         return;
       }
@@ -2316,7 +2400,11 @@ async function startServer() {
 
       let inspection;
       try {
-        const loaded = await inspectWorkbookBuffer(buffer, domain);
+        const loaded = await inspectWorkbookBuffer(
+          buffer,
+          domain,
+          path.basename(filename)
+        );
         inspection = loaded.inspection;
       } catch (err) {
         res.status(400).json({
@@ -2401,7 +2489,8 @@ async function startServer() {
       const buffer = readSessionBuffer(session);
       const { workbook, inspection } = await inspectWorkbookBuffer(
         buffer,
-        session.domain
+        session.domain,
+        session.filename
       );
       const sheetMeta = inspection.sheets.find(
         (s) => s.name.trim().toLowerCase() === sheetName.trim().toLowerCase()
@@ -3418,6 +3507,61 @@ async function startServer() {
       ledger: saved,
     });
   } catch (err) { next(err); }
+  });
+
+  app.post('/api/others-work', async (req, res, next) => {
+    try {
+      let created: OthersWorkRecord | null = null;
+      const saved = await mutateBusinessLedger((state) => {
+        if (!Array.isArray(state.othersWorks)) state.othersWorks = [];
+        const record = sanitizeOthersWorkRecord(req.body || {});
+        state.othersWorks.unshift(record);
+        created = record;
+        return state;
+      });
+      res.status(201).json({ record: created, ledger: saved });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put('/api/others-work/:id', async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      let updated: OthersWorkRecord | null = null;
+      const saved = await mutateBusinessLedger((state) => {
+        if (!Array.isArray(state.othersWorks)) state.othersWorks = [];
+        const index = state.othersWorks.findIndex((row) => row.id === id);
+        if (index === -1) {
+          throw new BusinessRouteError(404, 'Others Work entry not found.');
+        }
+        const next = sanitizeOthersWorkRecord(req.body || {}, state.othersWorks[index]);
+        state.othersWorks[index] = next;
+        updated = next;
+        return state;
+      });
+      res.json({ record: updated, ledger: saved });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.delete('/api/others-work/:id', async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const saved = await mutateBusinessLedger((state) => {
+        if (!Array.isArray(state.othersWorks)) state.othersWorks = [];
+        const next = state.othersWorks.filter((row) => row.id !== id);
+        if (next.length === state.othersWorks.length) {
+          throw new BusinessRouteError(404, 'Others Work entry not found.');
+        }
+        state.othersWorks = next;
+        return state;
+      });
+      res.json(saved);
+    } catch (err) {
+      next(err);
+    }
   });
 
   // Deny HTTP access to on-disk storage trees before Vite / static / SPA fallback

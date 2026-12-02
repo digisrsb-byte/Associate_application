@@ -8,6 +8,7 @@ import type {
   GstMonthlyFiling,
   LedgerState,
   MainSection,
+  OthersWorkRecord,
 } from './types/ledger.ts';
 import type { ItQuickEditFocus } from './types/itUi.ts';
 import {
@@ -52,6 +53,10 @@ import {
 import { MobileHeader, Sidebar, type SheetTab } from './components/Sidebar.tsx';
 import { TopSummaryCards } from './components/TopSummaryCards.tsx';
 import { OverallDashboard } from './components/OverallDashboard.tsx';
+import {
+  OthersWorkView,
+  type OthersWorkSavePayload,
+} from './components/OthersWorkView.tsx';
 import { ClientSummaryView } from './components/ClientSummaryView.tsx';
 import { MobileSummaryView } from './components/MobileSummaryView.tsx';
 import { SimpleClientTable } from './components/SimpleClientTable.tsx';
@@ -90,6 +95,7 @@ export default function App() {
     clients: [],
     gstMonths: [],
     gstClients: [],
+    othersWorks: [],
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -101,6 +107,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [othersWorkAddKey, setOthersWorkAddKey] = useState(0);
   const currentGstFy = useMemo(() => getCurrentGstFinancialYearLabel(), []);
   const [selectedGstFy, setSelectedGstFy] = useState(currentGstFy);
 
@@ -135,6 +142,7 @@ export default function App() {
       clients: [],
       gstMonths: [],
       gstClients: [],
+      othersWorks: [],
     });
   };
 
@@ -154,6 +162,7 @@ export default function App() {
         clients: data.clients || [],
         gstMonths: sortGstMonths(data.gstMonths || []),
         gstClients: data.gstClients || [],
+        othersWorks: Array.isArray(data.othersWorks) ? data.othersWorks : [],
       });
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to load records.');
@@ -683,9 +692,45 @@ export default function App() {
     setLedger(data);
   };
 
+  const handleSaveOthersWork = async (payload: OthersWorkSavePayload) => {
+    const isEdit = Boolean(payload.id);
+    const res = await apiFetch(
+      isEdit
+        ? `/api/others-work/${encodeURIComponent(payload.id!)}`
+        : '/api/others-work',
+      {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
+    );
+    const data = (await res.json()) as {
+      error?: string;
+      ledger?: LedgerState;
+      record?: OthersWorkRecord;
+    };
+    if (!res.ok) throw new Error(data.error || 'Failed to save Others Work.');
+    if (data.ledger) setLedger(data.ledger);
+    showToast('success', isEdit ? 'Others Work updated.' : 'Others Work added.');
+  };
+
+  const handleDeleteOthersWork = async (id: string) => {
+    const res = await apiFetch(`/api/others-work/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to delete Others Work.');
+    setLedger(data);
+    showToast('success', 'Others Work deleted.');
+  };
+
   // ---------- Action & Export Helpers ----------
 
   const openAddPrimaryModal = () => {
+    if (activeTab === 'others-work') {
+      setOthersWorkAddKey((n) => n + 1);
+      return;
+    }
     if (mainSection === 'it') {
       setClientModalOpen(true);
     } else {
@@ -693,7 +738,12 @@ export default function App() {
     }
   };
 
-  const addLabel = mainSection === 'it' ? 'Add Client' : 'Add GST Company';
+  const addLabel =
+    activeTab === 'others-work'
+      ? 'Add Others Work'
+      : mainSection === 'it'
+        ? 'Add Client'
+        : 'Add GST Company';
 
   const handleSectionChange = (nextSection: MainSection) => {
     setMainSection(nextSection);
@@ -777,15 +827,17 @@ export default function App() {
   const viewHeading =
     activeTab === 'year-summary'
       ? 'Dashboard'
-      : activeTab === 'all-data'
-        ? mainSection === 'it'
-          ? 'IT · All Data'
-          : 'GST · All Data'
-        : activeTab === 'client-summary'
+      : activeTab === 'others-work'
+        ? 'Others Work'
+        : activeTab === 'all-data'
           ? mainSection === 'it'
-            ? 'IT · Client Summary'
-            : 'GST · Company Summary'
-          : 'IT · Mobile Summary';
+            ? 'IT · All Data'
+            : 'GST · All Data'
+          : activeTab === 'client-summary'
+            ? mainSection === 'it'
+              ? 'IT · Client Summary'
+              : 'GST · Company Summary'
+            : 'IT · Mobile Summary';
 
   const firstYearLabel = ledger.assessmentYears[0] || 'AY 2019-20';
   const lastYearLabel =
@@ -858,12 +910,12 @@ export default function App() {
       <main className="relative z-0 flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
         <div
           className={`mx-auto w-full py-4 space-y-4 ${
-            activeTab === 'year-summary'
+            activeTab === 'year-summary' || activeTab === 'others-work'
               ? 'max-w-[1280px] px-3 sm:px-4 lg:px-4'
               : 'max-w-[1680px] px-3 sm:px-5 lg:px-5'
           }`}
         >
-        {activeTab !== 'year-summary' && (
+        {activeTab !== 'year-summary' && activeTab !== 'others-work' && (
           <motion.header
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -905,7 +957,7 @@ export default function App() {
           </motion.header>
         )}
 
-        {activeTab !== 'year-summary' && (
+        {activeTab !== 'year-summary' && activeTab !== 'others-work' && (
           <div className="hidden lg:block">
           <TopSummaryCards
             totalClients={
@@ -1047,11 +1099,20 @@ export default function App() {
             assessmentYears={ledger.assessmentYears}
             gstClients={ledger.gstClients}
             gstMonths={overallGstMonths}
+            othersWorks={ledger.othersWorks || []}
             onAddClient={() => setClientModalOpen(true)}
             onAddCompany={() => setGstCompanyModalOpen(true)}
             onExportCsv={handleExportCsv}
             onOpenItAllData={openItAllData}
             onOpenGstAllData={openGstAllData}
+            onOpenOthersWork={() => setActiveTab('others-work')}
+          />
+        ) : activeTab === 'others-work' ? (
+          <OthersWorkView
+            records={ledger.othersWorks || []}
+            addRequestKey={othersWorkAddKey}
+            onSave={handleSaveOthersWork}
+            onDelete={handleDeleteOthersWork}
           />
         ) : mainSection === 'it' ? (
           activeTab === 'all-data' ? (
@@ -1254,6 +1315,7 @@ export default function App() {
           handleSectionChange(section);
           setActiveTab(tab);
         }}
+        onOpenOthersWork={() => setActiveTab('others-work')}
         onOpenDataTransfer={() => setTransferOpen(true)}
         onExportCsv={handleExportCsv}
         onLogout={() => void handleLogout()}

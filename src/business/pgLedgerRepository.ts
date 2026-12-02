@@ -13,7 +13,10 @@ import type {
   GstMonthlyFiling,
   GstPaymentEntry,
   LedgerState,
+  OthersWorkParticular,
+  OthersWorkRecord,
 } from '../types/ledger.ts';
+import { OTHERS_WORK_PARTICULARS } from '../types/ledger.ts';
 import type { DbPool } from '../db/passwordResetStore.ts';
 
 function num(v: unknown): number {
@@ -83,6 +86,11 @@ export async function computeLedgerRevision(
               EXTRACT(EPOCH FROM created_at)::text || ':' ||
               COALESCE(EXTRACT(EPOCH FROM updated_at)::text, '')
          FROM gst_payments WHERE organization_id = $1::uuid
+       UNION ALL
+       SELECT 'ow:' || id || ':' || particular || ':' || phone || ':' || email || ':' ||
+              work_date || ':' || work_time || ':' || payment_paid::text || ':' ||
+              pending::text || ':' || EXTRACT(EPOCH FROM updated_at)::text
+         FROM others_works WHERE organization_id = $1::uuid
      ) parts`,
     [organizationId]
   );
@@ -132,6 +140,29 @@ function mapPaymentRow(row: Record<string, unknown>): GstPaymentEntry {
   return entry;
 }
 
+function mapOthersWorkParticular(value: unknown): OthersWorkParticular {
+  const raw = str(value);
+  if ((OTHERS_WORK_PARTICULARS as readonly string[]).includes(raw)) {
+    return raw as OthersWorkParticular;
+  }
+  return 'GST';
+}
+
+function mapOthersWorkRow(row: Record<string, unknown>): OthersWorkRecord {
+  return {
+    id: str(row.id),
+    particular: mapOthersWorkParticular(row.particular),
+    phone: str(row.phone),
+    email: str(row.email),
+    date: str(row.work_date),
+    time: str(row.work_time),
+    paymentPaid: Math.max(0, num(row.payment_paid)),
+    pending: Math.max(0, num(row.pending)),
+    createdAt: new Date(String(row.created_at)).toISOString(),
+    updatedAt: new Date(String(row.updated_at)).toISOString(),
+  };
+}
+
 function mapLedgerFromRows(args: {
   years: Record<string, unknown>[];
   months: Record<string, unknown>[];
@@ -140,6 +171,7 @@ function mapLedgerFromRows(args: {
   gstCompanies: Record<string, unknown>[];
   gstFilings: Record<string, unknown>[];
   gstPayments: Record<string, unknown>[];
+  othersWorks: Record<string, unknown>[];
 }): LedgerState {
   const filingsByClient = new Map<string, Record<string, FilingRecord>>();
   for (const row of args.itFilings) {
@@ -246,11 +278,14 @@ function mapLedgerFromRows(args: {
     return rec;
   });
 
+  const othersWorks: OthersWorkRecord[] = args.othersWorks.map(mapOthersWorkRow);
+
   return {
     assessmentYears: args.years.map((r) => String(r.label)),
     clients,
     gstMonths: args.months.map((r) => String(r.label)),
     gstClients,
+    othersWorks,
   };
 }
 
@@ -308,6 +343,14 @@ async function readLedgerRows(
      ORDER BY created_at, id`,
     [organizationId]
   );
+  const othersWorks = await client.query(
+    `SELECT id, particular, phone, email, work_date, work_time,
+            payment_paid, pending, created_at, updated_at
+     FROM others_works
+     WHERE organization_id = $1::uuid
+     ORDER BY created_at DESC, id`,
+    [organizationId]
+  );
 
   return mapLedgerFromRows({
     years: years.rows,
@@ -317,6 +360,7 @@ async function readLedgerRows(
     gstCompanies: gstCompanies.rows,
     gstFilings: gstFilings.rows,
     gstPayments: gstPayments.rows,
+    othersWorks: othersWorks.rows,
   });
 }
 
@@ -369,6 +413,10 @@ async function replaceLedgerRows(
   await client.query(`DELETE FROM it_clients WHERE organization_id = $1::uuid`, [
     organizationId,
   ]);
+  await client.query(
+    `DELETE FROM others_works WHERE organization_id = $1::uuid`,
+    [organizationId]
+  );
   await client.query(`DELETE FROM gst_months WHERE organization_id = $1::uuid`, [
     organizationId,
   ]);
@@ -532,6 +580,35 @@ async function replaceLedgerRows(
         );
       }
     }
+  }
+
+  for (const row of state.othersWorks || []) {
+    const id = String(row?.id || '').trim();
+    if (!id) {
+      throw new Error('Others Work id is required for PostgreSQL persistence.');
+    }
+    await client.query(
+      `INSERT INTO others_works (
+         id, organization_id, particular, phone, email, work_date, work_time,
+         payment_paid, pending, created_at, updated_at
+       ) VALUES (
+         $1, $2::uuid, $3, $4, $5, $6, $7, $8, $9,
+         $10::timestamptz, $11::timestamptz
+       )`,
+      [
+        id,
+        organizationId,
+        mapOthersWorkParticular(row.particular),
+        row.phone || '',
+        row.email || '',
+        row.date || '',
+        row.time || '',
+        Math.max(0, Number(row.paymentPaid) || 0),
+        Math.max(0, Number(row.pending) || 0),
+        row.createdAt || new Date().toISOString(),
+        row.updatedAt || new Date().toISOString(),
+      ]
+    );
   }
 }
 

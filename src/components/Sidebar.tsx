@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  Briefcase,
   ChevronDown,
   Download,
   LayoutDashboard,
@@ -15,7 +16,12 @@ import {
 } from 'lucide-react';
 import type { MainSection } from '../types/ledger.ts';
 
-export type SheetTab = 'year-summary' | 'all-data' | 'client-summary' | 'mobile-summary';
+export type SheetTab =
+  | 'year-summary'
+  | 'all-data'
+  | 'client-summary'
+  | 'mobile-summary'
+  | 'others-work';
 
 interface SidebarProps {
   mainSection: MainSection;
@@ -56,17 +62,24 @@ export function Sidebar({
   onLogout,
 }: SidebarProps) {
   const isDashboard = activeTab === 'year-summary';
+  const isOthersWork = activeTab === 'others-work';
   const [openSection, setOpenSection] = useState<MainSection | null>(
-    isDashboard ? null : mainSection
+    isDashboard || isOthersWork ? null : mainSection
   );
 
   useEffect(() => {
-    if (activeTab === 'year-summary') return;
+    if (activeTab === 'year-summary' || activeTab === 'others-work') return;
     setOpenSection(mainSection);
   }, [mainSection, activeTab]);
 
   const goDashboard = () => {
     onTabChange('year-summary');
+    setOpenSection(null);
+    onCloseMobile();
+  };
+
+  const goOthersWork = () => {
+    onTabChange('others-work');
     setOpenSection(null);
     onCloseMobile();
   };
@@ -97,6 +110,7 @@ export function Sidebar({
     const Icon = item.icon;
     const isActive =
       !isDashboard &&
+      !isOthersWork &&
       item.section === mainSection &&
       activeTab === item.id;
 
@@ -127,7 +141,7 @@ export function Sidebar({
     items: NavItem[]
   ) => {
     const isOpen = openSection === section;
-    const sectionActive = !isDashboard && mainSection === section;
+    const sectionActive = !isDashboard && !isOthersWork && mainSection === section;
 
     return (
       <div className="space-y-1">
@@ -159,34 +173,40 @@ export function Sidebar({
   };
 
   const sidebarBody = (
-    <aside className="w-[216px] h-full bg-[var(--navy-900)] text-white flex flex-col justify-between select-none shrink-0 rounded-r-3xl overflow-hidden shadow-card relative z-20">
+    <aside className="w-[240px] h-full bg-side-grad text-white flex flex-col justify-between select-none shrink-0 overflow-hidden relative z-20 border-r border-[var(--sline)]">
       <div className="min-h-0 flex-1 flex flex-col overflow-hidden">
-        <div className="bg-[var(--navy-900)] px-5 pt-5 pb-4 flex flex-col items-center text-center border-b border-white/10 shrink-0">
-          <div className="relative w-[52px] h-[52px] rounded-2xl overflow-hidden bg-[var(--navy-700)] border border-[var(--ice)]/40 shadow-card flex items-center justify-center">
+        <div className="px-5 pt-5 pb-4 flex flex-col items-center text-center border-b border-[var(--sline)] shrink-0">
+          <div className="relative w-14 h-14 rounded-2xl overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,.25)] flex items-center justify-center">
             <img
               src="/srsb-logo.jpg"
               alt="SRSB"
               className="w-full h-full object-cover"
             />
           </div>
-          <h1 className="mt-2.5 font-display text-sm font-bold tracking-wider uppercase text-white">
+          <h1 className="mt-2.5 font-display text-base font-bold tracking-[0.14em] uppercase text-white">
             ASSOCIATE
           </h1>
-          <p className="mt-0.5 text-[11px] text-[var(--sidebar-text)]">IT & GST Ledger</p>
+          <p className="mt-0.5 text-[12px] text-white/75">IT & GST Ledger</p>
         </div>
 
-        <nav className="mt-4 px-3.5 space-y-3 overflow-y-auto min-h-0 flex-1" aria-label="Dashboard navigation">
+        <nav className="mt-4 px-4 space-y-1.5 overflow-y-auto min-h-0 flex-1" aria-label="Dashboard navigation">
           <button
             type="button"
             onClick={goDashboard}
-            className={`w-full flex items-center gap-3 px-4 py-2.5 min-h-[40px] text-xs font-semibold tracking-wide transition-all duration-150 cursor-pointer rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)] ${
+            className={`relative w-full flex items-center gap-2.5 px-3.5 py-3 min-h-[44px] text-[13px] font-extrabold tracking-[0.1em] transition-all duration-150 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)] ${
               isDashboard
-                ? 'bg-white/15 text-white border-2 border-[var(--gold)] shadow-card'
-                : 'text-[var(--sidebar-text)] border-2 border-transparent hover:bg-white/[0.08] hover:text-white'
+                ? 'bg-white/15 text-white border-2 border-[var(--gold)]'
+                : 'text-[var(--sidebar-text)] border-2 border-transparent hover:bg-white/[0.08] hover:text-white hover:translate-x-1'
             }`}
           >
+            {isDashboard && (
+              <span
+                aria-hidden
+                className="absolute left-[-16px] top-[22%] h-[56%] w-[5px] rounded-r-md bg-[var(--gold)] shadow-[0_0_12px_var(--gold)]"
+              />
+            )}
             <LayoutDashboard
-              className={`w-4 h-4 shrink-0 ${
+              className={`w-[18px] h-[18px] shrink-0 ${
                 isDashboard ? 'text-[var(--gold)]' : 'text-[var(--sidebar-text)]'
               }`}
             />
@@ -195,10 +215,33 @@ export function Sidebar({
 
           {renderSectionDropdown('it', 'IT', itItems)}
           {renderSectionDropdown('gst', 'GST', gstItems)}
+
+          <button
+            type="button"
+            onClick={goOthersWork}
+            className={`relative w-full flex items-center gap-2.5 px-3.5 py-3 min-h-[44px] text-[13px] font-extrabold tracking-[0.1em] transition-all duration-150 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)] ${
+              isOthersWork
+                ? 'bg-white/15 text-white border-2 border-[var(--gold)]'
+                : 'text-[var(--sidebar-text)] border-2 border-transparent hover:bg-white/[0.08] hover:text-white hover:translate-x-1'
+            }`}
+          >
+            {isOthersWork && (
+              <span
+                aria-hidden
+                className="absolute left-[-16px] top-[22%] h-[56%] w-[5px] rounded-r-md bg-[var(--gold)] shadow-[0_0_12px_var(--gold)]"
+              />
+            )}
+            <Briefcase
+              className={`w-[18px] h-[18px] shrink-0 ${
+                isOthersWork ? 'text-[var(--gold)]' : 'text-[var(--sidebar-text)]'
+              }`}
+            />
+            <span className="whitespace-nowrap truncate">OTHERS WORK</span>
+          </button>
         </nav>
       </div>
 
-      <div className="p-4 space-y-2 border-t border-white/10 bg-[var(--navy-900)]">
+      <div className="p-4 space-y-2 border-t border-[var(--sline)]">
         <motion.button
           type="button"
           onClick={() => {
@@ -315,9 +358,11 @@ export function MobileHeader({
   const contextLabel =
     activeTab === 'year-summary'
       ? 'Overall'
-      : mainSection === 'it'
-        ? 'IT'
-        : 'GST';
+      : activeTab === 'others-work'
+        ? 'Others Work'
+        : mainSection === 'it'
+          ? 'IT'
+          : 'GST';
 
   return (
     <div className="lg:hidden sticky top-0 z-30 bg-[var(--navy-900)] text-white px-4 py-3 flex items-center justify-between gap-2 shadow-sm pt-[max(0.75rem,env(safe-area-inset-top,0px))]">

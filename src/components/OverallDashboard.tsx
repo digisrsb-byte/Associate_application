@@ -1,6 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import type { ClientRecord, GstClientRecord } from '../types/ledger.ts';
+import type {
+  ClientRecord,
+  GstClientRecord,
+  OthersWorkRecord,
+} from '../types/ledger.ts';
 import {
   computeBalance,
   computeGstClientTotals,
@@ -26,11 +30,13 @@ interface OverallDashboardProps {
   assessmentYears: string[];
   gstClients: GstClientRecord[];
   gstMonths: string[];
+  othersWorks?: OthersWorkRecord[];
   onAddClient: () => void;
   onAddCompany: () => void;
   onExportCsv: () => void;
   onOpenItAllData: () => void;
   onOpenGstAllData: () => void;
+  onOpenOthersWork?: () => void;
 }
 
 function inr(n: number): string {
@@ -255,11 +261,13 @@ export function OverallDashboard({
   assessmentYears,
   gstClients,
   gstMonths,
+  othersWorks = [],
   onAddClient,
   onAddCompany,
   onExportCsv,
   onOpenItAllData,
   onOpenGstAllData,
+  onOpenOthersWork,
 }: OverallDashboardProps) {
   const isCompact = useIsCompactLayout();
   const itSummary = useMemo(
@@ -474,6 +482,24 @@ export function OverallDashboard({
     });
   };
 
+  const othersTotals = useMemo(() => {
+    let paid = 0;
+    let pending = 0;
+    const byParticular: Record<string, number> = { GST: 0, Shot: 0, Con: 0 };
+    for (const row of othersWorks) {
+      paid += Math.max(0, Number(row.paymentPaid) || 0);
+      pending += Math.max(0, Number(row.pending) || 0);
+      byParticular[row.particular] = (byParticular[row.particular] || 0) + 1;
+    }
+    return {
+      count: othersWorks.length,
+      paid,
+      pending,
+      byParticular,
+      recent: othersWorks.slice(0, 5),
+    };
+  }, [othersWorks]);
+
   if (isCompact) {
     return (
       <MobileDashboard
@@ -481,11 +507,13 @@ export function OverallDashboard({
         assessmentYears={assessmentYears}
         gstClients={gstClients}
         gstMonths={gstMonths}
+        othersWorks={othersWorks}
         onAddClient={onAddClient}
         onAddCompany={onAddCompany}
         onExportCsv={onExportCsv}
         onOpenItAllData={onOpenItAllData}
         onOpenGstAllData={onOpenGstAllData}
+        onOpenOthersWork={onOpenOthersWork}
       />
     );
   }
@@ -550,7 +578,7 @@ export function OverallDashboard({
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.12, duration: 0.45 }}
       >
-        <div className="md:col-span-5 relative overflow-hidden rounded-2xl bg-grad-navy text-white p-4 flex justify-between items-center gap-3 shadow-card motion-lift">
+        <div className="md:col-span-5 relative overflow-hidden rounded-[var(--radius-card)] bg-grad-navy text-white p-4 flex justify-between items-center gap-3 shadow-card motion-lift">
           <div
             aria-hidden
             className="absolute w-[160px] h-[160px] rounded-full bg-white/10 -right-12 -top-14"
@@ -604,23 +632,26 @@ export function OverallDashboard({
           </svg>
         </div>
 
-        <div className="md:col-span-4 rounded-2xl bg-grad-soft text-[var(--ink)] p-4 shadow-card ring-1 ring-[var(--navy-900)]/10">
-          <p className="text-xs text-[var(--navy-900)]/70">Still pending</p>
-          <p className="text-[clamp(22px,2.4vw,28px)] font-bold tracking-[-0.02em] tabular-nums text-[var(--navy-900)] leading-tight mt-0.5">
+        <div className="md:col-span-4 rounded-[var(--radius-card)] bg-grad-soft text-[var(--k2ink,#2748b8)] p-4 shadow-card border border-[var(--line)]">
+          <p className="text-xs opacity-85">Still pending</p>
+          <p className="text-[clamp(22px,2.4vw,28px)] font-bold tracking-[-0.02em] tabular-nums leading-tight mt-0.5">
             {kpi.visible ? <CountUp value={totalOutstanding} /> : '₹0'}
           </p>
-          <div className="h-1.5 rounded-full bg-[var(--navy-900)]/15 overflow-hidden mt-2.5">
+          <div className="h-[7px] rounded-full bg-[rgba(127,150,210,.25)] overflow-hidden mt-2.5">
             <i
-              className="block h-full rounded-full bg-[var(--navy-900)] transition-[width] duration-[1400ms] ease-out"
-              style={{ width: kpi.visible ? `${outstandingPct}%` : '0%' }}
+              className="block h-full rounded-full transition-[width] duration-[1400ms] ease-out"
+              style={{
+                width: kpi.visible ? `${outstandingPct}%` : '0%',
+                background: 'linear-gradient(90deg, var(--acc), var(--acc2))',
+              }}
             />
           </div>
-          <p className="text-xs text-[var(--navy-900)]/70 mt-2">
+          <p className="text-xs opacity-85 mt-2">
             {outstandingPct.toFixed(1)}% of billed amount is due
           </p>
         </div>
 
-        <div className="md:col-span-3 rounded-2xl bg-[var(--card)] text-[var(--ink)] p-4 shadow-card">
+        <div className="md:col-span-3 rounded-[var(--radius-card)] bg-[var(--card)] text-[var(--ink)] p-4 shadow-card border border-[var(--line)]">
           <p className="text-xs text-[var(--muted)]">Accounts</p>
           <p className="text-[clamp(22px,2.4vw,28px)] font-bold tracking-[-0.02em] tabular-nums leading-tight mt-0.5">
             {kpi.visible ? <CountUp value={accounts} plain /> : '0'}
@@ -1525,6 +1556,93 @@ export function OverallDashboard({
             Open GST all data →
           </button>
         </div>
+      </section>
+
+      <h3 className="text-[13px] font-semibold text-[var(--muted)] mt-2 mb-0">
+        Others Work
+      </h3>
+      <section className="rounded-[var(--radius-card)] bg-[var(--card)] border border-[var(--line)] shadow-card p-4">
+        <div className="flex flex-wrap justify-between gap-3 items-start">
+          <div>
+            <h2 className="text-base font-semibold tracking-[-0.01em] text-[var(--ink)]">
+              Recent others work
+            </h2>
+            <p className="text-xs text-[var(--muted)] mt-0.5">
+              {othersTotals.count}{' '}
+              {othersTotals.count === 1 ? 'entry' : 'entries'} · paid{' '}
+              {inr(othersTotals.paid)} · pending {inr(othersTotals.pending)}
+            </p>
+          </div>
+          {onOpenOthersWork && (
+            <button
+              type="button"
+              onClick={onOpenOthersWork}
+              className="px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--acc)] text-white border border-[var(--acc)] cursor-pointer"
+            >
+              Open Others Work →
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3.5">
+          <div className="rounded-[13px] bg-[var(--frost-100)] px-3 py-2.5">
+            <small className="text-[12.5px] text-[var(--muted)]">Entries</small>
+            <b className="block text-[17px] mt-0.5 tabular-nums">
+              {othersTotals.count}
+            </b>
+          </div>
+          <div className="rounded-[13px] bg-[var(--frost-100)] px-3 py-2.5">
+            <small className="text-[12.5px] text-[var(--muted)]">Paid</small>
+            <b className="block text-[17px] mt-0.5 tabular-nums text-[var(--success)]">
+              {inr(othersTotals.paid)}
+            </b>
+          </div>
+          <div className="rounded-[13px] bg-[var(--frost-100)] px-3 py-2.5">
+            <small className="text-[12.5px] text-[var(--muted)]">Pending</small>
+            <b className="block text-[17px] mt-0.5 tabular-nums">
+              {inr(othersTotals.pending)}
+            </b>
+          </div>
+          <div className="rounded-[13px] bg-[var(--frost-100)] px-3 py-2.5">
+            <small className="text-[12.5px] text-[var(--muted)]">
+              GST / Shot / Con
+            </small>
+            <b className="block text-[17px] mt-0.5 tabular-nums">
+              {othersTotals.byParticular.GST || 0}/
+              {othersTotals.byParticular.Shot || 0}/
+              {othersTotals.byParticular.Con || 0}
+            </b>
+          </div>
+        </div>
+        {othersTotals.recent.length > 0 ? (
+          <div className="mt-3 space-y-2">
+            {othersTotals.recent.map((row) => (
+              <div
+                key={row.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[13px] bg-[var(--frost-100)] px-3.5 py-2.5"
+              >
+                <div>
+                  <b className="text-[15px] text-[var(--ink)]">{row.particular}</b>
+                  <small className="block text-[12.5px] text-[var(--muted)]">
+                    {[row.date, row.time].filter(Boolean).join(' · ') || 'No date'}
+                    {row.phone ? ` · ${row.phone}` : ''}
+                  </small>
+                </div>
+                <div className="flex gap-2 text-xs font-bold tabular-nums">
+                  <span className="rounded-[10px] bg-[var(--acc)] text-white px-2.5 py-1.5">
+                    Paid {inr(row.paymentPaid)}
+                  </span>
+                  <span className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] px-2.5 py-1.5">
+                    Pending {inr(row.pending)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-[var(--muted)]">
+            No Others Work entries yet.
+          </p>
+        )}
       </section>
 
       {tip ? <DashboardHoverTip tip={tip} /> : null}

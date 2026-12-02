@@ -199,6 +199,23 @@ export function resolveSslMode(urlSslMode, env = process.env) {
 const SSL_REQUIRED_MODES = new Set(['require', 'verify-ca', 'verify-full']);
 
 /**
+ * Remove sslmode from the URL so explicit `ssl` Client options are not overwritten
+ * when pg parses connectionString (sslmode=require currently forces verify-full).
+ * @param {string} connectionString
+ */
+function stripSslQueryParams(connectionString) {
+  try {
+    const u = new URL(connectionString);
+    u.searchParams.delete('sslmode');
+    u.searchParams.delete('ssl-mode');
+    u.searchParams.delete('uselibpqcompat');
+    return u.toString();
+  } catch {
+    return connectionString;
+  }
+}
+
+/**
  * Build node-pg Client/Pool options. Never includes password in thrown messages.
  * @param {string} connectionString
  * @param {{ requireSsl?: boolean, env?: NodeJS.ProcessEnv }} [options]
@@ -209,7 +226,7 @@ export function buildPgClientConfig(connectionString, options = {}) {
   const parsed = parseDatabaseUrl(connectionString);
   const sslMode = resolveSslMode(parsed.sslMode, env);
 
-  /** @type {{ connectionString: string, ssl?: boolean | { rejectUnauthorized: boolean } }} */
+  /** @type {{ connectionString: string, ssl?: boolean | { rejectUnauthorized: boolean, checkServerIdentity?: () => undefined } }} */
   const config = { connectionString };
 
   if (requireSsl) {
@@ -224,7 +241,16 @@ export function buildPgClientConfig(connectionString, options = {}) {
   if (SSL_REQUIRED_MODES.has(sslMode)) {
     // Prefer certificate verification. Managed providers that need custom CAs should
     // use verify-ca/verify-full with NODE_EXTRA_CA_CERTS — never log cert material here.
-    config.ssl = { rejectUnauthorized: true };
+    // Cloud SQL public-IP certs are issued for the instance connection name, not the IP;
+    // set DB_SSL_SKIP_HOSTNAME_CHECK=1 to keep CA verification but skip IP SAN matching.
+    /** @type {{ rejectUnauthorized: boolean, checkServerIdentity?: () => undefined }} */
+    const ssl = { rejectUnauthorized: true };
+    if (String(env.DB_SSL_SKIP_HOSTNAME_CHECK || '').trim() === '1') {
+      ssl.checkServerIdentity = () => undefined;
+    }
+    config.ssl = ssl;
+    // Explicit ssl must win — strip URL sslmode so pg does not replace this object.
+    config.connectionString = stripSslQueryParams(connectionString);
   } else if (sslMode === 'disable') {
     if (requireSsl) {
       throw new Error('Refusing sslmode=disable for a remote authorized target.');

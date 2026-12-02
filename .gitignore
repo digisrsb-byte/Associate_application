@@ -42,3 +42,6 @@ data-e2e/
 /playwright/.cache/
 
 data/ledger.json
+
+# Local PG development owner credentials (never commit)
+data/LOCAL_PG_DEV_OWNERS.txt
