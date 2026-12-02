@@ -98,6 +98,24 @@ describe('desktop urlConfig', () => {
     expect(r.origin).toBe('https://hosted.example.org');
   });
 
+  it('falls back to bundled resources desktop-config.json', () => {
+    const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'assoc-desk-user-'));
+    const resDir = fs.mkdtempSync(path.join(os.tmpdir(), 'assoc-desk-res-'));
+    fs.writeFileSync(
+      path.join(resDir, 'desktop-config.json'),
+      JSON.stringify({ appUrl: 'https://associate-web.example.run.app' }),
+      'utf8'
+    );
+    const r = resolveDesktopAppUrl({
+      packaged: true,
+      env: {},
+      userDataPath: userDir,
+      resourcesPath: resDir,
+    });
+    expect(r.ok).toBe(true);
+    expect(r.origin).toBe('https://associate-web.example.run.app');
+  });
+
   it('isAllowedNavigation restricts to app origin', () => {
     expect(
       isAllowedNavigation(

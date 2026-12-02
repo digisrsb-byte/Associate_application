@@ -56,6 +56,15 @@ function resolveDesktopAppUrl(opts) {
     }
   }
 
+  // Packaged installer default (extraResources/desktop-config.json).
+  if (opts.resourcesPath) {
+    const bundled = path.join(opts.resourcesPath, 'desktop-config.json');
+    const fromBundled = readConfigFile(bundled);
+    if (fromBundled) {
+      sources.push({ source: `file:${bundled}`, value: fromBundled });
+    }
+  }
+
   if (!opts.packaged) {
     const projectExample = path.join(
       __dirname,
@@ -76,6 +85,9 @@ function resolveDesktopAppUrl(opts) {
         userData: userCfg,
         besideExecutable: opts.exeDir
           ? path.join(opts.exeDir, 'desktop-config.json')
+          : null,
+        bundledResources: opts.resourcesPath
+          ? path.join(opts.resourcesPath, 'desktop-config.json')
           : null,
       },
     };

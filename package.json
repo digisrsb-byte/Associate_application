@@ -1,7 +1,7 @@
 {
   "name": "associate-it-gst-ledger",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "ASSOCIATE — IT & GST Filing Ledger desktop and web application",
   "author": "SRSB",
   "type": "module",
@@ -81,9 +81,14 @@
     "files": [
       "electron/**/*",
       "package.json",
+      "desktop-config.json",
       "desktop-config.example.json"
     ],
     "extraResources": [
+      {
+        "from": "desktop-config.json",
+        "to": "desktop-config.json"
+      },
       {
         "from": "desktop-config.example.json",
         "to": "desktop-config.example.json"
