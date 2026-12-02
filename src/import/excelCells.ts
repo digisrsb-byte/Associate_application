@@ -133,6 +133,11 @@ export function normalizeAy(raw: string): string | null {
     const end = m[2].length === 2 ? m[2] : m[2].slice(-2);
     return `AY ${start}-${end}`;
   }
+  // Short ledger headers like "19-20", "24-25"
+  m = s.match(/^(\d{2})\s*[-–]\s*(\d{2})$/);
+  if (m) {
+    return `AY 20${m[1]}-${m[2]}`;
+  }
   return null;
 }
 

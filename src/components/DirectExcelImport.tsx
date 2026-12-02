@@ -11,6 +11,8 @@ import {
   detectGstSheets,
   parseGstAllData,
 } from '../utils/gstExcelImport.ts';
+import { loadWorkbookFromImportBuffer } from '../import/loadSpreadsheetBuffer.ts';
+import { parseWideYearWorkbook } from '../import/parseWideYearSheet.ts';
 
 interface DirectExcelImportProps {
   domain: MainSection;
@@ -38,20 +40,53 @@ async function fileToBase64(file: File): Promise<string> {
   return btoa(binary);
 }
 
-function missingRequiredLabels(
-  missing: string[] | undefined,
-  targetFields: Array<{ key: string; label: string }>
-): string {
-  if (!missing?.length) return 'required columns';
-  const byKey = new Map(targetFields.map((f) => [f.key, f.label]));
-  return missing.map((k) => byKey.get(k) || k).join(', ');
+async function postItClients(
+  clients: unknown[]
+): Promise<{ ledger: LedgerState; report: ImportReport }> {
+  const res = await fetch('/api/import/it', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      mode: 'merge',
+      onConflict: 'update',
+      clients,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Import failed.');
+  return {
+    ledger: data.ledger as LedgerState,
+    report: data.report as ImportReport,
+  };
 }
 
-/** Silent auto-map → validate → commit (no wizard UI). */
-async function autoMapImport(
+async function postGstCompanies(
+  companies: unknown[]
+): Promise<{ ledger: LedgerState; report: ImportReport }> {
+  const res = await fetch('/api/import/gst', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      mode: 'merge',
+      onConflict: 'update',
+      companies,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Import failed.');
+  return {
+    ledger: data.ledger as LedgerState,
+    report: data.report as ImportReport,
+  };
+}
+
+/** Silent auto-map → validate → commit. Soft: never throws missing-column errors. */
+async function autoMapImportSoft(
   file: File,
   domain: MainSection
-): Promise<{ ledger: LedgerState; report: ImportReport }> {
+): Promise<{ ledger: LedgerState; report: ImportReport } | null> {
   const contentBase64 = await fileToBase64(file);
   const startRes = await fetch('/api/import/session', {
     method: 'POST',
@@ -64,60 +99,50 @@ async function autoMapImport(
     }),
   });
   const start = await startRes.json();
-  if (!startRes.ok) {
-    throw new Error(start.error || 'Upload failed.');
-  }
+  if (!startRes.ok || !start.sessionId) return null;
 
-  const sessionId = String(start.sessionId || '');
-  const sheetName = String(start.suggestedSheetName || start.sheets?.[0]?.name || '');
-  const mapping = (start.suggestedMapping || {}) as Record<string, string | null>;
+  const sessionId = String(start.sessionId);
+  const sheetName = String(
+    start.suggestedSheetName || start.sheets?.[0]?.name || ''
+  );
+  const mapping = (start.suggestedMapping || {}) as Record<
+    string,
+    string | null
+  >;
   const missing = (start.missingRequired || []) as string[];
-  const targetFields = (start.targetFields || []) as Array<{
-    key: string;
-    label: string;
-  }>;
 
   const cleanup = () => {
-    if (!sessionId) return;
     void fetch(`/api/import/session/${sessionId}`, {
       method: 'DELETE',
       credentials: 'include',
     });
   };
 
-  try {
-    if (!sessionId || !sheetName) {
-      throw new Error('Could not read any sheet from this file.');
-    }
-    if (missing.length) {
-      throw new Error(
-        `File columns incomplete for auto-import. Missing: ${missingRequiredLabels(missing, targetFields)}.`
-      );
-    }
+  // Soft path: if required columns missing, do not error — just skip this path.
+  if (!sheetName || missing.length) {
+    cleanup();
+    return null;
+  }
 
-    const validateRes = await fetch(`/api/import/session/${sessionId}/validate`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sheetName,
-        mapping,
-        mode: 'merge',
-        onConflict: 'update',
-      }),
-    });
+  try {
+    const validateRes = await fetch(
+      `/api/import/session/${sessionId}/validate`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sheetName,
+          mapping,
+          mode: 'merge',
+          onConflict: 'update',
+        }),
+      }
+    );
     const validated = await validateRes.json();
-    if (!validateRes.ok) {
-      throw new Error(validated.error || 'Could not validate this file.');
-    }
-    if (!validated.canCommit) {
-      const firstErr = (validated.issues || []).find(
-        (i: { level?: string; message?: string }) => i.level === 'error'
-      );
-      throw new Error(
-        firstErr?.message ||
-          'File could not be imported automatically. Check PAN / year / required columns.'
-      );
+    if (!validateRes.ok || !validated.canCommit) {
+      cleanup();
+      return null;
     }
 
     const commitRes = await fetch(`/api/import/session/${sessionId}/commit`, {
@@ -130,19 +155,17 @@ async function autoMapImport(
       }),
     });
     const committed = await commitRes.json();
-    if (!commitRes.ok) {
-      throw new Error(committed.error || 'Import commit failed.');
-    }
-    if (!committed.ledger) {
-      throw new Error('Import finished but ledger was not returned.');
+    if (!commitRes.ok || !committed.ledger) {
+      cleanup();
+      return null;
     }
     return {
       ledger: committed.ledger as LedgerState,
       report: committed.report as ImportReport,
     };
-  } catch (err) {
+  } catch {
     cleanup();
-    throw err;
+    return null;
   }
 }
 
@@ -152,25 +175,39 @@ export function DirectExcelImport({
 }: DirectExcelImportProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [filename, setFilename] = useState('');
   const [report, setReport] = useState<ImportReport | null>(null);
 
+  const finishOk = (
+    ledger: LedgerState,
+    nextReport: ImportReport,
+    note?: string
+  ) => {
+    onImported(ledger);
+    setReport({
+      ...nextReport,
+      note: note || nextReport.note,
+    });
+    setInfo(null);
+  };
+
   const runDirectImport = async (file: File) => {
     setBusy(true);
-    setError(null);
+    setInfo(null);
     setReport(null);
     setFilename(file.name);
     try {
       if (!isSupportedSpreadsheetFilename(file.name)) {
-        throw new Error(
-          `Unsupported file type. Supported: ${SPREADSHEET_EXTENSIONS.map((e) => '.' + e).join(', ')}.`
+        setInfo(
+          `File type not supported. Use: ${SPREADSHEET_EXTENSIONS.map((e) => '.' + e).join(', ')}.`
         );
+        return;
       }
 
-      // 1) Fast path: known Filing Master workbook
-      try {
-        if (domain === 'it') {
+      if (domain === 'it') {
+        // 1) Filing Master "All Data"
+        try {
           const { sheets, workbook } = await detectSheets(file);
           const hasAllData = sheets.some(
             (s) => s.name === 'All Data' && s.present
@@ -178,58 +215,78 @@ export function DirectExcelImport({
           if (hasAllData) {
             const preview = await parseImport(
               file,
-              { allData: true, clientSummary: false },
+              { allData: true, clientSummary: true },
               workbook
             );
             if (preview.clients.length) {
-              const res = await fetch('/api/import/it', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  mode: 'merge',
-                  onConflict: 'update',
-                  clients: preview.clients,
-                }),
-              });
-              const data = await res.json();
-              if (!res.ok) throw new Error(data.error || 'Import failed.');
-              if (data.ledger) onImported(data.ledger);
-              setReport(data.report as ImportReport);
+              const result = await postItClients(preview.clients);
+              finishOk(result.ledger, result.report);
               return;
             }
           }
-        } else {
-          const { workbook } = await detectGstSheets(file);
-          const preview = parseGstAllData(workbook);
-          if (preview.companies.length) {
-            const res = await fetch('/api/import/gst', {
-              method: 'POST',
-              credentials: 'include',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                mode: 'merge',
-                onConflict: 'update',
-                companies: preview.companies,
-              }),
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Import failed.');
-            if (data.ledger) onImported(data.ledger);
-            setReport(data.report as ImportReport);
+        } catch {
+          /* try next strategy */
+        }
+
+        // 2) Wide year sheet (Name / Mob No / 19-20 / Recd / …)
+        try {
+          const workbook = await loadWorkbookFromImportBuffer(
+            await file.arrayBuffer(),
+            file.name
+          );
+          const wide = parseWideYearWorkbook(workbook);
+          if (wide?.clients.length) {
+            const result = await postItClients(wide.clients);
+            finishOk(
+              result.ledger,
+              result.report,
+              `Imported from wide sheet "${wide.sheetName}" (${wide.yearColumns.length} years).`
+            );
             return;
           }
+        } catch {
+          /* try next strategy */
         }
-      } catch {
-        // Fall through to silent auto-map import.
+
+        // 3) Soft auto-map (only if all required columns exist)
+        const soft = await autoMapImportSoft(file, 'it');
+        if (soft) {
+          finishOk(soft.ledger, soft.report);
+          return;
+        }
+
+        setInfo(
+          'File uploaded. No IT rows with Name/PAN and year data were found — nothing changed. You can still use Export template or All Data format.'
+        );
+        return;
       }
 
-      // 2) Any other spreadsheet: auto-detect columns and import (no mapping UI)
-      const result = await autoMapImport(file, domain);
-      onImported(result.ledger);
-      setReport(result.report);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Import failed.');
+      // GST
+      try {
+        const { workbook } = await detectGstSheets(file);
+        const preview = parseGstAllData(workbook);
+        if (preview.companies.length) {
+          const result = await postGstCompanies(preview.companies);
+          finishOk(result.ledger, result.report);
+          return;
+        }
+      } catch {
+        /* soft auto-map */
+      }
+
+      const softGst = await autoMapImportSoft(file, 'gst');
+      if (softGst) {
+        finishOk(softGst.ledger, softGst.report);
+        return;
+      }
+
+      setInfo(
+        'File uploaded. No GST company rows were found — nothing changed.'
+      );
+    } catch {
+      setInfo(
+        'File could not be read. Try saving as .xlsx and upload again.'
+      );
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -283,9 +340,9 @@ export function DirectExcelImport({
         </p>
       )}
 
-      {error && (
-        <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-15)] px-3.5 py-3 text-xs text-[var(--danger)]">
-          <p className="font-semibold">{error}</p>
+      {info && (
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--frost-100)] px-3.5 py-3 text-xs text-[var(--muted)]">
+          <p>{info}</p>
         </div>
       )}
 
@@ -294,6 +351,9 @@ export function DirectExcelImport({
           <p className="font-bold text-[var(--success)]">Import complete</p>
           {filename ? (
             <p className="text-[var(--muted)] truncate">{filename}</p>
+          ) : null}
+          {report.note ? (
+            <p className="text-[var(--muted)]">{report.note}</p>
           ) : null}
           <ul className="list-disc pl-4 space-y-0.5">
             <li>
