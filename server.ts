@@ -2767,27 +2767,49 @@ async function startServer() {
         name: string;
         reason: string;
       }> = [];
+      const usedPans = new Set<string>();
+      const makeSynthPan = (seed: string): string => {
+        const clean = seed.toUpperCase().replace(/[^A-Z]/g, '') || 'CLIENT';
+        const letters =
+          (clean[0] || 'X') +
+          (clean[1] || 'X') +
+          (clean[2] || 'X') +
+          'P' +
+          (clean[3] || 'X');
+        let hash = 0;
+        for (let i = 0; i < seed.length; i++) {
+          hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+        }
+        let n = 0;
+        for (;;) {
+          const digits = String((hash + n) % 10000).padStart(4, '0');
+          const last = String.fromCharCode(65 + ((hash + n) % 26));
+          const candidate = `${letters}${digits}${last}`;
+          if (!usedPans.has(candidate)) {
+            usedPans.add(candidate);
+            return candidate;
+          }
+          n += 1;
+        }
+      };
       for (const raw of clientsIn) {
         if (!raw || typeof raw !== 'object') continue;
         const panRaw = String((raw as Incoming).pan ?? '');
-        const pan = normalizePanInput(panRaw);
+        let pan = normalizePanInput(panRaw);
         const name = clipField((raw as Incoming).name, 'name');
-        if (!pan) {
-          invalidPanRows.push({
-            pan: panRaw.trim(),
-            name,
-            reason: 'Missing PAN — row skipped (existing ledger data unchanged).',
-          });
-          continue;
-        }
-        if (!isValidPanFormat(pan)) {
-          invalidPanRows.push({
-            pan,
-            name,
-            reason:
-              'Invalid PAN format — row skipped (structure check only; not verified with Income Tax Department). Existing ledger records were not deleted.',
-          });
-          continue;
+        const phone = clipField((raw as Incoming).phone, 'phone');
+        if (!pan || !isValidPanFormat(pan) || usedPans.has(pan)) {
+          if (panRaw.trim()) {
+            invalidPanRows.push({
+              pan: panRaw.trim(),
+              name,
+              reason:
+                'PAN missing/invalid — auto-id assigned so the row is still imported.',
+            });
+          }
+          pan = makeSynthPan(`${name}|${phone}|${panRaw}|${incoming.length}`);
+        } else {
+          usedPans.add(pan);
         }
         const filingsIn =
           (raw as Incoming).filings && typeof (raw as Incoming).filings === 'object'
@@ -2810,8 +2832,8 @@ async function startServer() {
         }
         incoming.push({
           pan,
-          name,
-          phone: clipField((raw as Incoming).phone, 'phone'),
+          name: name || pan,
+          phone,
           otherMobiles: clipField((raw as Incoming).otherMobiles, 'otherMobiles'),
           nameVariants: clipField((raw as Incoming).nameVariants, 'nameVariants'),
           filings,

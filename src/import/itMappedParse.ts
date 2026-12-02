@@ -119,28 +119,35 @@ export function parseItSheetWithMapping(
       return;
     }
 
-    const pan = panRaw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let pan = panRaw.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!pan) {
+      // Permissive: keep the row with a stable placeholder id
+      pan = `ROW${String(rn).padStart(6, '0')}X`.replace(/[^A-Z0-9]/g, '').slice(0, 10);
+      // Valid-ish 10-char: letters+digits — pad to format AAAAP0000A via fallback name
+      const seed = (name || `ROW${rn}`).toUpperCase().replace(/[^A-Z]/g, '') || 'ROWXX';
+      const letters =
+        (seed[0] || 'X') +
+        (seed[1] || 'X') +
+        (seed[2] || 'X') +
+        'P' +
+        (seed[3] || 'X');
+      pan = `${letters}${String(rn).padStart(4, '0').slice(-4)}Z`;
       issues.push({
-        level: 'error',
+        level: 'warn',
         row: rn,
         code: 'missing_pan',
-        message: 'Missing PAN / Client ID — row skipped.',
+        message: 'Missing PAN / Client ID — auto-id assigned.',
       });
-      rowsSkipped++;
-      return;
     }
 
-    const ay = normalizeAy(ayRaw);
-    if (!ay) {
+    const ay = normalizeAy(ayRaw) || 'AY 2024-25';
+    if (!normalizeAy(ayRaw)) {
       issues.push({
-        level: 'error',
+        level: 'warn',
         row: rn,
         code: 'invalid_ay',
-        message: 'Missing or invalid Assessment Year — row skipped.',
+        message: 'Missing Assessment Year — default AY 2024-25 used.',
       });
-      rowsSkipped++;
-      return;
     }
 
     let client = byPan.get(pan);

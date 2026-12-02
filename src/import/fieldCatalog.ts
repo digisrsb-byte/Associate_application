@@ -12,19 +12,19 @@ export const IT_FIELDS: FieldDef[] = [
   {
     key: 'pan',
     label: 'PAN / Client ID',
-    required: true,
+    required: false,
     aliases: ['pan', 'client id', 'client id (pan)', 'clientid'],
   },
   {
     key: 'name',
     label: 'Name',
-    required: true,
+    required: false,
     aliases: ['name', 'client name', 'client name (latest)'],
   },
   {
     key: 'assessmentYear',
     label: 'Assessment Year',
-    required: true,
+    required: false,
     aliases: [
       'assessment year',
       'ay',
@@ -119,19 +119,19 @@ export const GST_FIELDS: FieldDef[] = [
   {
     key: 'userId',
     label: 'User ID / Portal ID',
-    required: true,
+    required: false,
     aliases: ['user id', 'userid', 'portal user id', 'gstin', 'login id'],
   },
   {
     key: 'companyName',
     label: 'Company Name',
-    required: true,
+    required: false,
     aliases: ['company name', 'name', 'trade name'],
   },
   {
     key: 'month',
     label: 'GST Month / Period',
-    required: true,
+    required: false,
     aliases: ['month', 'gst month', 'period', 'return period'],
   },
   {

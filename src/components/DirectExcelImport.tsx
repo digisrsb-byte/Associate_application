@@ -13,6 +13,7 @@ import {
 } from '../utils/gstExcelImport.ts';
 import { loadWorkbookFromImportBuffer } from '../import/loadSpreadsheetBuffer.ts';
 import { parseWideYearWorkbook } from '../import/parseWideYearSheet.ts';
+import { parsePermissiveItWorkbook } from '../import/parsePermissiveIt.ts';
 
 interface DirectExcelImportProps {
   domain: MainSection;
@@ -109,7 +110,6 @@ async function autoMapImportSoft(
     string,
     string | null
   >;
-  const missing = (start.missingRequired || []) as string[];
 
   const cleanup = () => {
     void fetch(`/api/import/session/${sessionId}`, {
@@ -118,8 +118,7 @@ async function autoMapImportSoft(
     });
   };
 
-  // Soft path: if required columns missing, do not error — just skip this path.
-  if (!sheetName || missing.length) {
+  if (!sheetName) {
     cleanup();
     return null;
   }
@@ -206,7 +205,7 @@ export function DirectExcelImport({
       }
 
       if (domain === 'it') {
-        // 1) Filing Master "All Data"
+        // 1) Filing Master "All Data" (best fidelity when present)
         try {
           const { sheets, workbook } = await detectSheets(file);
           const hasAllData = sheets.some(
@@ -248,16 +247,34 @@ export function DirectExcelImport({
           /* try next strategy */
         }
 
-        // 3) Soft auto-map (only if all required columns exist)
+        // 3) Soft auto-map session
         const soft = await autoMapImportSoft(file, 'it');
         if (soft) {
           finishOk(soft.ledger, soft.report);
           return;
         }
 
-        setInfo(
-          'File uploaded. No IT rows with Name/PAN and year data were found — nothing changed. You can still use Export template or All Data format.'
-        );
+        // 4) Permissive catch-all: any rows / any columns → import & show
+        try {
+          const workbook = await loadWorkbookFromImportBuffer(
+            await file.arrayBuffer(),
+            file.name
+          );
+          const permissive = parsePermissiveItWorkbook(workbook);
+          if (permissive.length) {
+            const result = await postItClients(permissive);
+            finishOk(
+              result.ledger,
+              result.report,
+              'Imported all readable rows (no column restrictions).'
+            );
+            return;
+          }
+        } catch {
+          /* empty / unreadable */
+        }
+
+        setInfo('File read. No data rows found inside the workbook.');
         return;
       }
 
@@ -300,7 +317,7 @@ export function DirectExcelImport({
           Upload {domain === 'it' ? 'IT' : 'GST'} Excel
         </h3>
         <p className="text-xs text-[var(--muted)] mt-1">
-          File choose karo — seedha import. Mapping steps nahi aayenge.
+          Koi bhi Excel — jo data mile woh import hoga. Mapping / required fields nahi.
         </p>
       </div>
 
@@ -369,7 +386,7 @@ export function DirectExcelImport({
             <li>Filings skipped: {report.filingsSkipped}</li>
             {typeof report.invalidPanCount === 'number' &&
             report.invalidPanCount > 0 ? (
-              <li>Invalid PAN rows skipped: {report.invalidPanCount}</li>
+              <li>Rows with auto-id (no/invalid PAN): {report.invalidPanCount}</li>
             ) : null}
           </ul>
         </div>
