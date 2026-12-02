@@ -24,6 +24,7 @@ import {
 } from './shared/DashboardHoverTip.tsx';
 import { useIsCompactLayout } from '../hooks/useMediaQuery.ts';
 import { MobileDashboard } from './mobile/MobileDashboard.tsx';
+import { CoinMascot } from './shared/CoinMascot.tsx';
 
 interface OverallDashboardProps {
   itClients: ClientRecord[];
@@ -521,7 +522,7 @@ export function OverallDashboard({
   return (
     <div
       id="top"
-      className="space-y-[18px] font-[family-name:var(--font-display)] classic-pro-dash"
+      className="space-y-[18px] font-[family-name:var(--font-display)] sky-dash"
     >
       <motion.header
         className="flex flex-wrap gap-3.5 justify-between items-end"
@@ -530,9 +531,6 @@ export function OverallDashboard({
         animate="show"
       >
         <motion.div variants={fadeUp} custom={0}>
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--acc)] mb-1">
-            Classic Pro · Dashboard
-          </p>
           <h1 className="text-[clamp(22px,2.3vw,28px)] font-extrabold tracking-[-0.02em] leading-[1.15] text-[var(--ink)]">
             Hey, here’s your money picture
           </h1>
@@ -576,25 +574,21 @@ export function OverallDashboard({
         </motion.div>
       </motion.header>
 
-      {/* KPI strip — Classic Pro proportions */}
+      {/* Sky Floating unified KPI strip */}
       <motion.section
         ref={kpi.ref}
-        className="grid grid-cols-1 md:grid-cols-[1.3fr_1fr_0.9fr] gap-3.5"
+        className="kpi-strip"
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.12, duration: 0.45 }}
       >
-        <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-grad-navy text-white px-5 py-4 min-h-[104px] flex justify-between items-center gap-3 shadow-card motion-lift">
-          <div
-            aria-hidden
-            className="absolute w-[150px] h-[150px] rounded-full bg-white/12 -right-10 -top-10"
-          />
+        <div className="relative px-5 py-4 min-h-[104px] flex justify-between items-center gap-3">
           <div className="relative">
-            <p className="text-[13.5px] text-white/85">Collected so far</p>
-            <p className="text-[28px] font-extrabold tracking-[-0.02em] tabular-nums leading-tight mt-0.5 text-white">
+            <p className="text-[13.5px] text-[var(--muted)]">Collected so far</p>
+            <p className="text-[28px] font-extrabold tracking-[-0.02em] tabular-nums leading-tight mt-0.5 text-[var(--ink)]">
               {kpi.visible ? <CountUp value={totalReceived} /> : '₹0'}
             </p>
-            <p className="text-[13.5px] text-white/85 mt-1">
+            <p className="text-[13.5px] text-[var(--muted)] mt-1">
               of {inr(totalBilled)} billed
             </p>
           </div>
@@ -603,15 +597,14 @@ export function OverallDashboard({
             height="74"
             viewBox="0 0 120 120"
             aria-label={`${collectionPct.toFixed(1)} percent collected`}
-            className="relative shrink-0"
+            className="relative shrink-0 text-[var(--ink)]"
           >
             <circle
               cx="60"
               cy="60"
               r="48"
               fill="none"
-              stroke="currentColor"
-              strokeOpacity="0.22"
+              stroke="var(--frost-100)"
               strokeWidth="12"
             />
             <circle
@@ -619,7 +612,7 @@ export function OverallDashboard({
               cy="60"
               r="48"
               fill="none"
-              stroke="var(--gold)"
+              stroke="var(--acc)"
               strokeWidth="12"
               strokeLinecap="round"
               transform="rotate(-90 60 60)"
@@ -631,7 +624,7 @@ export function OverallDashboard({
               x="60"
               y="66"
               textAnchor="middle"
-              fill="white"
+              fill="var(--ink)"
               fontSize="17"
               fontWeight="800"
             >
@@ -640,9 +633,9 @@ export function OverallDashboard({
           </svg>
         </div>
 
-        <div className="rounded-[var(--radius-card)] bg-[#dfe9ff] text-[#2748b8] px-5 py-4 min-h-[104px] flex flex-col justify-center shadow-card border border-[var(--line)] motion-lift">
-          <p className="text-[13.5px] opacity-85">Still pending</p>
-          <p className="text-[28px] font-extrabold tracking-[-0.02em] tabular-nums leading-tight mt-0.5">
+        <div className="px-5 py-4 min-h-[104px] flex flex-col justify-center">
+          <p className="text-[13.5px] text-[var(--muted)]">Still pending</p>
+          <p className="text-[28px] font-extrabold tracking-[-0.02em] tabular-nums leading-tight mt-0.5 text-[var(--acc)]">
             {kpi.visible ? <CountUp value={totalOutstanding} /> : '₹0'}
           </p>
           <div className="h-[7px] rounded-[9px] bg-[rgba(127,150,210,.25)] overflow-hidden my-2">
@@ -659,9 +652,9 @@ export function OverallDashboard({
           </p>
         </div>
 
-        <div className="rounded-[var(--radius-card)] bg-[var(--card)] text-[var(--ink)] px-5 py-4 min-h-[104px] flex flex-col justify-center shadow-card border border-[var(--line)] motion-lift">
+        <div className="px-5 py-4 min-h-[104px] flex flex-col justify-center">
           <p className="text-[13.5px] text-[var(--muted)]">Accounts</p>
-          <p className="text-[28px] font-extrabold tracking-[-0.02em] tabular-nums leading-tight mt-0.5">
+          <p className="text-[28px] font-extrabold tracking-[-0.02em] tabular-nums leading-tight mt-0.5 text-[var(--ink)]">
             {kpi.visible ? <CountUp value={accounts} plain /> : '0'}
           </p>
           <div className="h-[7px] rounded-[9px] bg-[var(--frost-100)] overflow-hidden my-2">
@@ -714,7 +707,7 @@ export function OverallDashboard({
                     onClick={() => setBillingRange(n)}
                     className={`px-3 py-1.5 rounded-full text-[12px] font-semibold cursor-pointer ${
                       billingRange === n
-                        ? 'bg-[var(--navy-900)] text-white shadow-sm'
+                        ? 'bg-[var(--acc)] text-white shadow-sm'
                         : 'text-[var(--muted)]'
                     }`}
                   >
@@ -727,7 +720,7 @@ export function OverallDashboard({
                 onClick={() => setBillingHideEmpty((v) => !v)}
                 className={`px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[var(--frost-100)] cursor-pointer ${
                   billingHideEmpty
-                    ? 'text-[var(--navy-900)] ring-1 ring-[var(--navy-900)]/25'
+                    ? 'text-[var(--acc)] ring-1 ring-[var(--acc)]/25'
                     : 'text-[var(--muted)]'
                 }`}
               >
@@ -788,8 +781,11 @@ export function OverallDashboard({
           </div>
 
           {billingChartYears.length === 0 ? (
-            <div className="mt-4 h-[220px] grid place-items-center text-sm text-[var(--muted)]">
-              No assessment-year data to chart
+            <div className="mt-4 h-[220px] grid place-items-center gap-2 text-center">
+              <CoinMascot size={72} />
+              <p className="text-sm text-[var(--muted)]">
+                No assessment-year data to chart
+              </p>
             </div>
           ) : (
             <svg
@@ -1013,7 +1009,7 @@ export function OverallDashboard({
                   onClick={() => setYearWindow(n)}
                   className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer ${
                     yearWindow === n
-                      ? 'bg-[var(--navy-900)] text-white shadow-sm'
+                      ? 'bg-[var(--acc)] text-white shadow-sm'
                       : 'text-[var(--muted)]'
                   }`}
                 >
@@ -1253,7 +1249,7 @@ export function OverallDashboard({
                   onClick={() => setGstPeriod(id)}
                   className={`px-3 py-1.5 rounded-full text-[12px] font-semibold cursor-pointer ${
                     gstPeriod === id
-                      ? 'bg-[var(--navy-900)] text-white shadow-sm'
+                      ? 'bg-[var(--acc)] text-white shadow-sm'
                       : 'text-[var(--muted)]'
                   }`}
                 >
@@ -1330,8 +1326,11 @@ export function OverallDashboard({
           </div>
 
           {gstTrendRows.length === 0 ? (
-            <div className="mt-4 h-[220px] grid place-items-center text-sm text-[var(--muted)]">
-              No monthly GST data in this period
+            <div className="mt-4 h-[220px] grid place-items-center gap-2 text-center">
+              <CoinMascot size={72} />
+              <p className="text-sm text-[var(--muted)]">
+                No monthly GST data in this period
+              </p>
             </div>
           ) : (
             <svg
@@ -1652,9 +1651,12 @@ export function OverallDashboard({
             ))}
           </div>
         ) : (
-          <p className="mt-3 text-sm text-[var(--muted)]">
-            No Others Work entries yet.
-          </p>
+          <div className="mt-4 grid place-items-center gap-2 py-6 text-center">
+            <CoinMascot size={64} className="sm" />
+            <p className="text-sm text-[var(--muted)]">
+              No Others Work entries yet.
+            </p>
+          </div>
         )}
       </section>
 

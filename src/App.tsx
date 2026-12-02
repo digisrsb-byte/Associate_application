@@ -883,7 +883,7 @@ export default function App() {
   const viewKey = `${mainSection}-${activeTab}-${dataViewMode}`;
 
   return (
-    <div className="h-dvh max-h-dvh bg-[var(--bg)] text-[var(--ink)] flex flex-col lg:flex-row overflow-hidden">
+    <div className="h-dvh max-h-dvh text-[var(--ink)] flex flex-col lg:flex-row overflow-hidden" style={{ backgroundColor: 'var(--bg)', backgroundImage: 'var(--bgx)' }}>
       <MobileHeader
         mainSection={mainSection}
         activeTab={activeTab}
@@ -907,12 +907,12 @@ export default function App() {
         onLogout={() => void handleLogout()}
       />
 
-      <main className="relative z-0 flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
+      <main className="relative z-0 flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:pb-3.5 lg:pr-3.5 lg:pt-3.5">
         <div
-          className={`mx-auto w-full py-4 space-y-4 ${
+          className={`mx-auto w-full py-4 lg:py-2 space-y-4 ${
             activeTab === 'year-summary' || activeTab === 'others-work'
-              ? 'max-w-[1280px] px-3 sm:px-4 lg:px-4'
-              : 'max-w-[1680px] px-3 sm:px-5 lg:px-5'
+              ? 'max-w-[1280px] px-3 sm:px-4 lg:px-2'
+              : 'max-w-[1680px] px-3 sm:px-5 lg:px-3'
           }`}
         >
         {activeTab !== 'year-summary' && activeTab !== 'others-work' && (

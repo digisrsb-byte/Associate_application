@@ -27,35 +27,41 @@
 
 @layer base {
   :root {
-    /* Classic Pro dashboard tokens */
-    --navy-900: #1a339b;
-    --navy-700: #2a52d4;
-    --violet: #2f5bea;
-    --blue-500: #2f5bea;
-    --sky-200: #dfe9ff;
-    --frost-100: #eef3ff;
-    --bg: #eef3ff;
+    /* Sky Floating dashboard tokens (approved mock) */
+    --navy-900: #1f7bff;
+    --navy-700: #3d8fff;
+    --violet: #1f7bff;
+    --blue-500: #1f7bff;
+    --sky-200: #d6e9ff;
+    --frost-100: #eaf3ff;
+    --bg: #f1f7ff;
+    --bgx: radial-gradient(700px 300px at 100% 0%, rgba(76, 195, 255, 0.25), transparent);
     --card: #ffffff;
     --ink: #14234d;
-    --muted: #6f7fa8;
-    --line: #e3eaff;
-    --ice: #6a95ff;
-    --coral: #2f5bea;
+    --muted: #6f86a8;
+    --line: #e3eefc;
+    --ice: #7cc0ff;
+    --coral: #1f7bff;
     --gold: #ffc928;
-    --acc: #2f5bea;
-    --acc2: #6a95ff;
+    --acc: #1f7bff;
+    --acc2: #7cc0ff;
     --success: #16a34a;
-    --warning: #1a339b;
+    --warning: #14234d;
     --danger: #e5484d;
-    --side-grad: linear-gradient(180deg, #2a52d4, #1a339b);
-    --sline: rgba(255, 255, 255, 0.16);
-    --grad-navy: linear-gradient(135deg, #2f5bea, #5b8cff);
-    --grad-soft: #dfe9ff;
-    --grad-card: linear-gradient(145deg, #eef3ff 0%, #ffffff 100%);
-    --sidebar-text: rgba(255, 255, 255, 0.75);
-    --sidebar-active: rgba(255, 255, 255, 0.15);
-    --shadow-card: 0 6px 22px rgba(47, 91, 234, 0.1);
-    --radius-card: 18px;
+    --side: #ffffff;
+    --side-ink: #14234d;
+    --side-mut: #6f86a8;
+    --side-act: #eaf3ff;
+    --sline: #e3eefc;
+    --grad-navy: transparent;
+    --grad-soft: transparent;
+    --grad-card: linear-gradient(145deg, #f1f7ff 0%, #ffffff 100%);
+    --sidebar-text: #6f86a8;
+    --sidebar-active: #eaf3ff;
+    --shadow-card: 0 10px 30px rgba(31, 123, 255, 0.1);
+    --shadow-side: 0 14px 40px rgba(31, 123, 255, 0.14);
+    --radius-card: 20px;
+    --radius-side: 24px;
     --success-15: color-mix(in srgb, var(--success) 15%, transparent);
     --blue-15: color-mix(in srgb, var(--blue-500) 15%, transparent);
     --warning-15: color-mix(in srgb, var(--warning) 15%, transparent);
@@ -64,10 +70,9 @@
     --violet-15: color-mix(in srgb, var(--violet) 15%, transparent);
   }
 
-  /* Classic Pro stays light by default (matches the approved dashboard mock).
-     Opt into night only with data-theme="dark" on <html>. */
   :root[data-theme='dark'] {
     --bg: #070d24;
+    --bgx: none;
     --card: #0f1a3f;
     --ink: #eaf0ff;
     --muted: #8b9bd1;
@@ -75,7 +80,10 @@
     --frost-100: #142049;
     --sky-200: #13224f;
     --navy-900: #4f86ff;
-    --side-grad: linear-gradient(180deg, #0a1230, #070d24);
+    --side: #0a1230;
+    --side-ink: #eaf0ff;
+    --side-mut: #8b9bd1;
+    --side-act: rgba(91, 140, 255, 0.16);
     --sline: rgba(255, 255, 255, 0.1);
   }
 
@@ -83,11 +91,13 @@
     font-family: var(--font-sans);
     color: var(--ink);
     background-color: var(--bg);
+    background-image: var(--bgx);
+    background-attachment: fixed;
     scroll-behavior: smooth;
   }
 
   body {
-    background-color: var(--bg);
+    background-color: transparent;
     color: var(--ink);
   }
 
@@ -111,22 +121,25 @@
 
 @layer utilities {
   .bg-grad-navy {
-    background-image: var(--grad-navy);
+    background: var(--grad-navy, transparent);
   }
   .bg-grad-soft {
-    background: var(--grad-soft);
+    background: var(--grad-soft, transparent);
   }
   .bg-grad-card {
     background-image: var(--grad-card);
   }
-  .bg-side-grad {
-    background-image: var(--side-grad);
+  .bg-side-panel {
+    background: var(--side);
   }
   .shadow-card {
     box-shadow: var(--shadow-card);
   }
+  .shadow-side {
+    box-shadow: var(--shadow-side);
+  }
   .radius-card {
-    border-radius: var(--radius-card, 18px);
+    border-radius: var(--radius-card, 20px);
   }
 }
 
@@ -151,12 +164,136 @@
 
 .motion-lift:hover {
   transform: translateY(-4px);
-  box-shadow: 0 16px 36px rgba(47, 91, 234, 0.16);
+  box-shadow: 0 16px 36px rgba(31, 123, 255, 0.16);
 }
 
-.classic-pro-dash h2 {
+.sky-dash h2 {
   font-weight: 800;
   letter-spacing: -0.01em;
+}
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 0.9fr;
+  gap: 0;
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.kpi-strip > * {
+  border-right: 1px solid var(--line);
+  transition: background-color 0.25s ease;
+}
+
+.kpi-strip > *:last-child {
+  border-right: 0;
+}
+
+.kpi-strip > *:hover {
+  background: var(--frost-100);
+}
+
+@media (max-width: 768px) {
+  .kpi-strip {
+    grid-template-columns: 1fr;
+  }
+  .kpi-strip > * {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .kpi-strip > *:last-child {
+    border-bottom: 0;
+  }
+}
+
+@keyframes coin-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  10% {
+    transform: scale(1.08, 0.9);
+  }
+  40% {
+    transform: translateY(-16px) scale(0.95, 1.06);
+  }
+  60% {
+    transform: translateY(0) scale(1.06, 0.94);
+  }
+}
+
+@keyframes coin-float {
+  50% {
+    transform: translateY(-8px) rotate(5deg);
+  }
+}
+
+@keyframes coin-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes coin-wave {
+  to {
+    transform: rotate(-30deg);
+  }
+}
+
+@keyframes chart-blip {
+  50% {
+    opacity: 0.24;
+  }
+}
+
+.coin-mascot {
+  display: block;
+  overflow: visible;
+  animation: coin-hop 2.4s ease-in-out infinite;
+}
+
+.coin-mascot.sm {
+  animation: coin-float 3s ease-in-out infinite;
+}
+
+.coin-mascot-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: coin-blink 4s infinite;
+}
+
+.coin-mascot-arm {
+  animation: coin-wave 1s ease-in-out infinite alternate;
+}
+
+.chart-ghost-bar {
+  animation: chart-blip 3s ease-in-out infinite;
+}
+
+.chart-ghost-bar:nth-child(2n) {
+  animation-delay: -1s;
+}
+
+.chart-ghost-bar:nth-child(3n) {
+  animation-delay: -2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-mascot,
+  .coin-mascot.sm,
+  .coin-mascot-eye,
+  .coin-mascot-arm,
+  .chart-ghost-bar {
+    animation: none !important;
+  }
 }
 
 /* Table / list polish */
