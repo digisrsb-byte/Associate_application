@@ -11,7 +11,6 @@ import {
   detectGstSheets,
   parseGstAllData,
 } from '../utils/gstExcelImport.ts';
-import { ExcelImportWizard } from './ExcelImportWizard.tsx';
 
 interface DirectExcelImportProps {
   domain: MainSection;
@@ -28,6 +27,125 @@ type ImportReport = {
   note?: string;
 };
 
+async function fileToBase64(file: File): Promise<string> {
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function missingRequiredLabels(
+  missing: string[] | undefined,
+  targetFields: Array<{ key: string; label: string }>
+): string {
+  if (!missing?.length) return 'required columns';
+  const byKey = new Map(targetFields.map((f) => [f.key, f.label]));
+  return missing.map((k) => byKey.get(k) || k).join(', ');
+}
+
+/** Silent auto-map → validate → commit (no wizard UI). */
+async function autoMapImport(
+  file: File,
+  domain: MainSection
+): Promise<{ ledger: LedgerState; report: ImportReport }> {
+  const contentBase64 = await fileToBase64(file);
+  const startRes = await fetch('/api/import/session', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      domain,
+      filename: file.name,
+      contentBase64,
+    }),
+  });
+  const start = await startRes.json();
+  if (!startRes.ok) {
+    throw new Error(start.error || 'Upload failed.');
+  }
+
+  const sessionId = String(start.sessionId || '');
+  const sheetName = String(start.suggestedSheetName || start.sheets?.[0]?.name || '');
+  const mapping = (start.suggestedMapping || {}) as Record<string, string | null>;
+  const missing = (start.missingRequired || []) as string[];
+  const targetFields = (start.targetFields || []) as Array<{
+    key: string;
+    label: string;
+  }>;
+
+  const cleanup = () => {
+    if (!sessionId) return;
+    void fetch(`/api/import/session/${sessionId}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+  };
+
+  try {
+    if (!sessionId || !sheetName) {
+      throw new Error('Could not read any sheet from this file.');
+    }
+    if (missing.length) {
+      throw new Error(
+        `File columns incomplete for auto-import. Missing: ${missingRequiredLabels(missing, targetFields)}.`
+      );
+    }
+
+    const validateRes = await fetch(`/api/import/session/${sessionId}/validate`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sheetName,
+        mapping,
+        mode: 'merge',
+        onConflict: 'update',
+      }),
+    });
+    const validated = await validateRes.json();
+    if (!validateRes.ok) {
+      throw new Error(validated.error || 'Could not validate this file.');
+    }
+    if (!validated.canCommit) {
+      const firstErr = (validated.issues || []).find(
+        (i: { level?: string; message?: string }) => i.level === 'error'
+      );
+      throw new Error(
+        firstErr?.message ||
+          'File could not be imported automatically. Check PAN / year / required columns.'
+      );
+    }
+
+    const commitRes = await fetch(`/api/import/session/${sessionId}/commit`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        confirm: true,
+        mappingFingerprint: validated.mappingFingerprint,
+      }),
+    });
+    const committed = await commitRes.json();
+    if (!commitRes.ok) {
+      throw new Error(committed.error || 'Import commit failed.');
+    }
+    if (!committed.ledger) {
+      throw new Error('Import finished but ledger was not returned.');
+    }
+    return {
+      ledger: committed.ledger as LedgerState,
+      report: committed.report as ImportReport,
+    };
+  } catch (err) {
+    cleanup();
+    throw err;
+  }
+}
+
 export function DirectExcelImport({
   domain,
   onImported,
@@ -37,7 +155,6 @@ export function DirectExcelImport({
   const [error, setError] = useState<string | null>(null);
   const [filename, setFilename] = useState('');
   const [report, setReport] = useState<ImportReport | null>(null);
-  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const runDirectImport = async (file: File) => {
     setBusy(true);
@@ -51,62 +168,66 @@ export function DirectExcelImport({
         );
       }
 
-      if (domain === 'it') {
-        const { sheets, workbook } = await detectSheets(file);
-        const hasAllData = sheets.some((s) => s.name === 'All Data' && s.present);
-        if (!hasAllData) {
-          throw new Error(
-            'Filing Master "All Data" sheet not found. Use Advanced mapping for custom Excel layouts.'
+      // 1) Fast path: known Filing Master workbook
+      try {
+        if (domain === 'it') {
+          const { sheets, workbook } = await detectSheets(file);
+          const hasAllData = sheets.some(
+            (s) => s.name === 'All Data' && s.present
           );
+          if (hasAllData) {
+            const preview = await parseImport(
+              file,
+              { allData: true, clientSummary: false },
+              workbook
+            );
+            if (preview.clients.length) {
+              const res = await fetch('/api/import/it', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  mode: 'merge',
+                  onConflict: 'update',
+                  clients: preview.clients,
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Import failed.');
+              if (data.ledger) onImported(data.ledger);
+              setReport(data.report as ImportReport);
+              return;
+            }
+          }
+        } else {
+          const { workbook } = await detectGstSheets(file);
+          const preview = parseGstAllData(workbook);
+          if (preview.companies.length) {
+            const res = await fetch('/api/import/gst', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                mode: 'merge',
+                onConflict: 'update',
+                companies: preview.companies,
+              }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Import failed.');
+            if (data.ledger) onImported(data.ledger);
+            setReport(data.report as ImportReport);
+            return;
+          }
         }
-        const preview = await parseImport(
-          file,
-          { allData: true, clientSummary: false },
-          workbook
-        );
-        if (!preview.clients.length) {
-          throw new Error(
-            'No valid IT rows found in All Data. Check PAN / Assessment Year columns, or use Advanced mapping.'
-          );
-        }
-        const res = await fetch('/api/import/it', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            mode: 'merge',
-            onConflict: 'update',
-            clients: preview.clients,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Import failed.');
-        if (data.ledger) onImported(data.ledger);
-        setReport(data.report as ImportReport);
-        return;
+      } catch {
+        // Fall through to silent auto-map import.
       }
 
-      const { workbook } = await detectGstSheets(file);
-      const preview = parseGstAllData(workbook);
-      if (!preview.companies.length) {
-        throw new Error(
-          'No valid GST rows found in All Data. Check Company Name / User ID, or use Advanced mapping.'
-        );
-      }
-      const res = await fetch('/api/import/gst', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'merge',
-          onConflict: 'update',
-          companies: preview.companies,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Import failed.');
-      if (data.ledger) onImported(data.ledger);
-      setReport(data.report as ImportReport);
+      // 2) Any other spreadsheet: auto-detect columns and import (no mapping UI)
+      const result = await autoMapImport(file, domain);
+      onImported(result.ledger);
+      setReport(result.report);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Import failed.');
     } finally {
@@ -115,29 +236,14 @@ export function DirectExcelImport({
     }
   };
 
-  if (showAdvanced) {
-    return (
-      <div className="space-y-3">
-        <button
-          type="button"
-          onClick={() => setShowAdvanced(false)}
-          className="text-xs font-semibold text-[var(--blue-500)] hover:underline cursor-pointer"
-        >
-          ← Back to direct upload
-        </button>
-        <ExcelImportWizard initialDomain={domain} onImported={onImported} />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-bold text-[var(--ink)]">
-          Upload {domain === 'it' ? 'IT' : 'GST'} Filing Master
+          Upload {domain === 'it' ? 'IT' : 'GST'} Excel
         </h3>
         <p className="text-xs text-[var(--muted)] mt-1">
-          File select karte hi import start hoga — mapping steps nahi.
+          File choose karo — seedha import. Mapping steps nahi aayenge.
         </p>
       </div>
 
@@ -171,20 +277,15 @@ export function DirectExcelImport({
         </span>
       </button>
 
-      {filename && !error && !report && busy && (
-        <p className="text-xs text-[var(--muted)] truncate">Reading {filename}…</p>
+      {filename && busy && (
+        <p className="text-xs text-[var(--muted)] truncate">
+          Importing {filename}…
+        </p>
       )}
 
       {error && (
-        <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-15)] px-3.5 py-3 text-xs text-[var(--danger)] space-y-2">
+        <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-15)] px-3.5 py-3 text-xs text-[var(--danger)]">
           <p className="font-semibold">{error}</p>
-          <button
-            type="button"
-            onClick={() => setShowAdvanced(true)}
-            className="font-bold underline cursor-pointer"
-          >
-            Open Advanced column mapping
-          </button>
         </div>
       )}
 
@@ -213,14 +314,6 @@ export function DirectExcelImport({
           </ul>
         </div>
       )}
-
-      <button
-        type="button"
-        onClick={() => setShowAdvanced(true)}
-        className="text-[11px] font-semibold text-[var(--muted)] hover:text-[var(--acc)] cursor-pointer"
-      >
-        Custom Excel? Advanced column mapping →
-      </button>
     </div>
   );
 }
