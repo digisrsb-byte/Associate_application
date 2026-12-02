@@ -519,18 +519,24 @@ export function OverallDashboard({
   }
 
   return (
-    <div id="top" className="space-y-4 font-[family-name:var(--font-display)]">
+    <div
+      id="top"
+      className="space-y-[18px] font-[family-name:var(--font-display)] classic-pro-dash"
+    >
       <motion.header
-        className="flex flex-wrap gap-3 justify-between items-end"
+        className="flex flex-wrap gap-3.5 justify-between items-end"
         variants={staggerContainer}
         initial="hidden"
         animate="show"
       >
         <motion.div variants={fadeUp} custom={0}>
-          <h1 className="text-[clamp(22px,2.4vw,28px)] font-bold tracking-[-0.02em] leading-[1.15] text-[var(--ink)]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--acc)] mb-1">
+            Classic Pro · Dashboard
+          </p>
+          <h1 className="text-[clamp(22px,2.3vw,28px)] font-extrabold tracking-[-0.02em] leading-[1.15] text-[var(--ink)]">
             Hey, here’s your money picture
           </h1>
-          <p className="text-[var(--muted)] mt-1 text-xs sm:text-sm">
+          <p className="text-[var(--muted)] mt-0.5 text-sm">
             {itClients.length} {itClients.length === 1 ? 'client' : 'clients'} and{' '}
             {gstClients.length}{' '}
             {gstClients.length === 1 ? 'company' : 'companies'}, all amounts in ₹
@@ -540,125 +546,127 @@ export function OverallDashboard({
           <motion.button
             type="button"
             onClick={onAddClient}
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={{ y: -3, rotate: -1.2 }}
+            whileTap={{ scale: 0.93 }}
             transition={springSoft}
-            className="px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--navy-900)] text-white border border-[var(--navy-900)] cursor-pointer"
+            className="px-4 py-2.5 rounded-full text-[13.5px] font-bold bg-[var(--acc)] text-white border border-transparent cursor-pointer shadow-card"
           >
             + Add client
           </motion.button>
           <motion.button
             type="button"
             onClick={onAddCompany}
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={{ y: -3, rotate: -1.2 }}
+            whileTap={{ scale: 0.93 }}
             transition={springSoft}
-            className="px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--gold)] text-[var(--ink)] border border-[var(--gold)] cursor-pointer"
+            className="px-4 py-2.5 rounded-full text-[13.5px] font-bold bg-[var(--gold)] text-[var(--ink)] border border-transparent cursor-pointer"
           >
             + Add GST company
           </motion.button>
           <motion.button
             type="button"
             onClick={onExportCsv}
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={{ y: -3, rotate: -1.2 }}
+            whileTap={{ scale: 0.93 }}
             transition={springSoft}
-            className="px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--card)] text-[var(--ink)] border border-[var(--line)] cursor-pointer"
+            className="px-4 py-2.5 rounded-full text-[13.5px] font-bold bg-[var(--card)] text-[var(--ink)] border border-[var(--line)] cursor-pointer"
           >
             Export CSV
           </motion.button>
         </motion.div>
       </motion.header>
 
-      {/* KPI strip */}
+      {/* KPI strip — Classic Pro proportions */}
       <motion.section
         ref={kpi.ref}
-        className="grid grid-cols-1 md:grid-cols-12 gap-3"
+        className="grid grid-cols-1 md:grid-cols-[1.3fr_1fr_0.9fr] gap-3.5"
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.12, duration: 0.45 }}
       >
-        <div className="md:col-span-5 relative overflow-hidden rounded-[var(--radius-card)] bg-grad-navy text-white p-4 flex justify-between items-center gap-3 shadow-card motion-lift">
+        <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-grad-navy text-white px-5 py-4 min-h-[104px] flex justify-between items-center gap-3 shadow-card motion-lift">
           <div
             aria-hidden
-            className="absolute w-[160px] h-[160px] rounded-full bg-white/10 -right-12 -top-14"
+            className="absolute w-[150px] h-[150px] rounded-full bg-white/12 -right-10 -top-10"
           />
           <div className="relative">
-            <p className="text-xs text-white/75">Collected so far</p>
-            <p className="text-[clamp(22px,2.4vw,28px)] font-bold tracking-[-0.02em] tabular-nums leading-tight mt-0.5 text-white">
+            <p className="text-[13.5px] text-white/85">Collected so far</p>
+            <p className="text-[28px] font-extrabold tracking-[-0.02em] tabular-nums leading-tight mt-0.5 text-white">
               {kpi.visible ? <CountUp value={totalReceived} /> : '₹0'}
             </p>
-            <p className="text-xs text-white/75 mt-1.5">
+            <p className="text-[13.5px] text-white/85 mt-1">
               of {inr(totalBilled)} billed
             </p>
           </div>
           <svg
-            width="88"
-            height="88"
-            viewBox="0 0 88 88"
+            width="74"
+            height="74"
+            viewBox="0 0 120 120"
             aria-label={`${collectionPct.toFixed(1)} percent collected`}
             className="relative shrink-0"
           >
             <circle
-              cx="44"
-              cy="44"
-              r="34"
+              cx="60"
+              cy="60"
+              r="48"
               fill="none"
-              stroke="color-mix(in srgb, white 25%, transparent)"
-              strokeWidth="10"
+              stroke="currentColor"
+              strokeOpacity="0.22"
+              strokeWidth="12"
             />
             <circle
-              cx="44"
-              cy="44"
-              r="34"
+              cx="60"
+              cy="60"
+              r="48"
               fill="none"
               stroke="var(--gold)"
-              strokeWidth="10"
+              strokeWidth="12"
               strokeLinecap="round"
-              transform="rotate(-90 44 44)"
-              strokeDasharray={`${kpi.visible ? (collectionPct / 100) * 213.6 : 0} 280`}
+              transform="rotate(-90 60 60)"
+              strokeDasharray={`${kpi.visible ? (collectionPct / 100) * 301.6 : 0} 400`}
               className="transition-[stroke-dasharray] duration-[1400ms] ease-out"
             />
+            <circle cx="60" cy="12" r="6" fill="var(--gold)" />
             <text
-              x="44"
-              y="48"
+              x="60"
+              y="66"
               textAnchor="middle"
               fill="white"
-              fontSize="13"
-              fontWeight="700"
+              fontSize="17"
+              fontWeight="800"
             >
               {collectionPct.toFixed(1)}%
             </text>
           </svg>
         </div>
 
-        <div className="md:col-span-4 rounded-[var(--radius-card)] bg-grad-soft text-[var(--k2ink,#2748b8)] p-4 shadow-card border border-[var(--line)]">
-          <p className="text-xs opacity-85">Still pending</p>
-          <p className="text-[clamp(22px,2.4vw,28px)] font-bold tracking-[-0.02em] tabular-nums leading-tight mt-0.5">
+        <div className="rounded-[var(--radius-card)] bg-[#dfe9ff] text-[#2748b8] px-5 py-4 min-h-[104px] flex flex-col justify-center shadow-card border border-[var(--line)] motion-lift">
+          <p className="text-[13.5px] opacity-85">Still pending</p>
+          <p className="text-[28px] font-extrabold tracking-[-0.02em] tabular-nums leading-tight mt-0.5">
             {kpi.visible ? <CountUp value={totalOutstanding} /> : '₹0'}
           </p>
-          <div className="h-[7px] rounded-full bg-[rgba(127,150,210,.25)] overflow-hidden mt-2.5">
+          <div className="h-[7px] rounded-[9px] bg-[rgba(127,150,210,.25)] overflow-hidden my-2">
             <i
-              className="block h-full rounded-full transition-[width] duration-[1400ms] ease-out"
+              className="block h-full rounded-[9px] transition-[width] duration-[1400ms] ease-out"
               style={{
                 width: kpi.visible ? `${outstandingPct}%` : '0%',
                 background: 'linear-gradient(90deg, var(--acc), var(--acc2))',
               }}
             />
           </div>
-          <p className="text-xs opacity-85 mt-2">
+          <p className="text-[13.5px] text-[var(--muted)]">
             {outstandingPct.toFixed(1)}% of billed amount is due
           </p>
         </div>
 
-        <div className="md:col-span-3 rounded-[var(--radius-card)] bg-[var(--card)] text-[var(--ink)] p-4 shadow-card border border-[var(--line)]">
-          <p className="text-xs text-[var(--muted)]">Accounts</p>
-          <p className="text-[clamp(22px,2.4vw,28px)] font-bold tracking-[-0.02em] tabular-nums leading-tight mt-0.5">
+        <div className="rounded-[var(--radius-card)] bg-[var(--card)] text-[var(--ink)] px-5 py-4 min-h-[104px] flex flex-col justify-center shadow-card border border-[var(--line)] motion-lift">
+          <p className="text-[13.5px] text-[var(--muted)]">Accounts</p>
+          <p className="text-[28px] font-extrabold tracking-[-0.02em] tabular-nums leading-tight mt-0.5">
             {kpi.visible ? <CountUp value={accounts} plain /> : '0'}
           </p>
-          <div className="h-1.5 rounded-full bg-[var(--frost-100)] overflow-hidden mt-2.5">
+          <div className="h-[7px] rounded-[9px] bg-[var(--frost-100)] overflow-hidden my-2">
             <i
-              className="block h-full rounded-full bg-[var(--blue-500)] transition-[width] duration-[1400ms] ease-out"
+              className="block h-full rounded-[9px] bg-[var(--acc)] transition-[width] duration-[1400ms] ease-out"
               style={{
                 width: kpi.visible
                   ? `${Math.min(100, (filings / Math.max(1, accounts * Math.max(1, periods))) * 100 + 20)}%`
@@ -666,7 +674,7 @@ export function OverallDashboard({
               }}
             />
           </div>
-          <p className="text-xs text-[var(--muted)] mt-1.5">
+          <p className="text-[13.5px] text-[var(--muted)]">
             {filings} filings across {periods} periods
           </p>
         </div>
@@ -675,12 +683,13 @@ export function OverallDashboard({
       {/* IT */}
       <h3
         id="it"
-        className="text-[13px] font-semibold text-[var(--muted)] mt-2 mb-0 scroll-mt-6"
+        className="text-sm font-bold text-[var(--muted)] mt-1 mb-0 scroll-mt-6"
       >
         Income tax returns
       </h3>
-      <section ref={itBlock.ref} className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-        <div className="xl:col-span-8 rounded-2xl bg-[var(--card)] p-4 shadow-card">
+      <section ref={itBlock.ref} className="space-y-3.5">
+        <div className="grid grid-cols-1 xl:grid-cols-[1.7fr_1fr] gap-3.5">
+        <div className="rounded-[var(--radius-card)] bg-[var(--card)] p-5 shadow-card border border-[var(--line)]">
           <div className="flex flex-wrap justify-between gap-2 items-start">
             <div>
               <h2 className="text-base font-semibold tracking-[-0.01em] text-[var(--ink)]">
@@ -903,9 +912,9 @@ export function OverallDashboard({
           )}
         </div>
 
-        <div className="xl:col-span-4 rounded-2xl bg-[var(--card)] p-4 shadow-card flex flex-col min-h-0">
+        <div className="rounded-[var(--radius-card)] bg-[var(--card)] p-5 shadow-card border border-[var(--line)] flex flex-col min-h-0">
           <div className="flex justify-between items-center gap-2 shrink-0">
-            <h2 className="text-base font-semibold text-[var(--ink)]">Collection share</h2>
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">Collection share</h2>
             <strong className="text-sm text-[var(--success)]">
               {itSummary.totalCollectionPct.toFixed(1)}%
             </strong>
@@ -984,9 +993,10 @@ export function OverallDashboard({
             Open IT all data →
           </button>
         </div>
+        </div>
 
-        <div className="xl:col-span-12 rounded-2xl bg-[var(--card)] p-4 shadow-card">
-          <h2 className="text-base font-semibold text-[var(--ink)]">Year by year</h2>
+        <div className="rounded-[var(--radius-card)] bg-[var(--card)] p-5 shadow-card border border-[var(--line)]">
+          <h2 className="text-lg font-extrabold text-[var(--ink)]">Year by year</h2>
           <p className="text-xs text-[var(--muted)]">Tap a year to see its filings</p>
           <div className="flex flex-wrap gap-2 mt-2.5 items-center">
             <div className="inline-flex bg-[var(--frost-100)] rounded-full p-1">
@@ -1210,12 +1220,15 @@ export function OverallDashboard({
       {/* GST */}
       <h3
         id="gst"
-        className="text-[13px] font-semibold text-[var(--muted)] mt-2 mb-0 scroll-mt-6"
+        className="text-sm font-bold text-[var(--muted)] mt-1 mb-0 scroll-mt-6"
       >
         GST filings
       </h3>
-      <section ref={gstBlock.ref} className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-        <div className="xl:col-span-8 rounded-2xl bg-[var(--card)] p-4 shadow-card">
+      <section
+        ref={gstBlock.ref}
+        className="grid grid-cols-1 xl:grid-cols-[1.7fr_1fr] gap-3.5"
+      >
+        <div className="rounded-[var(--radius-card)] bg-[var(--card)] p-5 shadow-card border border-[var(--line)]">
           <div className="flex flex-wrap justify-between gap-2 items-start">
             <div>
               <h2 className="text-base font-semibold text-[var(--ink)]">
@@ -1477,9 +1490,9 @@ export function OverallDashboard({
           )}
         </div>
 
-        <div className="xl:col-span-4 rounded-2xl bg-[var(--card)] p-4 shadow-card flex flex-col min-h-0">
+        <div className="rounded-[var(--radius-card)] bg-[var(--card)] p-5 shadow-card border border-[var(--line)] flex flex-col min-h-0">
           <div className="flex justify-between items-center gap-2 shrink-0">
-            <h2 className="text-base font-semibold text-[var(--ink)]">GST totals</h2>
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">GST totals</h2>
             <strong className="text-sm text-[var(--success)]">
               {gstCollectionPct.toFixed(1)}%
             </strong>

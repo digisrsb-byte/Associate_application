@@ -64,19 +64,19 @@
     --violet-15: color-mix(in srgb, var(--violet) 15%, transparent);
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #070d24;
-      --card: #0f1a3f;
-      --ink: #eaf0ff;
-      --muted: #8b9bd1;
-      --line: rgba(91, 140, 255, 0.22);
-      --frost-100: #142049;
-      --sky-200: #13224f;
-      --navy-900: #4f86ff;
-      --side-grad: linear-gradient(180deg, #0a1230, #070d24);
-      --sline: rgba(255, 255, 255, 0.1);
-    }
+  /* Classic Pro stays light by default (matches the approved dashboard mock).
+     Opt into night only with data-theme="dark" on <html>. */
+  :root[data-theme='dark'] {
+    --bg: #070d24;
+    --card: #0f1a3f;
+    --ink: #eaf0ff;
+    --muted: #8b9bd1;
+    --line: rgba(91, 140, 255, 0.22);
+    --frost-100: #142049;
+    --sky-200: #13224f;
+    --navy-900: #4f86ff;
+    --side-grad: linear-gradient(180deg, #0a1230, #070d24);
+    --sline: rgba(255, 255, 255, 0.1);
   }
 
   html {
@@ -150,8 +150,13 @@
 }
 
 .motion-lift:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 16px 36px rgba(47, 77, 191, 0.16);
+  transform: translateY(-4px);
+  box-shadow: 0 16px 36px rgba(47, 91, 234, 0.16);
+}
+
+.classic-pro-dash h2 {
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 /* Table / list polish */

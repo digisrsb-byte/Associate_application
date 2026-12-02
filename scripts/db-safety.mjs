@@ -243,8 +243,13 @@ export function buildPgClientConfig(connectionString, options = {}) {
     // use verify-ca/verify-full with NODE_EXTRA_CA_CERTS — never log cert material here.
     // Cloud SQL public-IP certs are issued for the instance connection name, not the IP;
     // set DB_SSL_SKIP_HOSTNAME_CHECK=1 to keep CA verification but skip IP SAN matching.
+    // One-shot operator escape for public-IP migrate when server-ca.pem is unavailable:
+    // DB_SSL_INSECURE_SKIP_VERIFY=1 (still requires TLS on the wire; remote mode only).
+    const insecureSkipVerify =
+      String(env.DB_SSL_INSECURE_SKIP_VERIFY || '').trim() === '1' &&
+      String(env.DB_TARGET_MODE || '').trim().toLowerCase() === 'remote';
     /** @type {{ rejectUnauthorized: boolean, checkServerIdentity?: () => undefined }} */
-    const ssl = { rejectUnauthorized: true };
+    const ssl = { rejectUnauthorized: !insecureSkipVerify };
     if (String(env.DB_SSL_SKIP_HOSTNAME_CHECK || '').trim() === '1') {
       ssl.checkServerIdentity = () => undefined;
     }
