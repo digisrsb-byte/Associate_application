@@ -4,9 +4,14 @@ import { History, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 
 interface CompanyRowMenuProps {
   onEditDetails: () => void;
-  onViewHistory: () => void;
+  /** When omitted, the View profile item is hidden (e.g. GST month filing rows). */
+  onViewHistory?: () => void;
   onDelete: () => void | Promise<void>;
   deleteLabel?: string;
+  editLabel?: string;
+  /** Extra confirm copy (e.g. GST filing payment warning). */
+  deleteWarning?: string;
+  title?: string;
 }
 
 const focusRing =
@@ -14,26 +19,41 @@ const focusRing =
 
 const MENU_WIDTH = 176;
 
+function confirmNounFromLabel(deleteLabel: string): string {
+  const label = deleteLabel.toLowerCase();
+  if (label.includes('client')) return 'client';
+  if (label.includes('filing')) return 'filing';
+  return 'company';
+}
+
 export function CompanyRowMenu({
   onEditDetails,
   onViewHistory,
   onDelete,
   deleteLabel = 'Delete Company',
+  editLabel = 'Edit Details',
+  deleteWarning,
+  title = 'Company actions',
 }: CompanyRowMenuProps) {
-  const confirmNoun = deleteLabel.toLowerCase().includes('client') ? 'client' : 'company';
+  const confirmNoun = confirmNounFromLabel(deleteLabel);
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const itemCount = 1 + (onViewHistory ? 1 : 0) + 1;
 
   const updatePosition = () => {
     const button = buttonRef.current;
     if (!button) return;
 
     const rect = button.getBoundingClientRect();
-    const menuHeight = confirmDelete ? 92 : 132;
+    const menuHeight = confirmDelete
+      ? deleteWarning
+        ? 128
+        : 92
+      : 12 + itemCount * 44;
     const left = Math.min(
       Math.max(8, rect.right - MENU_WIDTH),
       window.innerWidth - MENU_WIDTH - 8
@@ -106,6 +126,11 @@ export function CompanyRowMenu({
                 <p className="text-[11px] font-semibold text-[var(--ink)]">
                   Delete this {confirmNoun}?
                 </p>
+                {deleteWarning ? (
+                  <p className="text-[11px] leading-snug text-[var(--danger)] font-medium">
+                    {deleteWarning}
+                  </p>
+                ) : null}
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -148,20 +173,22 @@ export function CompanyRowMenu({
                   className={`w-full flex items-center gap-2 px-3 py-3 min-h-11 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--frost-100)] cursor-pointer ${focusRing}`}
                 >
                   <Pencil className="w-3.5 h-3.5 text-[var(--muted)]" />
-                  Edit Details
+                  {editLabel}
                 </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setOpen(false);
-                    onViewHistory();
-                  }}
-                  className={`w-full flex items-center gap-2 px-3 py-3 min-h-11 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--frost-100)] cursor-pointer ${focusRing}`}
-                >
-                  <History className="w-3.5 h-3.5 text-[var(--muted)]" />
-                  View History
-                </button>
+                {onViewHistory ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      onViewHistory();
+                    }}
+                    className={`w-full flex items-center gap-2 px-3 py-3 min-h-11 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--frost-100)] cursor-pointer ${focusRing}`}
+                  >
+                    <History className="w-3.5 h-3.5 text-[var(--muted)]" />
+                    View profile
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   role="menuitem"
@@ -189,7 +216,7 @@ export function CompanyRowMenu({
         }}
         aria-expanded={open}
         aria-haspopup="menu"
-        title="Company actions"
+        title={title}
         className={`rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--frost-100)] opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-70 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 cursor-pointer min-h-11 min-w-11 inline-flex items-center justify-center ${focusRing}`}
       >
         <MoreVertical className="w-4 h-4" />

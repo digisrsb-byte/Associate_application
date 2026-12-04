@@ -824,13 +824,36 @@ export async function parseImport(
     for (const ay of Object.keys(c.filings)) years.add(ay);
   }
 
+  // Also keep Client Summary year headers (AY 2019-20 …) so the app year list
+  // matches the workbook even when All Data only contains a subset of years.
+  const clientSummary = findSheet(wb, 'Client Summary');
+  if (clientSummary) {
+    const headers = headerMap(clientSummary.getRow(1));
+    for (const heading of headers.keys()) {
+      const ay = normalizeAy(heading);
+      if (ay) years.add(ay);
+    }
+  }
+
+  const sortedYears = sortAssessmentYears([...years]);
+  const filingYears = new Set<string>();
+  for (const c of clients.values()) {
+    for (const ay of Object.keys(c.filings)) filingYears.add(ay);
+  }
+  if (filingYears.size > 0 && sortedYears.length > filingYears.size) {
+    issues.push({
+      level: 'warn',
+      message: `All Data has ${filingYears.size} assessment year(s) (${sortAssessmentYears([...filingYears]).join(', ')}), but the workbook lists ${sortedYears.length} years. Importing available year rows; missing years will appear empty until you import a full multi-year All Data sheet.`,
+    });
+  }
+
   return {
     clients: [...clients.values()],
     stats: {
       rowsRead,
       rowsSkipped,
       uniqueClients: clients.size,
-      years: sortAssessmentYears([...years]),
+      years: sortedYears,
       duplicateClientYearRows,
     },
     issues,

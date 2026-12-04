@@ -9,6 +9,7 @@ import {
   MODAL_TEXT_INPUT_CLASS,
 } from './shared/formStyles.ts';
 import { fadeUp, springSoft, staggerContainer } from '../motion/presets.ts';
+import { LedgerScrollArea } from './shared/ViewportHScroll.tsx';
 
 export type OthersWorkSavePayload = {
   id?: string;
@@ -153,7 +154,7 @@ export function OthersWorkView({
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this Others Work entry?')) return;
+    if (!window.confirm('Delete this Tax Audit / job entry?')) return;
     setDeletingId(id);
     try {
       await onDelete(id);
@@ -173,11 +174,14 @@ export function OthersWorkView({
       >
         <motion.div variants={fadeUp} custom={0}>
           <h1 className="text-[clamp(22px,2.4vw,28px)] font-bold tracking-[-0.02em] leading-[1.15] text-[var(--ink)]">
-            Others Work
+            Tax Audit / Others
           </h1>
           <p className="text-[var(--muted)] mt-1 text-xs sm:text-sm">
-            {totals.count} {totals.count === 1 ? 'entry' : 'entries'} · paid{' '}
-            {formatCurrency(totals.paid)} · pending {formatCurrency(totals.pending)}
+            Jobs outside IT yearly Filling and GST monthly filing — Tax Audit,
+            DSC, notices, and misc. {totals.count}{' '}
+            {totals.count === 1 ? 'entry' : 'entries'} · paid{' '}
+            {formatCurrency(totals.paid)} · pending{' '}
+            {formatCurrency(totals.pending)}
           </p>
         </motion.div>
         <motion.button
@@ -189,7 +193,7 @@ export function OthersWorkView({
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold bg-[var(--acc)] text-white border border-[var(--acc)] cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          Add
+          Add job
         </motion.button>
       </motion.header>
 
@@ -227,7 +231,7 @@ export function OthersWorkView({
                   setForm((f) => ({ ...f, particular: e.target.value }))
                 }
                 className={MODAL_TEXT_INPUT_CLASS}
-                placeholder="Type particular"
+                placeholder="e.g. Tax Audit, DSC, Notice reply"
                 maxLength={120}
                 required
                 autoComplete="off"
@@ -344,7 +348,7 @@ export function OthersWorkView({
       )}
 
       <div className="rounded-[var(--radius-card)] bg-[var(--card)] border border-[var(--line)] shadow-card overflow-hidden">
-        <div className="overflow-x-auto">
+        <LedgerScrollArea axis="x">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
               <tr className="bg-[var(--frost-100)] text-[var(--muted)] text-[11px] uppercase tracking-wide">
@@ -365,7 +369,8 @@ export function OthersWorkView({
                     colSpan={8}
                     className="px-4 py-10 text-center text-sm text-[var(--muted)]"
                   >
-                    No Others Work entries yet. Click Add to create one.
+                    No Tax Audit / other jobs yet. Click Add job — enter
+                    particular, phone, paid and pending.
                   </td>
                 </tr>
               ) : (
@@ -419,7 +424,7 @@ export function OthersWorkView({
               )}
             </tbody>
           </table>
-        </div>
+        </LedgerScrollArea>
       </div>
     </div>
   );

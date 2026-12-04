@@ -12,6 +12,7 @@ import {
   parseGstAllData,
 } from '../utils/gstExcelImport.ts';
 import { loadWorkbookFromImportBuffer } from '../import/loadSpreadsheetBuffer.ts';
+import { parseClassicItRowWorkbook } from '../import/classicItRowImport.ts';
 import { parseWideYearWorkbook } from '../import/parseWideYearSheet.ts';
 import { parsePermissiveItWorkbook } from '../import/parsePermissiveIt.ts';
 
@@ -42,7 +43,8 @@ async function fileToBase64(file: File): Promise<string> {
 }
 
 async function postItClients(
-  clients: unknown[]
+  clients: unknown[],
+  assessmentYears?: string[]
 ): Promise<{ ledger: LedgerState; report: ImportReport }> {
   const res = await fetch('/api/import/it', {
     method: 'POST',
@@ -52,6 +54,7 @@ async function postItClients(
       mode: 'merge',
       onConflict: 'update',
       clients,
+      ...(assessmentYears?.length ? { assessmentYears } : {}),
     }),
   });
   const data = await res.json();
@@ -60,6 +63,16 @@ async function postItClients(
     ledger: data.ledger as LedgerState,
     report: data.report as ImportReport,
   };
+}
+
+function yearsFromClients(clients: Array<{ filings?: Record<string, unknown> }>): string[] {
+  const years = new Set<string>();
+  for (const c of clients) {
+    for (const y of Object.keys(c.filings || {})) {
+      if (y.trim()) years.add(y.trim());
+    }
+  }
+  return [...years];
 }
 
 async function postGstCompanies(
@@ -205,7 +218,34 @@ export function DirectExcelImport({
       }
 
       if (domain === 'it') {
-        // 1) Filing Master "All Data" (best fidelity when present)
+        // 1) Classic IT row ledger (Passwards / Amou / Rference / Bank/Ca / …)
+        try {
+          const workbook = await loadWorkbookFromImportBuffer(
+            await file.arrayBuffer(),
+            file.name
+          );
+          const classic = parseClassicItRowWorkbook(workbook);
+          if (classic?.clients.length) {
+            const result = await postItClients(
+              classic.clients,
+              classic.years
+            );
+            finishOk(
+              result.ledger,
+              result.report,
+              `Imported classic IT rows from ${classic.sheetNames.join(', ')}` +
+                (classic.years.length
+                  ? ` (${classic.years.join(', ')})`
+                  : '') +
+                '.'
+            );
+            return;
+          }
+        } catch {
+          /* try next strategy */
+        }
+
+        // 2) Filing Master "All Data" (best fidelity when present)
         try {
           const { sheets, workbook } = await detectSheets(file);
           const hasAllData = sheets.some(
@@ -218,8 +258,17 @@ export function DirectExcelImport({
               workbook
             );
             if (preview.clients.length) {
-              const result = await postItClients(preview.clients);
-              finishOk(result.ledger, result.report);
+              const result = await postItClients(
+                preview.clients,
+                preview.stats.years
+              );
+              const yearNote =
+                preview.stats.years.length > 1
+                  ? `Years in file: ${preview.stats.years.join(', ')}.`
+                  : preview.stats.years.length === 1
+                    ? `Only ${preview.stats.years[0]} found in All Data — use a full multi-year Filing Master if you need older years.`
+                    : undefined;
+              finishOk(result.ledger, result.report, yearNote);
               return;
             }
           }
@@ -227,7 +276,7 @@ export function DirectExcelImport({
           /* try next strategy */
         }
 
-        // 2) Wide year sheet (Name / Mob No / 19-20 / Recd / …)
+        // 3) Wide year sheet (Name / Mob No / 19-20 / Recd / …)
         try {
           const workbook = await loadWorkbookFromImportBuffer(
             await file.arrayBuffer(),
@@ -235,7 +284,10 @@ export function DirectExcelImport({
           );
           const wide = parseWideYearWorkbook(workbook);
           if (wide?.clients.length) {
-            const result = await postItClients(wide.clients);
+            const result = await postItClients(
+              wide.clients,
+              wide.yearColumns
+            );
             finishOk(
               result.ledger,
               result.report,
@@ -247,14 +299,14 @@ export function DirectExcelImport({
           /* try next strategy */
         }
 
-        // 3) Soft auto-map session
+        // 4) Soft auto-map session
         const soft = await autoMapImportSoft(file, 'it');
         if (soft) {
           finishOk(soft.ledger, soft.report);
           return;
         }
 
-        // 4) Permissive catch-all: any rows / any columns → import & show
+        // 5) Permissive catch-all: any rows / any columns → import & show
         try {
           const workbook = await loadWorkbookFromImportBuffer(
             await file.arrayBuffer(),
@@ -262,11 +314,14 @@ export function DirectExcelImport({
           );
           const permissive = parsePermissiveItWorkbook(workbook);
           if (permissive.length) {
-            const result = await postItClients(permissive);
+            const years = yearsFromClients(permissive);
+            const result = await postItClients(permissive, years);
             finishOk(
               result.ledger,
               result.report,
-              'Imported all readable rows (no column restrictions).'
+              years.length
+                ? `Imported all readable rows across ${years.length} year(s): ${years.join(', ')}.`
+                : 'Imported all readable rows (no column restrictions).'
             );
             return;
           }

@@ -22,6 +22,20 @@ export const IT_FIELDS: FieldDef[] = [
     aliases: ['name', 'client name', 'client name (latest)'],
   },
   {
+    key: 'password',
+    label: 'Portal Password',
+    required: false,
+    sensitive: true,
+    aliases: [
+      'password',
+      'passwords',
+      'passward',
+      'passwards',
+      'portal password',
+      'it password',
+    ],
+  },
+  {
     key: 'assessmentYear',
     label: 'Assessment Year',
     required: false,
@@ -51,6 +65,7 @@ export const IT_FIELDS: FieldDef[] = [
       'mob. no',
       'mobile no',
       'mobile number',
+      'mob',
     ],
   },
   {
@@ -69,25 +84,38 @@ export const IT_FIELDS: FieldDef[] = [
     key: 'filingDate',
     label: 'Filing Date',
     required: false,
-    aliases: ['filing date', 'date of filing', 'filed on'],
+    aliases: [
+      'filing date',
+      'filing da',
+      'date of filing',
+      'filed on',
+      'filing',
+    ],
   },
   {
     key: 'fees',
     label: 'Fees / Amount Billed',
     required: false,
-    aliases: ['amount billed', 'fees', 'fee', 'billed', 'amount'],
+    aliases: [
+      'amount billed',
+      'fees',
+      'fee',
+      'billed',
+      'amount',
+      'amou',
+    ],
   },
   {
     key: 'received',
     label: 'Received',
     required: false,
-    aliases: ['received', 'amount received', 'recd'],
+    aliases: ['received', 'receive', 'amount received', 'recd'],
   },
   {
     key: 'outstanding',
     label: 'Outstanding / Balance',
     required: false,
-    aliases: ['outstanding', 'balance', 'due'],
+    aliases: ['outstanding', 'balance', 'balanc', 'due'],
   },
   {
     key: 'paymentType',
@@ -100,6 +128,7 @@ export const IT_FIELDS: FieldDef[] = [
       'bank/cash',
       'bank / cash',
       'bank cash',
+      'bank/ca',
     ],
   },
   {
@@ -112,6 +141,24 @@ export const IT_FIELDS: FieldDef[] = [
       'received date',
       'date',
     ],
+  },
+  {
+    key: 'referenceNumber',
+    label: 'Reference',
+    required: false,
+    aliases: [
+      'reference',
+      'rference',
+      'ref no',
+      'reference no',
+      'reference number',
+    ],
+  },
+  {
+    key: 'companyName',
+    label: 'Company Name',
+    required: false,
+    aliases: ['company name', 'company', 'firm name', 'firm'],
   },
 ];
 

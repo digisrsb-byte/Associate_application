@@ -25,6 +25,7 @@ import {
 import { useIsCompactLayout } from '../hooks/useMediaQuery.ts';
 import { MobileDashboard } from './mobile/MobileDashboard.tsx';
 import { CoinMascot } from './shared/CoinMascot.tsx';
+import { LedgerScrollArea } from './shared/ViewportHScroll.tsx';
 
 interface OverallDashboardProps {
   itClients: ClientRecord[];
@@ -536,9 +537,11 @@ export function OverallDashboard({
             Hey, here’s your money picture
           </h1>
           <p className="text-[var(--muted)] mt-0.5 text-sm">
-            {itClients.length} {itClients.length === 1 ? 'client' : 'clients'} and{' '}
+            Associate desks: IT Filling (PAN / year) · GST Filing (company /
+            month) · Tax Audit / Others.{' '}
+            {itClients.length} {itClients.length === 1 ? 'client' : 'clients'},{' '}
             {gstClients.length}{' '}
-            {gstClients.length === 1 ? 'company' : 'companies'}, all amounts in ₹
+            {gstClients.length === 1 ? 'company' : 'companies'} — amounts in ₹
           </p>
         </motion.div>
         <motion.div className="flex flex-wrap gap-2" variants={fadeUp} custom={1}>
@@ -550,7 +553,7 @@ export function OverallDashboard({
             transition={springSoft}
             className="px-4 py-2.5 rounded-full text-[13.5px] font-bold bg-[var(--acc)] text-white border border-transparent cursor-pointer shadow-card"
           >
-            + Add client
+            + IT client
           </motion.button>
           <motion.button
             type="button"
@@ -560,8 +563,20 @@ export function OverallDashboard({
             transition={springSoft}
             className="px-4 py-2.5 rounded-full text-[13.5px] font-bold bg-[var(--gold)] text-[var(--ink)] border border-transparent cursor-pointer"
           >
-            + Add GST company
+            + GST company
           </motion.button>
+          {onOpenOthersWork ? (
+            <motion.button
+              type="button"
+              onClick={onOpenOthersWork}
+              whileHover={{ y: -3, rotate: -1.2 }}
+              whileTap={{ scale: 0.93 }}
+              transition={springSoft}
+              className="px-4 py-2.5 rounded-full text-[13.5px] font-bold bg-[var(--card)] text-[var(--ink)] border border-[var(--line)] cursor-pointer"
+            >
+              Tax Audit / Others
+            </motion.button>
+          ) : null}
           <motion.button
             type="button"
             onClick={onExportCsv}
@@ -987,7 +1002,7 @@ export function OverallDashboard({
             onClick={onOpenItAllData}
             className="mt-3 w-full text-xs font-semibold text-[var(--ink)] py-2.5 rounded-full border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--frost-100)] cursor-pointer shrink-0 relative z-10"
           >
-            Open IT all data →
+            Open IT Filling →
           </button>
         </div>
         </div>
@@ -1032,7 +1047,7 @@ export function OverallDashboard({
             </span>
           </div>
 
-          <div className="overflow-auto max-h-[380px] mt-2.5 ledger-scroll">
+          <LedgerScrollArea className="max-h-[380px] mt-2.5">
             <table className="w-full border-collapse min-w-[640px] tabular-nums">
               <thead>
                 <tr>
@@ -1210,7 +1225,7 @@ export function OverallDashboard({
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </LedgerScrollArea>
         </div>
       </section>
 
@@ -1566,19 +1581,19 @@ export function OverallDashboard({
             onClick={onOpenGstAllData}
             className="mt-3 w-full text-xs font-semibold text-[var(--ink)] py-2.5 rounded-full border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--frost-100)] cursor-pointer shrink-0 relative z-10"
           >
-            Open GST all data →
+            Open GST Filing →
           </button>
         </div>
       </section>
 
       <h3 className="text-[13px] font-semibold text-[var(--muted)] mt-2 mb-0">
-        Others Work
+        Tax Audit / Others
       </h3>
       <section className="rounded-[var(--radius-card)] bg-[var(--card)] border border-[var(--line)] shadow-card p-4">
         <div className="flex flex-wrap justify-between gap-3 items-start">
           <div>
             <h2 className="text-base font-semibold tracking-[-0.01em] text-[var(--ink)]">
-              Recent others work
+              Recent Tax Audit & other jobs
             </h2>
             <p className="text-xs text-[var(--muted)] mt-0.5">
               {othersTotals.count}{' '}
@@ -1592,7 +1607,7 @@ export function OverallDashboard({
               onClick={onOpenOthersWork}
               className="px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--acc)] text-white border border-[var(--acc)] cursor-pointer"
             >
-              Open Others Work →
+              Open Tax Audit / Others →
             </button>
           )}
         </div>
@@ -1653,7 +1668,8 @@ export function OverallDashboard({
           <div className="mt-4 grid place-items-center gap-2 py-6 text-center">
             <CoinMascot size={64} className="sm" />
             <p className="text-sm text-[var(--muted)]">
-              No Others Work entries yet.
+              No Tax Audit or misc jobs yet. Use this desk for work outside IT
+              Filling and GST.
             </p>
           </div>
         )}

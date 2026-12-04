@@ -18,6 +18,9 @@ export type WideImportClient = {
   phone: string;
   otherMobiles: string;
   nameVariants: string;
+  password?: string;
+  referenceNumber?: string;
+  remark?: string;
   filings: Record<
     string,
     {
@@ -95,7 +98,10 @@ function detectIdentityCols(headings: string[]): {
     ) {
       phoneCol = col;
     }
-    if (passwordCol == null && n.includes('password')) {
+    if (
+      passwordCol == null &&
+      (n.includes('password') || n.includes('passward'))
+    ) {
       passwordCol = col;
     }
   });
@@ -115,6 +121,7 @@ function detectYearColumns(headings: string[]): YearCol[] {
     if (
       next === 'recd' ||
       next === 'received' ||
+      next === 'receive' ||
       next === 're' ||
       next === 'rec'
     ) {
@@ -137,12 +144,24 @@ export function parseWideYearWorkbook(
   let best: WideParseResult | null = null;
 
   for (const sheet of workbook.worksheets) {
+    const sheetName = sheet.name.trim().toLowerCase();
+    // Client/Mobile Summary year columns are 0/1 "filed?" flags, not fees.
+    if (
+      sheetName === 'client summary' ||
+      sheetName === 'mobile summary' ||
+      sheetName === 'year summary' ||
+      sheetName === 'notes' ||
+      sheetName.includes('review')
+    ) {
+      continue;
+    }
     const headerRow = findHeaderRow(sheet);
     const headings = headingsAt(sheet, headerRow);
     if (!sheetLooksWideYear(headings)) continue;
 
     const years = detectYearColumns(headings);
-    const { nameCol, panCol, phoneCol } = detectIdentityCols(headings);
+    const { nameCol, panCol, phoneCol, passwordCol } =
+      detectIdentityCols(headings);
     const clients: WideImportClient[] = [];
     const usedPan = new Set<string>();
 
@@ -151,6 +170,9 @@ export function parseWideYearWorkbook(
       const name = nameCol ? cellText(row.getCell(nameCol).value) : '';
       const panRaw = panCol ? cellText(row.getCell(panCol).value) : '';
       const phone = phoneCol ? cellText(row.getCell(phoneCol).value) : '';
+      const password = passwordCol
+        ? cellText(row.getCell(passwordCol).value)
+        : '';
       if (!name && !panRaw && !phone) return;
 
       let pan = normalizePanInput(panRaw);
@@ -191,6 +213,7 @@ export function parseWideYearWorkbook(
         phone,
         otherMobiles: '',
         nameVariants: '',
+        password: password || undefined,
         filings,
       });
     });

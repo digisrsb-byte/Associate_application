@@ -16,6 +16,7 @@ import {
   DashboardStatsToolbar,
 } from './shared/DashboardStatsChrome.tsx';
 import { MultiSeriesLineChart } from './shared/MultiSeriesLineChart.tsx';
+import { LedgerScrollArea } from './shared/ViewportHScroll.tsx';
 
 interface GstDashboardHeroBannerProps {
   clients: GstClientRecord[];
@@ -322,7 +323,7 @@ export function GstMonthSummaryView({
                     No GST filings recorded for {selectedMonth}.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
+                  <LedgerScrollArea axis="x" className="rounded-xl border border-[var(--line)]">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="bg-[var(--navy-900)] text-white text-[11px] border-b border-[var(--line)]">
@@ -363,10 +364,10 @@ export function GstMonthSummaryView({
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </LedgerScrollArea>
                 )
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
+                <LedgerScrollArea axis="x" className="rounded-xl border border-[var(--line)]">
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
                       <tr className="bg-[var(--navy-900)] text-white text-[11px] border-b border-[var(--line)]">
@@ -407,7 +408,7 @@ export function GstMonthSummaryView({
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </LedgerScrollArea>
               )}
             </div>
           )}
@@ -502,7 +503,7 @@ export function GstMonthSummaryView({
           </button>
         </div>
 
-        <div className="overflow-x-auto ledger-scroll">
+        <LedgerScrollArea axis="x">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="bg-[var(--navy-900)] text-white text-[11px] sm:text-xs">
@@ -561,7 +562,7 @@ export function GstMonthSummaryView({
               </tr>
             </tfoot>
           </table>
-        </div>
+        </LedgerScrollArea>
       </section>
     </div>
   );

@@ -1,15 +1,91 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
-import type { ClientRecord } from '../types/ledger.ts';
+import type { ClientRecord, FilingRecord } from '../types/ledger.ts';
 import {
   computeBalance,
   formatDisplayDate,
   formatPlainNumber,
   sortAssessmentYears,
 } from '../utils/ledgerUtils.ts';
+import {
+  classifyPaymentStatus,
+  paymentStatusClassName,
+  paymentStatusLabel,
+  type PaymentStatusKind,
+} from '../utils/paymentStatusUi.ts';
+import { TABLE_FOCUS_RING, TABLE_PILL_BTN } from './shared/tableStyles.ts';
+import { LedgerScrollArea } from './shared/ViewportHScroll.tsx';
+
+/** Exact search field classes from App IT All Data. */
+export const IT_ALL_DATA_SEARCH_INPUT_CLASS =
+  'w-full pl-9 pr-3 py-2.5 text-sm bg-[var(--card)] border border-[var(--line)] rounded-xl shadow-sm placeholder:text-[var(--sidebar-text)] focus:outline-none focus:ring-2 focus:ring-[var(--blue-500)]/30 focus:border-[var(--blue-500)] text-[var(--ink)]';
+
+/** Same native select chrome as IT All Data pagination / card controls. */
+export const SUMMARY_SORT_SELECT_CLASS = `rounded-xl border border-[var(--line)] bg-[var(--card)] px-2.5 py-2 text-xs font-semibold text-[var(--ink)] outline-none focus:border-[var(--blue-500)] shadow-sm ${TABLE_FOCUS_RING}`;
 
 export function moneyPlain(n: number): string {
   return `₹${formatPlainNumber(Math.max(0, Math.round(n)))}`;
+}
+
+function ayShortLabel(ay: string): string {
+  return ay.replace(/^AY\s*/i, '');
+}
+
+function ayCompactLabel(ay: string): string {
+  const short = ayShortLabel(ay);
+  const m = short.match(/(\d{2})\s*-\s*(\d{2})/);
+  return m ? `${m[1]}-${m[2]}` : short;
+}
+
+function filingBalanceAmount(f: FilingRecord): number {
+  const fees = Number(f.fees) || 0;
+  const received = Number(f.received) || 0;
+  if (typeof f.balance === 'number' && !Number.isNaN(f.balance)) {
+    return Math.max(0, f.balance);
+  }
+  return computeBalance(fees, received);
+}
+
+function yearPaymentStatus(
+  filing: FilingRecord | undefined
+): PaymentStatusKind {
+  if (!filing) return 'no-billing';
+  const billed = Number(filing.fees) || 0;
+  const received = Number(filing.received) || 0;
+  const outstanding = filingBalanceAmount(filing);
+  return classifyPaymentStatus({ billed, received, outstanding });
+}
+
+/** Compact AY status indicators — reuses All Data payment-status classification. */
+export function AyStatusStrip({
+  years,
+  client,
+  showLabels = false,
+}: {
+  years: string[];
+  client: ClientRecord;
+  showLabels?: boolean;
+}) {
+  return (
+    <div
+      className="inline-flex flex-wrap items-center gap-0.5"
+      aria-label="Assessment year payment status"
+    >
+      {years.map((yr) => {
+        const kind = yearPaymentStatus(client.filings?.[yr]);
+        const label = ayCompactLabel(yr);
+        return (
+          <span
+            key={yr}
+            title={`${yr} · ${paymentStatusLabel(kind)}`}
+            className={`inline-flex items-center justify-center min-w-[1.65rem] h-5 px-1 rounded-md border text-[9px] font-bold font-mono tabular-nums leading-none ${paymentStatusClassName(kind)}`}
+          >
+            {showLabels ? label : label.slice(0, 2)}
+          </span>
+        );
+      })}
+    </div>
+  );
 }
 
 export type RowStatusKind = 'due' | 'clear' | 'none';
@@ -88,6 +164,9 @@ export interface FilterChipOption<T extends string> {
   label: string;
 }
 
+/**
+ * Same chip chrome as IT All Data PaymentStatusFilterChips.
+ */
 export function FilterChips<T extends string>({
   options,
   value,
@@ -98,7 +177,11 @@ export function FilterChips<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div
+      className="flex flex-wrap items-center gap-1.5"
+      role="group"
+      aria-label="Summary filter"
+    >
       {options.map((opt) => {
         const selected = opt.id === value;
         return (
@@ -106,10 +189,11 @@ export function FilterChips<T extends string>({
             key={opt.id}
             type="button"
             onClick={() => onChange(opt.id)}
-            className={`px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors ${
+            aria-pressed={selected}
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors border ${
               selected
-                ? 'bg-[var(--navy-900)] text-white'
-                : 'bg-[var(--card)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--navy-900)]'
+                ? 'bg-[var(--navy-900)] text-white border-[var(--navy-900)]'
+                : 'bg-[var(--card)] text-[var(--muted)] border-[var(--line)] hover:bg-[var(--frost-100)] hover:text-[var(--ink)]'
             }`}
           >
             {opt.label}
@@ -121,8 +205,9 @@ export function FilterChips<T extends string>({
 }
 
 /**
- * Shared search + filter chips + sort slot + result count for IT/GST/Mobile summaries.
- * Domain filter/sort options stay in each parent view.
+ * Toolbar inside All Data–style frost chrome.
+ * IT summaries: search is in App above the card (pass no search props).
+ * GST summaries: may still pass search for in-toolbar field (same All Data classes).
  */
 export function SummaryToolbar<T extends string>({
   search,
@@ -133,30 +218,36 @@ export function SummaryToolbar<T extends string>({
   onFilter,
   sortControl,
   countLabel,
+  hint,
 }: {
-  search: string;
-  onSearch: (next: string) => void;
-  searchPlaceholder: string;
+  search?: string;
+  onSearch?: (next: string) => void;
+  searchPlaceholder?: string;
   filterOptions: FilterChipOption<T>[];
   filter: T;
   onFilter: (next: T) => void;
   sortControl: ReactNode;
   countLabel: string;
+  /** Optional period-style hint line (matches All Data muted copy). */
+  hint?: string;
 }) {
+  const showSearch = typeof search === 'string' && typeof onSearch === 'function';
   return (
-    <div className="space-y-3">
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--sidebar-text)]" />
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          placeholder={searchPlaceholder}
-          className="w-full rounded-xl border border-[var(--line)] bg-[var(--frost-100)] pl-9 pr-3 py-2.5 text-[12px] text-[var(--ink)] placeholder:text-[var(--sidebar-text)] outline-none focus:border-[var(--blue-500)] focus:bg-[var(--card)]"
-        />
-      </div>
+    <div className="space-y-2.5">
+      {showSearch ? (
+        <div className="relative w-full min-w-0">
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted)]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => onSearch(e.target.value)}
+            placeholder={searchPlaceholder}
+            className={IT_ALL_DATA_SEARCH_INPUT_CLASS}
+          />
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <FilterChips
             options={filterOptions}
             value={filter}
@@ -164,8 +255,13 @@ export function SummaryToolbar<T extends string>({
           />
           {sortControl}
         </div>
-        <p className="text-[12px] font-semibold text-[var(--ink)]">{countLabel}</p>
+        <p className="text-[11px] font-semibold text-[var(--ink)] shrink-0">
+          {countLabel}
+        </p>
       </div>
+      {hint ? (
+        <p className="text-[11px] text-[var(--muted)]">{hint}</p>
+      ) : null}
     </div>
   );
 }
@@ -187,7 +283,7 @@ export function SummaryShowMore({
           e.stopPropagation();
           onShowMore();
         }}
-        className="text-[11px] font-semibold text-[var(--blue-500)] hover:underline"
+        className={`text-[11px] font-semibold text-[var(--blue-500)] hover:underline cursor-pointer ${TABLE_FOCUS_RING}`}
       >
         Show more ({remaining} remaining)
       </button>
@@ -216,7 +312,7 @@ export function PaginationBar({
   const to = Math.min(safePage * pageSize, total);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[var(--frost-100)] border-t border-[var(--line)] text-xs text-[var(--muted)]">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-[var(--line)] bg-[var(--frost-100)] text-xs text-[var(--muted)]">
       <p>
         Showing{' '}
         <span className="font-semibold text-[var(--ink)]">
@@ -225,13 +321,13 @@ export function PaginationBar({
         of <span className="font-semibold text-[var(--ink)]">{total}</span>{' '}
         {entityPlural}
       </p>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2">
           <span>Per page</span>
           <select
             value={pageSize}
             onChange={(e) => onPageSize(Number(e.target.value))}
-            className="rounded-lg border border-[var(--line)] bg-[var(--card)] px-2 py-1.5 text-xs font-medium text-[var(--ink)] outline-none focus:border-[var(--blue-500)]"
+            className={`rounded-xl border border-[var(--line)] bg-[var(--card)] px-2.5 py-2 text-xs font-semibold text-[var(--ink)] outline-none focus:border-[var(--blue-500)] shadow-sm ${TABLE_FOCUS_RING}`}
           >
             <option value={25}>25</option>
             <option value={50}>50</option>
@@ -243,7 +339,7 @@ export function PaginationBar({
             type="button"
             disabled={safePage <= 1}
             onClick={() => onPage(safePage - 1)}
-            className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs font-semibold text-[var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed hover:border-[var(--navy-900)]"
+            className={`${TABLE_PILL_BTN} ${TABLE_FOCUS_RING}`}
           >
             Prev
           </button>
@@ -251,7 +347,7 @@ export function PaginationBar({
             type="button"
             disabled={safePage >= totalPages}
             onClick={() => onPage(safePage + 1)}
-            className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs font-semibold text-[var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed hover:border-[var(--navy-900)]"
+            className={`${TABLE_PILL_BTN} ${TABLE_FOCUS_RING}`}
           >
             Next
           </button>
@@ -269,7 +365,6 @@ export function ClientYearHistory({
   years: string[];
 }) {
   const rows = useMemo(() => {
-    // List every year that has a filing (matches All Data); `years` kept for API parity.
     void years;
     const filed = sortAssessmentYears(Object.keys(client.filings || {}));
     return [...filed].reverse().map((yr) => {
@@ -301,33 +396,36 @@ export function ClientYearHistory({
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-[12px] border-collapse">
-        <thead>
-          <tr className="bg-[var(--navy-900)] text-white">
-            <th className="px-3 py-2 text-left font-semibold">AY</th>
-            <th className="px-3 py-2 text-left font-semibold whitespace-nowrap">
+    <LedgerScrollArea
+      axis="x"
+      className="w-full overscroll-x-contain"
+    >
+      <table className="w-full text-xs border-collapse">
+        <thead className="sticky top-0 z-10">
+          <tr className="bg-[var(--navy-900)] text-white text-[11px]">
+            <th className="px-3 py-2 text-left font-medium">AY</th>
+            <th className="px-3 py-2 text-left font-medium whitespace-nowrap">
               Filing date
             </th>
-            <th className="px-3 py-2 text-right font-semibold">Fees</th>
-            <th className="px-3 py-2 text-right font-semibold">Received</th>
-            <th className="px-3 py-2 text-right font-semibold">Balance</th>
-            <th className="px-3 py-2 text-left font-semibold whitespace-nowrap">
+            <th className="px-3 py-2 text-right font-medium">Fees</th>
+            <th className="px-3 py-2 text-right font-medium">Received</th>
+            <th className="px-3 py-2 text-right font-medium">Balance</th>
+            <th className="px-3 py-2 text-left font-medium whitespace-nowrap">
               Payment mode / date
             </th>
-            <th className="px-3 py-2 text-left font-semibold">Status</th>
+            <th className="px-3 py-2 text-left font-medium">Status</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-[var(--line)]">
           {rows.map((d) => (
-            <tr key={d.year} className="border-t border-[var(--line)]">
-              <td className="px-3 py-2.5 font-mono font-medium whitespace-nowrap">
+            <tr key={d.year} className="hover:bg-[var(--frost-100)]">
+              <td className="px-3 py-2.5 font-mono font-medium whitespace-nowrap text-[var(--ink)]">
                 {d.year.replace(/^AY\s*/i, '')}
               </td>
               <td className="px-3 py-2.5 whitespace-nowrap text-[var(--muted)]">
                 {formatDisplayDate(d.filingDate)}
               </td>
-              <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--ink)]">
                 {moneyPlain(d.fees)}
               </td>
               <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--success)]">
@@ -350,10 +448,14 @@ export function ClientYearHistory({
           ))}
         </tbody>
       </table>
-    </div>
+    </LedgerScrollArea>
   );
 }
 
+/**
+ * Shared summary shell — identical card chrome to IT All Data SimpleClientTable
+ * when `fill` is set: frost toolbar, scroll body, frost pagination footer.
+ */
 export function SummaryCard({
   title,
   subtitle,
@@ -361,6 +463,7 @@ export function SummaryCard({
   children,
   footer,
   pagination,
+  fill = false,
 }: {
   title: string;
   subtitle: string;
@@ -368,17 +471,40 @@ export function SummaryCard({
   children: ReactNode;
   footer?: ReactNode;
   pagination?: ReactNode;
+  fill?: boolean;
 }) {
   return (
-    <section className="bg-[var(--card)] rounded-2xl border border-white shadow-card overflow-hidden">
-      <div className="px-5 pt-5 pb-3">
-        <h2 className="text-[17px] font-semibold text-[var(--ink)]">{title}</h2>
-        <p className="text-[12px] text-[var(--muted)] mt-0.5">{subtitle}</p>
+    <section
+      className={`bg-[var(--card)] rounded-2xl border border-white shadow-card overflow-hidden ${
+        fill ? 'flex flex-col flex-1 min-h-0' : ''
+      }`}
+    >
+      <div className="px-4 py-3 border-b border-[var(--line)] bg-[var(--frost-100)] space-y-2.5 shrink-0">
+        {/* Non-fill (e.g. GST) keeps an in-card title; fill mode matches All Data (page title is in App). */}
+        {!fill ? (
+          <div className="min-w-0">
+            <h2 className="font-display text-base sm:text-lg font-semibold tracking-tight text-[var(--ink)]">
+              {title}
+            </h2>
+            <p className="text-[11px] text-[var(--muted)] mt-0.5 leading-snug">
+              {subtitle}
+            </p>
+          </div>
+        ) : null}
+        {toolbar}
       </div>
-      <div className="px-5 pb-4">{toolbar}</div>
-      {children}
-      {footer}
-      {pagination}
+      {fill ? (
+        <LedgerScrollArea className="flex-1 min-h-0">
+          {children}
+          {footer}
+        </LedgerScrollArea>
+      ) : (
+        <div>
+          {children}
+          {footer}
+        </div>
+      )}
+      {pagination ? <div className="shrink-0">{pagination}</div> : null}
     </section>
   );
 }
@@ -399,7 +525,7 @@ export function YearsToggle({
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        className="text-[11px] font-semibold text-[var(--blue-500)] hover:underline"
+        className={`text-[11px] font-semibold text-[var(--blue-500)] hover:underline cursor-pointer ${TABLE_FOCUS_RING}`}
       >
         Years {open ? '▾' : '▸'}
       </button>

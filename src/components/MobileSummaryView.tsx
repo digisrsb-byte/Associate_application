@@ -6,38 +6,47 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
-import type { ClientRecord } from '../types/ledger.ts';
+import type { ClientRecord, FilingRecord } from '../types/ledger.ts';
 import {
   computeBalance,
   formatDisplayDate,
   sortAssessmentYears,
 } from '../utils/ledgerUtils.ts';
+import { computeMobileSummaries } from '../utils/summaryUtils.ts';
 import {
-  computeClientSummaries,
-  computeMobileSummaries,
-} from '../utils/summaryUtils.ts';
-import { LimeSelect } from './LimeSelect.tsx';
+  classifyPaymentStatus,
+  paymentStatusClassName,
+  paymentStatusLabel,
+  type PaymentStatusKind,
+} from '../utils/paymentStatusUi.ts';
 import {
   PaginationBar,
+  SUMMARY_SORT_SELECT_CLASS,
   SummaryCard,
-  SummaryShowMore,
   SummaryToolbar,
   moneyPlain,
 } from './SummaryShared.tsx';
+import { TABLE_FOCUS_RING } from './shared/tableStyles.ts';
+import { LedgerScrollArea } from './shared/ViewportHScroll.tsx';
 import { useIsCompactLayout } from '../hooks/useMediaQuery.ts';
 import { MobileSummaryMobileCards } from './mobile/SummaryMobileCards.tsx';
 
 interface MobileSummaryViewProps {
   clients: ClientRecord[];
   years: string[];
+  /** Controlled from App — same search bar placement/classes as IT All Data. */
+  search: string;
 }
 
 type MobileFilter = 'all' | 'dues' | 'paid' | 'multi';
 type MobileSort = 'outstanding' | 'billed' | 'pans' | 'mobile';
-type YearStatus = 'paid' | 'part' | 'unpaid';
 
-const COL_COUNT = 12;
-const LINKED_PAGE_SIZE = 50;
+/**
+ * Original Mobile Summary fixed fields (11) + expand chevron.
+ * Assessment-year columns from Excel are NOT main-table columns —
+ * they appear as expandable year rows underneath (same UI pattern as Client Summary).
+ */
+const LIST_COL_COUNT = 12;
 
 function ayShort(ay: string): string {
   return ay.replace(/^AY\s*/i, '');
@@ -52,22 +61,101 @@ function openKey(mobile: string): string {
   return mobile;
 }
 
-function toggleId(set: Set<string>, id: string): Set<string> {
-  const next = new Set(set);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  return next;
-}
-
-function yearStatus(fees: number, received: number, balance: number): YearStatus {
-  if (fees <= 0 || balance <= 0) return 'paid';
-  if (received <= 0) return 'unpaid';
-  return 'part';
-}
-
 function dash(value: string | undefined | null): string {
   const v = (value || '').trim();
   return v || '—';
+}
+
+function filingBalance(f: FilingRecord): number {
+  const fees = Number(f.fees) || 0;
+  const received = Number(f.received) || 0;
+  if (typeof f.balance === 'number' && !Number.isNaN(f.balance)) {
+    return Math.max(0, f.balance);
+  }
+  return computeBalance(fees, received);
+}
+
+/** Ledger years ∪ filings for every client sharing this mobile. */
+function resolveMobileHistoryYears(
+  ledgerYears: string[],
+  linked: ClientRecord[]
+): string[] {
+  const filed = linked.flatMap((c) => Object.keys(c.filings || {}));
+  return sortAssessmentYears([...new Set([...ledgerYears, ...filed])]);
+}
+
+type MobileYearRow = {
+  year: string;
+  filingDate: string;
+  fees: number;
+  received: number;
+  balance: number;
+  payment: string;
+  status: PaymentStatusKind;
+  hasFiling: boolean;
+};
+
+/** Aggregate year-wise amounts for one mobile group — no invented rows. */
+function buildMobileYearRows(
+  linked: ClientRecord[],
+  ledgerYears: string[]
+): MobileYearRow[] {
+  return resolveMobileHistoryYears(ledgerYears, linked).map((yr) => {
+    const filings: FilingRecord[] = [];
+    for (const c of linked) {
+      const f = c.filings?.[yr];
+      if (f) filings.push(f);
+    }
+
+    if (filings.length === 0) {
+      return {
+        year: yr,
+        filingDate: '',
+        fees: 0,
+        received: 0,
+        balance: 0,
+        payment: '',
+        status: 'no-billing' as PaymentStatusKind,
+        hasFiling: false,
+      };
+    }
+
+    let fees = 0;
+    let received = 0;
+    let balance = 0;
+    const filingDates: string[] = [];
+    const payments: string[] = [];
+
+    for (const f of filings) {
+      const fee = Number(f.fees) || 0;
+      const recd = Number(f.received) || 0;
+      fees += fee;
+      received += recd;
+      balance += filingBalance(f);
+      if (f.filingDate) {
+        filingDates.push(formatDisplayDate(f.filingDate));
+      }
+      const pay = [f.paymentType, formatDisplayDate(f.paymentReceiveDate)]
+        .filter((x) => x && x !== '—')
+        .join(' · ');
+      if (pay) payments.push(pay);
+    }
+
+    return {
+      year: yr,
+      filingDate: [...new Set(filingDates)].join(', '),
+      fees,
+      received,
+      balance,
+      payment: [...new Set(payments)].join(' · ') || '—',
+      status: classifyPaymentStatus({
+        billed: fees,
+        received,
+        outstanding: balance,
+      }),
+      hasFiling: true,
+    };
+  });
 }
 
 function CopyButton({ value }: { value: string }) {
@@ -95,93 +183,32 @@ function CopyButton({ value }: { value: string }) {
   );
 }
 
-function YearStatusBadge({ kind }: { kind: YearStatus }) {
-  if (kind === 'paid') {
-    return (
-      <span className="inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--success-15)] text-[var(--success)]">
-        Paid
-      </span>
-    );
-  }
-  if (kind === 'part') {
-    return (
-      <span className="inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--warning-15)] text-[var(--warning)]">
-        Part paid
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--danger-15)] text-[var(--danger)]">
-      Unpaid
-    </span>
-  );
-}
-
-function RowStatusBadge({
-  outstanding,
-  yearsFiled,
+/** Year-wise nested table — same visual pattern as Client Summary. */
+export function MobileYearRowsList({
+  linked,
+  ledgerYears,
 }: {
-  outstanding: number;
-  yearsFiled: number;
+  linked: ClientRecord[];
+  ledgerYears: string[];
 }) {
-  if (yearsFiled <= 0) {
-    return (
-      <span className="inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--frost-100)] text-[var(--muted)]">
-        —
-      </span>
-    );
-  }
-  if (outstanding > 0) {
-    return (
-      <span className="inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--danger-15)] text-[var(--danger)] whitespace-nowrap">
-        Due {moneyPlain(outstanding)}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--success-15)] text-[var(--success)]">
-      Clear
-    </span>
+  const yearRows = useMemo(
+    () => buildMobileYearRows(linked, ledgerYears),
+    [linked, ledgerYears]
   );
-}
 
-function YearHistory({ client }: { client: ClientRecord }) {
-  const history = useMemo(() => {
-    const filed = sortAssessmentYears(Object.keys(client.filings || {}));
-    return [...filed].reverse().map((yr) => {
-      const f = client.filings[yr];
-      const fees = Number(f?.fees) || 0;
-      const received = Number(f?.received) || 0;
-      const balance =
-        typeof f?.balance === 'number' && !Number.isNaN(f.balance)
-          ? Math.max(0, f.balance)
-          : computeBalance(fees, received);
-      return {
-        year: yr,
-        filingDate: f?.filingDate || '',
-        fees,
-        received,
-        balance,
-        paymentType: f?.paymentType || '',
-        paymentReceiveDate: f?.paymentReceiveDate || '',
-        status: yearStatus(fees, received, balance),
-      };
-    });
-  }, [client]);
-
-  if (history.length === 0) {
+  if (yearRows.length === 0) {
     return (
-      <p className="px-3 py-3 text-center text-[12px] text-[var(--muted)]">
-        No filings yet
+      <p className="px-3 py-3 text-[12px] text-[var(--muted)]">
+        No assessment years yet.
       </p>
     );
   }
 
   return (
-    <div className="mt-2 max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-[var(--line)] bg-[var(--card)]">
-      <table className="w-full text-[12px] border-collapse">
+    <LedgerScrollArea axis="x" className="w-full overscroll-x-contain rounded-lg border border-[var(--line)] bg-white shadow-[0_1px_2px_rgba(20,35,77,0.04)]">
+      <table className="w-full min-w-[560px] text-[12px] border-collapse">
         <thead>
-          <tr className="bg-[var(--navy-900)] text-white">
+          <tr className="bg-white text-[var(--muted)] text-[10px] uppercase tracking-wider border-b border-[var(--line)]">
             <th className="px-3 py-2 text-left font-semibold">AY</th>
             <th className="px-3 py-2 text-left font-semibold whitespace-nowrap">
               Filing date
@@ -190,178 +217,66 @@ function YearHistory({ client }: { client: ClientRecord }) {
             <th className="px-3 py-2 text-right font-semibold">Received</th>
             <th className="px-3 py-2 text-right font-semibold">Balance</th>
             <th className="px-3 py-2 text-left font-semibold whitespace-nowrap">
-              Payment mode · date
+              Payment
             </th>
             <th className="px-3 py-2 text-left font-semibold">Status</th>
           </tr>
         </thead>
         <tbody>
-          {history.map((d) => (
-            <tr key={d.year} className="border-t border-[var(--line)]">
-              <td className="px-3 py-2.5 font-mono font-medium whitespace-nowrap">
+          {yearRows.map((d, idx) => (
+            <tr
+              key={d.year}
+              className={`border-t border-[var(--line)] ${
+                idx % 2 === 1 ? 'bg-[#f7f9fc]' : 'bg-white'
+              }`}
+            >
+              <td className="px-3 py-1.5 font-mono font-semibold text-[var(--ink)] whitespace-nowrap">
                 {ayShort(d.year)}
               </td>
-              <td className="px-3 py-2.5 whitespace-nowrap text-[var(--muted)]">
-                {formatDisplayDate(d.filingDate)}
+              <td className="px-3 py-1.5 text-[var(--muted)] whitespace-nowrap">
+                {d.hasFiling ? d.filingDate || '—' : '—'}
               </td>
-              <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                {moneyPlain(d.fees)}
+              <td className="px-3 py-1.5 text-right font-mono tabular-nums text-[var(--ink)]">
+                {d.hasFiling ? moneyPlain(d.fees) : '—'}
               </td>
-              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--success)]">
-                {moneyPlain(d.received)}
+              <td className="px-3 py-1.5 text-right font-mono tabular-nums text-[var(--success)]">
+                {d.hasFiling ? moneyPlain(d.received) : '—'}
               </td>
-              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--blue-500)]">
-                {moneyPlain(d.balance)}
+              <td className="px-3 py-1.5 text-right font-mono tabular-nums text-[var(--blue-500)]">
+                {d.hasFiling ? moneyPlain(d.balance) : '—'}
               </td>
-              <td className="px-3 py-2.5 text-[var(--muted)]">
-                {[d.paymentType, formatDisplayDate(d.paymentReceiveDate)]
-                  .filter((x) => x && x !== '—')
-                  .join(' · ') || '—'}
+              <td className="px-3 py-1.5 text-[var(--muted)]">
+                {d.hasFiling ? d.payment || '—' : '—'}
               </td>
-              <td className="px-3 py-2.5">
-                <YearStatusBadge kind={d.status} />
+              <td className="px-3 py-1.5">
+                <span
+                  className={`inline-flex px-2 py-0.5 rounded-lg text-[10px] font-semibold border ${paymentStatusClassName(d.status)}`}
+                >
+                  {paymentStatusLabel(d.status)}
+                </span>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </LedgerScrollArea>
   );
 }
 
-function LinkedClientRow({
-  client,
+export function MobileSummaryView({
+  clients,
   years,
-}: {
-  client: ClientRecord;
-  years: string[];
-}) {
-  const [yearsOpen, setYearsOpen] = useState(false);
-  const summary = useMemo(() => {
-    const rows = computeClientSummaries([client], years);
-    return rows[0];
-  }, [client, years]);
-
-  if (!summary) return null;
-
-  return (
-    <tr className="border-t border-[var(--line)] align-top">
-      <td className="px-3 py-2.5 whitespace-nowrap">
-        <div className="flex items-center gap-1">
-          <span className="font-mono">{dash(summary.pan)}</span>
-          {summary.pan ? <CopyButton value={summary.pan} /> : null}
-        </div>
-      </td>
-      <td className="px-3 py-2.5">
-        <p className="font-medium text-[var(--ink)]">{summary.name}</p>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setYearsOpen((v) => !v);
-          }}
-          className="mt-1 text-[11px] font-semibold text-[var(--blue-500)] hover:underline"
-        >
-          Years {yearsOpen ? '▾' : '▸'}
-        </button>
-        {yearsOpen ? <YearHistory client={client} /> : null}
-      </td>
-      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-        {summary.yearsFiled}
-      </td>
-      <td className="px-3 py-2.5 font-mono whitespace-nowrap text-[var(--muted)]">
-        {summary.yearsFiled > 0
-          ? `${summary.firstAy} → ${summary.lastAy}`
-          : '—'}
-      </td>
-      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-        {moneyPlain(summary.totalBilled)}
-      </td>
-      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--success)]">
-        {moneyPlain(summary.totalReceived)}
-      </td>
-      <td
-        className={`px-3 py-2.5 text-right font-mono tabular-nums font-semibold ${
-          summary.outstanding > 0 ? 'text-[var(--blue-500)]' : 'text-[var(--ink)]'
-        }`}
-      >
-        {moneyPlain(summary.outstanding)}
-      </td>
-      <td className="px-3 py-2.5">
-        <RowStatusBadge
-          outstanding={summary.outstanding}
-          yearsFiled={summary.yearsFiled}
-        />
-      </td>
-    </tr>
-  );
-}
-
-function LinkedClientsPanel({
-  linked,
-  years,
-}: {
-  linked: ClientRecord[];
-  years: string[];
-}) {
-  const [visible, setVisible] = useState(LINKED_PAGE_SIZE);
-  const shown = linked.slice(0, visible);
-  const remaining = linked.length - shown.length;
-
-  return (
-    <div className="mt-1 rounded-xl border border-[var(--line)] overflow-hidden bg-[var(--card)]">
-      <p className="px-3 py-2 text-[11px] font-semibold text-[var(--muted)] bg-[var(--frost-100)]">
-        Linked clients ({linked.length})
-      </p>
-      {linked.length === 0 ? (
-        <p className="px-3 py-4 text-center text-[12px] text-[var(--muted)]">
-          No linked clients
-        </p>
-      ) : (
-        <>
-          <div className="max-w-full overflow-x-auto overscroll-x-contain">
-            <table className="w-full text-[12px] border-collapse">
-              <thead>
-                <tr className="bg-[var(--navy-900)] text-white">
-                  <th className="px-3 py-2 text-left font-semibold">PAN</th>
-                  <th className="px-3 py-2 text-left font-semibold">Name</th>
-                  <th className="px-3 py-2 text-right font-semibold">Years</th>
-                  <th className="px-3 py-2 text-left font-semibold whitespace-nowrap">
-                    First AY → Last AY
-                  </th>
-                  <th className="px-3 py-2 text-right font-semibold">Billed</th>
-                  <th className="px-3 py-2 text-right font-semibold">Received</th>
-                  <th className="px-3 py-2 text-right font-semibold">
-                    Outstanding
-                  </th>
-                  <th className="px-3 py-2 text-left font-semibold">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((c) => (
-                  <LinkedClientRow key={c.id} client={c} years={years} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <SummaryShowMore
-            remaining={remaining}
-            onShowMore={() => setVisible((v) => v + LINKED_PAGE_SIZE)}
-          />
-        </>
-      )}
-    </div>
-  );
-}
-
-export function MobileSummaryView({ clients, years }: MobileSummaryViewProps) {
+  search,
+}: MobileSummaryViewProps) {
   const isCompact = useIsCompactLayout();
-  const [search, setSearch] = useState('');
+  const sortedYears = useMemo(() => sortAssessmentYears(years), [years]);
+
   const [filter, setFilter] = useState<MobileFilter>('all');
   const [sortMode, setSortMode] = useState<MobileSort>('outstanding');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
+  /** Single expanded mobile — click again to collapse; click another to switch. */
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const clientsByPhone = useMemo(() => {
     const map = new Map<string, ClientRecord[]>();
@@ -375,7 +290,7 @@ export function MobileSummaryView({ clients, years }: MobileSummaryViewProps) {
   }, [clients]);
 
   const rows = useMemo(() => {
-    let list = computeMobileSummaries(clients, years);
+    let list = computeMobileSummaries(clients, sortedYears);
 
     const q = search.trim().toLowerCase();
     if (q) {
@@ -407,11 +322,17 @@ export function MobileSummaryView({ clients, years }: MobileSummaryViewProps) {
     });
 
     return list;
-  }, [clients, years, filter, sortMode, search]);
+  }, [clients, sortedYears, filter, sortMode, search]);
 
   useEffect(() => {
     setPage(1);
   }, [clients, filter, sortMode, pageSize, search]);
+
+  useEffect(() => {
+    if (!expandedId) return;
+    const stillPresent = rows.some((r) => openKey(r.mobile) === expandedId);
+    if (!stillPresent) setExpandedId(null);
+  }, [expandedId, rows]);
 
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -430,10 +351,14 @@ export function MobileSummaryView({ clients, years }: MobileSummaryViewProps) {
     [rows]
   );
 
+  const toggleMobile = (key: string) => {
+    setExpandedId((prev) => (prev === key ? null : key));
+  };
+
   const onRowKey = (e: KeyboardEvent, key: string) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      setOpenIds((prev) => toggleId(prev, key));
+      toggleMobile(key);
     }
   };
 
@@ -446,33 +371,30 @@ export function MobileSummaryView({ clients, years }: MobileSummaryViewProps) {
 
   return (
     <SummaryCard
+      fill
       title="Mobile Summary"
-      subtitle="Expand a mobile to see linked clients and assessment-year details."
+      subtitle="Click a mobile number to show assessment-year rows below."
       toolbar={
         <SummaryToolbar
-          search={search}
-          onSearch={setSearch}
-          searchPlaceholder="Search mobile, name, PAN, note…"
           filterOptions={filterOptions}
           filter={filter}
           onFilter={setFilter}
           countLabel={`${rows.length} mobile numbers`}
+          hint="Click a mobile row to show or hide year-wise filing rows."
           sortControl={
             <label className="flex items-center gap-2 text-[11px] text-[var(--muted)]">
               <span className="font-medium">Sort</span>
-              <LimeSelect
+              <select
                 value={sortMode}
-                onChange={(v) => setSortMode(v as MobileSort)}
-                ariaLabel="Sort mobile numbers"
-                className="w-[168px]"
-                buttonClassName="py-1.5 px-2.5 text-[11px]"
-                options={[
-                  { value: 'outstanding', label: 'Most outstanding' },
-                  { value: 'billed', label: 'Highest billed' },
-                  { value: 'pans', label: 'Most PANs' },
-                  { value: 'mobile', label: 'Mobile number' },
-                ]}
-              />
+                onChange={(e) => setSortMode(e.target.value as MobileSort)}
+                aria-label="Sort mobile numbers"
+                className={SUMMARY_SORT_SELECT_CLASS}
+              >
+                <option value="outstanding">Outstanding</option>
+                <option value="billed">Total billed</option>
+                <option value="pans">Most PANs</option>
+                <option value="mobile">Mobile number</option>
+              </select>
             </label>
           }
         />
@@ -491,213 +413,204 @@ export function MobileSummaryView({ clients, years }: MobileSummaryViewProps) {
       {isCompact ? (
         <MobileSummaryMobileCards
           rows={pageRows}
-          openIds={openIds}
-          onToggle={(key) => setOpenIds((prev) => toggleId(prev, key))}
-          renderExpanded={(row) => {
+          expandedId={expandedId}
+          onToggle={toggleMobile}
+          renderYearRows={(row) => {
             const linked = clientsByPhone.get(row.mobile) || [];
-            return <LinkedClientsPanel linked={linked} years={years} />;
+            return (
+              <MobileYearRowsList
+                linked={linked}
+                ledgerYears={sortedYears}
+              />
+            );
           }}
         />
       ) : (
-      <div className="overflow-x-auto ledger-scroll">
-        <table className="w-full border-collapse text-left text-[12px] min-w-[1200px]">
-          <thead>
-            <tr className="bg-[var(--navy-900)] text-white text-[11px]">
-              <th className="px-3 py-3 font-medium sticky left-0 z-10 bg-[var(--navy-900)] whitespace-nowrap">
-                Mobile Number
-              </th>
-              <th className="px-3 py-3 font-medium text-right whitespace-nowrap">
-                PANs Linked
-              </th>
-              <th className="px-3 py-3 font-medium whitespace-nowrap">
-                Names Linked
-              </th>
-              <th className="px-3 py-3 font-medium text-right whitespace-nowrap hidden sm:table-cell">
-                Years Filed
-              </th>
-              <th className="px-3 py-3 font-medium whitespace-nowrap hidden lg:table-cell">
-                First AY
-              </th>
-              <th className="px-3 py-3 font-medium whitespace-nowrap hidden lg:table-cell">
-                Last AY
-              </th>
-              <th className="px-3 py-3 font-medium text-right whitespace-nowrap hidden lg:table-cell">
-                Entries
-              </th>
-              <th className="px-3 py-3 font-medium text-right">Billed</th>
-              <th className="px-3 py-3 font-medium text-right hidden sm:table-cell">
-                Received
-              </th>
-              <th className="px-3 py-3 font-medium text-right">Outstanding</th>
-              <th className="px-3 py-3 font-medium whitespace-nowrap hidden lg:table-cell">
-                Note
-              </th>
-              <th className="px-3 py-3 font-medium text-center w-10">More</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pageRows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={COL_COUNT}
-                  className="px-4 py-14 text-center text-[var(--muted)]"
-                >
-                  <p className="font-medium text-[var(--ink)]">
-                    No mobile numbers match
-                  </p>
-                  <p className="mt-1 text-[12px]">
-                    Clear the search or filter to see more records.
-                  </p>
-                </td>
+        <LedgerScrollArea axis="x" className="w-full overscroll-x-contain">
+          <table className="w-full min-w-[1100px] border-collapse text-left text-xs">
+            <thead className="sticky top-0 z-20">
+              <tr className="bg-[var(--navy-900)] text-white text-[11px]">
+                <th className="pl-3 pr-2 py-3 font-medium whitespace-nowrap">
+                  Mobile Number
+                </th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">
+                  Clients (PANs) Linked
+                </th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">
+                  Names Linked
+                </th>
+                <th className="px-2 py-3 font-medium text-right whitespace-nowrap">
+                  Years Filed
+                </th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">
+                  First AY
+                </th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">
+                  Last AY
+                </th>
+                <th className="px-2 py-3 font-medium text-right whitespace-nowrap">
+                  Total Entries
+                </th>
+                <th className="px-2 py-3 font-medium text-right whitespace-nowrap">
+                  Total Billed
+                </th>
+                <th className="px-2 py-3 font-medium text-right whitespace-nowrap">
+                  Total Received
+                </th>
+                <th className="px-2 py-3 font-medium text-right whitespace-nowrap">
+                  Outstanding
+                </th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">
+                  Note
+                </th>
+                <th className="px-2.5 py-3 font-medium text-center w-10" />
               </tr>
-            ) : (
-              pageRows.map((row) => {
-                const key = openKey(row.mobile);
-                const open = openIds.has(key);
-                const noMobile =
-                  !row.mobile || row.mobile === 'No Mobile';
-                const namesFull = row.namesLinked.join(', ');
-                const namesPreview =
-                  row.namesLinked.length === 0
-                    ? '—'
-                    : row.namesLinked.length <= 2
-                      ? namesFull
-                      : `${row.namesLinked.slice(0, 2).join(', ')} +${row.namesLinked.length - 2} more`;
-                const linked = clientsByPhone.get(row.mobile) || [];
+            </thead>
+            <tbody className="divide-y divide-[var(--line)]">
+              {pageRows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={LIST_COL_COUNT}
+                    className="px-4 py-14 text-center text-[var(--muted)]"
+                  >
+                    <p className="font-medium text-[var(--ink)]">
+                      No mobile numbers match
+                    </p>
+                    <p className="mt-1 text-[12px]">
+                      Clear the search or filter to see more records.
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                pageRows.map((row) => {
+                  const key = openKey(row.mobile);
+                  const open = expandedId === key;
+                  const noMobile = !row.mobile || row.mobile === 'No Mobile';
+                  const pansFull = row.pansLinked.join(', ');
+                  const namesFull = row.namesLinked.join(', ');
+                  const linked = clientsByPhone.get(row.mobile) || [];
 
-                return (
-                  <Fragment key={key}>
-                    <tr
-                      tabIndex={0}
-                      role="button"
-                      aria-expanded={open}
-                      className="border-t border-[var(--line)] hover:bg-[var(--frost-100)] cursor-pointer outline-none focus-visible:bg-[var(--frost-100)] group"
-                      onClick={() =>
-                        setOpenIds((prev) => toggleId(prev, key))
-                      }
-                      onKeyDown={(e) => onRowKey(e, key)}
-                    >
-                      <td className="px-3 py-3.5 sticky left-0 z-10 bg-[var(--card)] group-hover:bg-[var(--sky-200)] whitespace-nowrap">
-                        {noMobile ? (
-                          <span className="italic text-[var(--muted)]">
-                            No mobile number
-                          </span>
-                        ) : (
-                          <div className="flex items-center gap-1">
-                            <span className="font-mono font-bold text-[var(--ink)]">
-                              {row.mobile}
-                            </span>
-                            <CopyButton value={row.mobile} />
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-3.5 text-right font-mono tabular-nums">
-                        {row.clientsCount}
-                      </td>
-                      <td
-                        className="px-3 py-3.5 max-w-[260px] truncate"
-                        title={namesFull || undefined}
-                      >
-                        <span className="text-[var(--ink)]">
-                          {row.namesLinked.length <= 2 ? (
-                            namesPreview
-                          ) : (
-                            <>
-                              {row.namesLinked.slice(0, 2).join(', ')}{' '}
-                              <span className="text-[var(--muted)]">
-                                +{row.namesLinked.length - 2} more
-                              </span>
-                            </>
-                          )}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3.5 text-right font-mono tabular-nums hidden sm:table-cell">
-                        {row.yearsFiled}
-                      </td>
-                      <td className="px-3 py-3.5 font-mono whitespace-nowrap hidden lg:table-cell">
-                        {row.firstAy === '—' ? '—' : row.firstAy}
-                      </td>
-                      <td className="px-3 py-3.5 font-mono whitespace-nowrap hidden lg:table-cell">
-                        {row.lastAy === '—' ? '—' : row.lastAy}
-                      </td>
-                      <td className="px-3 py-3.5 text-right font-mono tabular-nums hidden lg:table-cell">
-                        {row.totalEntries}
-                      </td>
-                      <td className="px-3 py-3.5 text-right font-mono tabular-nums">
-                        {moneyPlain(row.totalBilled)}
-                      </td>
-                      <td className="px-3 py-3.5 text-right font-mono tabular-nums text-[var(--success)] hidden sm:table-cell">
-                        {moneyPlain(row.totalReceived)}
-                      </td>
-                      <td
-                        className={`px-3 py-3.5 text-right font-mono tabular-nums font-semibold ${
-                          row.outstanding > 0
-                            ? 'text-[var(--blue-500)]'
-                            : 'text-[var(--ink)]'
+                  return (
+                    <Fragment key={key}>
+                      <tr
+                        tabIndex={0}
+                        role="button"
+                        aria-expanded={open}
+                        className={`group ledger-row-motion hover:bg-[#f5f8fc] cursor-pointer outline-none focus-visible:bg-[#f5f8fc] ${TABLE_FOCUS_RING} ${
+                          open
+                            ? 'bg-[#f5f8fc] shadow-[inset_3px_0_0_0_var(--navy-900)]'
+                            : ''
                         }`}
+                        onClick={() => toggleMobile(key)}
+                        onKeyDown={(e) => onRowKey(e, key)}
                       >
-                        {moneyPlain(row.outstanding)}
-                      </td>
-                      <td
-                        className="px-3 py-3.5 text-[var(--muted)] max-w-[200px] truncate hidden lg:table-cell"
-                        title={row.remark || undefined}
-                      >
-                        {dash(row.remark)}
-                      </td>
-                      <td className="px-3 py-3.5 text-center text-[var(--muted)]">
-                        {open ? (
-                          <ChevronDown className="w-4 h-4 inline-block" />
-                        ) : (
-                          <ChevronRight className="w-4 h-4 inline-block" />
-                        )}
-                      </td>
-                    </tr>
-                    {open ? (
-                      <tr className="bg-[var(--frost-100)]">
+                        <td className="pl-3 pr-2 py-2.5 whitespace-nowrap">
+                          {noMobile ? (
+                            <span className="italic text-[var(--muted)]">
+                              No mobile number
+                            </span>
+                          ) : (
+                            <div className="flex items-center gap-1">
+                              <span className="font-mono font-semibold text-[var(--ink)]">
+                                {row.mobile}
+                              </span>
+                              <CopyButton value={row.mobile} />
+                            </div>
+                          )}
+                        </td>
                         <td
-                          colSpan={COL_COUNT}
-                          className="px-4 pb-4 pt-1"
-                          onClick={(e) => e.stopPropagation()}
+                          className="px-2 py-2.5 font-mono text-[var(--ink)] max-w-[180px] truncate"
+                          title={pansFull || undefined}
                         >
-                          <LinkedClientsPanel
-                            linked={linked}
-                            years={years}
-                          />
+                          {dash(pansFull)}
+                        </td>
+                        <td
+                          className="px-2 py-2.5 text-[var(--ink)] max-w-[200px] truncate"
+                          title={namesFull || undefined}
+                        >
+                          {dash(namesFull)}
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-mono tabular-nums text-[var(--ink)]">
+                          {row.yearsFiled}
+                        </td>
+                        <td className="px-2 py-2.5 font-mono whitespace-nowrap">
+                          {row.firstAy === '—' ? '—' : ayShort(row.firstAy)}
+                        </td>
+                        <td className="px-2 py-2.5 font-mono whitespace-nowrap">
+                          {row.lastAy === '—' ? '—' : ayShort(row.lastAy)}
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-mono tabular-nums">
+                          {row.totalEntries}
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-mono tabular-nums">
+                          {moneyPlain(row.totalBilled)}
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-mono tabular-nums text-[var(--success)]">
+                          {moneyPlain(row.totalReceived)}
+                        </td>
+                        <td
+                          className={`px-2 py-2.5 text-right font-mono tabular-nums font-semibold ${
+                            row.outstanding > 0
+                              ? 'text-[var(--blue-500)]'
+                              : 'text-[var(--ink)]'
+                          }`}
+                        >
+                          {moneyPlain(row.outstanding)}
+                        </td>
+                        <td
+                          className="px-2 py-2.5 text-[var(--muted)] max-w-[160px] truncate"
+                          title={row.remark || undefined}
+                        >
+                          {dash(row.remark)}
+                        </td>
+                        <td className="px-2.5 py-2.5 text-center text-[var(--muted)]">
+                          {open ? (
+                            <ChevronDown className="w-4 h-4 inline-block" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4 inline-block" />
+                          )}
                         </td>
                       </tr>
-                    ) : null}
-                  </Fragment>
-                );
-              })
-            )}
-          </tbody>
-          {rows.length > 0 ? (
-            <tfoot>
-              <tr className="bg-[var(--frost-100)] border-t border-[var(--line)] text-xs font-semibold text-[var(--ink)]">
-                <td className="px-3 py-3 sticky left-0 z-10 bg-[var(--frost-100)]" colSpan={2}>
-                  Total ({rows.length} mobile numbers)
-                </td>
-                <td className="px-3 py-3" />
-                <td className="px-3 py-3 hidden sm:table-cell" />
-                <td className="px-3 py-3 hidden lg:table-cell" />
-                <td className="px-3 py-3 hidden lg:table-cell" />
-                <td className="px-3 py-3 hidden lg:table-cell" />
-                <td className="px-3 py-3 text-right font-mono tabular-nums">
-                  {moneyPlain(totals.billed)}
-                </td>
-                <td className="px-3 py-3 text-right font-mono tabular-nums text-[var(--success)] hidden sm:table-cell">
-                  {moneyPlain(totals.received)}
-                </td>
-                <td className="px-3 py-3 text-right font-mono tabular-nums text-[var(--blue-500)]">
-                  {moneyPlain(totals.outstanding)}
-                </td>
-                <td className="px-3 py-3 hidden lg:table-cell" />
-                <td className="px-3 py-3" />
-              </tr>
-            </tfoot>
-          ) : null}
-        </table>
-      </div>
+                      {open ? (
+                        <tr className="bg-[var(--card)]">
+                          <td
+                            colSpan={LIST_COL_COUNT}
+                            className="px-4 py-2.5 pl-6 border-b border-[var(--line)]"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <MobileYearRowsList
+                              linked={linked}
+                              ledgerYears={sortedYears}
+                            />
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  );
+                })
+              )}
+            </tbody>
+            {rows.length > 0 ? (
+              <tfoot>
+                <tr className="bg-[var(--frost-100)] border-t border-[var(--line)] text-xs font-semibold text-[var(--ink)]">
+                  <td className="pl-3 pr-2 py-3" colSpan={7}>
+                    Total ({rows.length} mobile numbers)
+                  </td>
+                  <td className="px-2 py-3 text-right font-mono tabular-nums">
+                    {moneyPlain(totals.billed)}
+                  </td>
+                  <td className="px-2 py-3 text-right font-mono tabular-nums text-[var(--success)]">
+                    {moneyPlain(totals.received)}
+                  </td>
+                  <td className="px-2 py-3 text-right font-mono tabular-nums text-[var(--blue-500)]">
+                    {moneyPlain(totals.outstanding)}
+                  </td>
+                  <td className="px-2 py-3" colSpan={2} />
+                </tr>
+              </tfoot>
+            ) : null}
+          </table>
+        </LedgerScrollArea>
       )}
     </SummaryCard>
   );

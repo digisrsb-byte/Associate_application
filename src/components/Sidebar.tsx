@@ -186,7 +186,9 @@ export function Sidebar({
           <h1 className="mt-2.5 font-display text-base font-bold tracking-[0.14em] uppercase text-[var(--side-ink)]">
             ASSOCIATE
           </h1>
-          <p className="mt-0.5 text-[12px] text-[var(--side-mut)]">IT & GST Ledger</p>
+          <p className="mt-0.5 text-[12px] text-[var(--side-mut)]">
+            IT Filling · GST · Tax Audit
+          </p>
         </div>
 
         <nav className="mt-4 px-4 space-y-1.5 overflow-y-auto min-h-0 flex-1" aria-label="Dashboard navigation">
@@ -207,12 +209,13 @@ export function Sidebar({
             <span className="whitespace-nowrap truncate">DASHBOARD</span>
           </button>
 
-          {renderSectionDropdown('it', 'IT', itItems)}
-          {renderSectionDropdown('gst', 'GST', gstItems)}
+          {renderSectionDropdown('it', 'IT FILLING', itItems)}
+          {renderSectionDropdown('gst', 'GST FILING', gstItems)}
 
           <button
             type="button"
             onClick={goOthersWork}
+            title="Tax Audit, DSC, notices, and other jobs"
             className={`w-full flex items-center gap-2.5 px-3.5 py-3 min-h-[44px] text-[13px] font-extrabold tracking-[0.1em] transition-all duration-200 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)] ${
               isOthersWork
                 ? 'bg-[var(--acc)] text-white shadow-card'
@@ -224,7 +227,7 @@ export function Sidebar({
                 isOthersWork ? 'text-white' : 'text-[var(--side-mut)]'
               }`}
             />
-            <span className="whitespace-nowrap truncate">OTHERS WORK</span>
+            <span className="whitespace-nowrap truncate">TAX AUDIT / OTHERS</span>
           </button>
         </nav>
       </div>
@@ -348,10 +351,10 @@ export function MobileHeader({
     activeTab === 'year-summary'
       ? 'Overall'
       : activeTab === 'others-work'
-        ? 'Others Work'
+        ? 'Tax Audit / Others'
         : mainSection === 'it'
-          ? 'IT'
-          : 'GST';
+          ? 'IT Filling'
+          : 'GST Filing';
 
   return (
     <div className="lg:hidden sticky top-0 z-30 bg-[var(--card)] text-[var(--ink)] px-4 py-3 flex items-center justify-between gap-2 border-b border-[var(--line)] shadow-card pt-[max(0.75rem,env(safe-area-inset-top,0px))]">

@@ -1,0 +1,42 @@
+warning: in the working copy of '.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'data/ledger.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package-lock.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/App.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/ClientModal.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/ContinuousSheetTable.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/FilingQuickModal.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/GstCompanyModal.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/GstFilingQuickModal.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/GstSheetTable.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/MobileSummaryView.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/Sidebar.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/utils/fieldValidation.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/utils/ledgerUtils.ts', LF will be replaced by CRLF the next time Git touches it
+ .env.example                            |  17 [32m+[m
+ .gitignore                              |   9 [32m+[m
+ data/ledger.json                        | 672 [32m+[m[31m-------------------------------[m
+ package-lock.json                       | 450 [32m++++++++++++++++++++[m[31m-[m
+ package.json                            |  18 [32m+[m[31m-[m
+ server.ts                               | 526 [32m++++++++++++++++[m[31m---------[m
+ src/App.tsx                             |   9 [32m+[m[31m-[m
+ src/components/ClientEditDrawer.tsx     |  43 [32m+[m[31m-[m
+ src/components/ClientModal.tsx          |  96 [32m++++[m[31m-[m
+ src/components/ContinuousSheetTable.tsx |  28 [32m+[m[31m-[m
+ src/components/DataTransferModal.tsx    |  57 [32m++[m[31m-[m
+ src/components/FilingQuickModal.tsx     |  38 [32m+[m[31m-[m
+ src/components/GstCompanyEditDrawer.tsx |  49 [32m++[m[31m-[m
+ src/components/GstCompanyModal.tsx      |  90 [32m++++[m[31m-[m
+ src/components/GstFilingQuickModal.tsx  |  37 [32m+[m[31m-[m
+ src/components/GstSheetTable.tsx        |  24 [32m+[m[31m-[m
+ src/components/LimeSelect.tsx           |   3 [32m+[m
+ src/components/LoginPage.tsx            |   6 [32m+[m[31m-[m
+ src/components/MobileSummaryView.tsx    |   8 [32m+[m[31m-[m
+ src/components/OverallDashboard.tsx     |   2 [32m+[m[31m-[m
+ src/components/Sidebar.tsx              |   7 [32m+[m[31m-[m
+ src/utils/excelImport.ts                |   2 [32m+[m[31m-[m
+ src/utils/fieldValidation.ts            |  21 [32m+[m[31m-[m
+ src/utils/ledgerUtils.ts                |  22 [32m+[m[31m-[m
+ 24 files changed, 1265 insertions(+), 969 deletions(-)

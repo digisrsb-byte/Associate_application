@@ -69,12 +69,16 @@ function detectCols(headings: string[]) {
   let nameCol: number | null = null;
   let panCol: number | null = null;
   let phoneCol: number | null = null;
+  let passwordCol: number | null = null;
   let feesCol: number | null = null;
   let receivedCol: number | null = null;
+  let balanceCol: number | null = null;
   let ayCol: number | null = null;
   let filingDateCol: number | null = null;
   let payModeCol: number | null = null;
   let payDateCol: number | null = null;
+  let referenceCol: number | null = null;
+  let companyCol: number | null = null;
   const yearCols: Array<{ ay: string; feesCol: number; receivedCol: number | null }> =
     [];
 
@@ -87,6 +91,7 @@ function detectCols(headings: string[]) {
       const recv =
         next === 'recd' ||
         next === 'received' ||
+        next === 'receive' ||
         next === 're' ||
         next === 'rec'
           ? i + 2
@@ -105,6 +110,11 @@ function detectCols(headings: string[]) {
     ) {
       panCol = col;
     } else if (
+      passwordCol == null &&
+      (n.includes('password') || n.includes('passward'))
+    ) {
+      passwordCol = col;
+    } else if (
       phoneCol == null &&
       (n.includes('mob') || n.includes('phone'))
     ) {
@@ -113,26 +123,58 @@ function detectCols(headings: string[]) {
       ayCol = col;
     } else if (
       feesCol == null &&
-      (n.includes('amount') || n.includes('fee') || n.includes('billed'))
+      (n.includes('amount') ||
+        n.includes('fee') ||
+        n.includes('billed') ||
+        n === 'amou')
     ) {
       feesCol = col;
     } else if (
       receivedCol == null &&
-      (n.includes('received') || n === 'recd' || n === 're')
+      (n.includes('received') || n === 'receive' || n === 'recd')
     ) {
       receivedCol = col;
-    } else if (filingDateCol == null && n.includes('filing') && n.includes('date')) {
+    } else if (
+      balanceCol == null &&
+      (n.includes('balance') ||
+        n.includes('outstanding') ||
+        n === 'balanc' ||
+        n.startsWith('balanc'))
+    ) {
+      balanceCol = col;
+    } else if (
+      filingDateCol == null &&
+      (n.includes('filing') || n.startsWith('filing'))
+    ) {
       filingDateCol = col;
     } else if (
       payModeCol == null &&
       (n.includes('payment mode') ||
         n.includes('bank/cash') ||
+        n.includes('bank/ca') ||
         n === 'mode' ||
         n.includes('bank cash'))
     ) {
       payModeCol = col;
-    } else if (payDateCol == null && n.includes('payment') && n.includes('date')) {
+    } else if (
+      payDateCol == null &&
+      ((n.includes('payment') && n.includes('date')) || n === 'date')
+    ) {
       payDateCol = col;
+    } else if (
+      referenceCol == null &&
+      (n.includes('reference') ||
+        n.includes('rference') ||
+        n === 'ref' ||
+        n.startsWith('rference') ||
+        n.startsWith('referen'))
+    ) {
+      referenceCol = col;
+    } else if (
+      companyCol == null &&
+      (n.includes('company') || n.includes('firm'))
+    ) {
+      companyCol = col;
     }
   });
 
@@ -140,14 +182,22 @@ function detectCols(headings: string[]) {
     nameCol,
     panCol,
     phoneCol,
+    passwordCol,
     feesCol,
     receivedCol,
+    balanceCol,
     ayCol,
     filingDateCol,
     payModeCol,
     payDateCol,
+    referenceCol,
+    companyCol,
     yearCols,
   };
+}
+
+function sheetDefaultAy(sheetName: string): string {
+  return normalizeAy(sheetName) || DEFAULT_AY;
 }
 
 function parseSheetPermissive(
@@ -159,6 +209,7 @@ function parseSheetPermissive(
   if (!headings.length) return [];
 
   const cols = detectCols(headings);
+  const defaultAy = sheetDefaultAy(sheet.name);
   const clients: WideImportClient[] = [];
 
   sheet.eachRow({ includeEmpty: false }, (row, rn) => {
@@ -179,6 +230,15 @@ function parseSheetPermissive(
       : '';
     const phone = cols.phoneCol
       ? cellText(row.getCell(cols.phoneCol).value)
+      : '';
+    const password = cols.passwordCol
+      ? cellText(row.getCell(cols.passwordCol).value)
+      : '';
+    const referenceNumber = cols.referenceCol
+      ? cellText(row.getCell(cols.referenceCol).value)
+      : '';
+    const companyName = cols.companyCol
+      ? cellText(row.getCell(cols.companyCol).value)
       : '';
 
     const pan = resolvePan(panRaw, `${name}|${phone}|${sheet.name}|${rn}`, usedPan);
@@ -201,7 +261,8 @@ function parseSheetPermissive(
       const ayRaw = cols.ayCol
         ? cellText(row.getCell(cols.ayCol).value)
         : '';
-      const ay = normalizeAy(ayRaw) || DEFAULT_AY;
+      // Prefer row AY, else sheet name (e.g. tab "2023-24"), else fixed default.
+      const ay = normalizeAy(ayRaw) || defaultAy;
       const fees = cols.feesCol ? cellAmt(row, cols.feesCol) : 0;
       const received = cols.receivedCol ? cellAmt(row, cols.receivedCol) : 0;
       // If no amount columns, still create a zero filing so the client appears
@@ -223,20 +284,24 @@ function parseSheetPermissive(
       }
     }
 
-    // Extra numeric cells not mapped → stash under default year as fees sum
+    // Extra numeric cells not mapped → stash under sheet/default year as fees sum
     if (!Object.keys(filings).length) {
       let extra = 0;
       row.eachCell({ includeEmpty: false }, (c, colNumber) => {
         if (
           colNumber === cols.nameCol ||
           colNumber === cols.panCol ||
-          colNumber === cols.phoneCol
+          colNumber === cols.phoneCol ||
+          colNumber === cols.passwordCol ||
+          colNumber === cols.referenceCol ||
+          colNumber === cols.companyCol ||
+          colNumber === cols.balanceCol
         ) {
           return;
         }
         extra += parseAmount(unwrapCell(c.value));
       });
-      filings[DEFAULT_AY] = {
+      filings[defaultAy] = {
         filingDate: '',
         fees: extra,
         received: 0,
@@ -247,10 +312,24 @@ function parseSheetPermissive(
 
     clients.push({
       pan,
-      name: name || panRaw || phone || pan,
+      name: name || companyName || panRaw || phone || pan,
       phone,
       otherMobiles: '',
-      nameVariants: values.filter((v) => v !== name && v !== panRaw && v !== phone).slice(0, 8).join(' | '),
+      nameVariants: values
+        .filter(
+          (v) =>
+            v !== name &&
+            v !== panRaw &&
+            v !== phone &&
+            v !== password &&
+            v !== referenceNumber &&
+            v !== companyName
+        )
+        .slice(0, 8)
+        .join(' | '),
+      password: password || undefined,
+      referenceNumber: referenceNumber || undefined,
+      remark: companyName || undefined,
       filings,
     });
   });
@@ -269,6 +348,9 @@ function mergeClients(list: WideImportClient[]): WideImportClient[] {
     }
     if (c.name && c.name !== c.pan) existing.name = c.name;
     if (c.phone) existing.phone = c.phone;
+    if (c.password) existing.password = c.password;
+    if (c.referenceNumber) existing.referenceNumber = c.referenceNumber;
+    if (c.remark) existing.remark = c.remark;
     if (c.nameVariants) {
       existing.nameVariants = [existing.nameVariants, c.nameVariants]
         .filter(Boolean)

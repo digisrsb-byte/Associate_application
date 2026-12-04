@@ -67,7 +67,9 @@ export async function computeLedgerRevision(
        UNION ALL
        SELECT 'itf:' || it_client_id || ':' || assessment_year || ':' ||
               fees::text || ':' || received::text || ':' || balance::text || ':' ||
-              payment_type || ':' || payment_receive_date || ':' || filing_date
+              payment_type || ':' || payment_receive_date || ':' || filing_date || ':' ||
+              COALESCE(mobile, '') || ':' || COALESCE(reference_number, '') || ':' ||
+              COALESCE(company_name, '')
          FROM it_filings WHERE organization_id = $1::uuid
        UNION ALL
        SELECT 'gst:' || id || ':' || EXTRACT(EPOCH FROM updated_at)::text || ':' ||
@@ -173,7 +175,7 @@ function mapLedgerFromRows(args: {
     const cid = String(row.it_client_id);
     const year = String(row.assessment_year);
     const map = filingsByClient.get(cid) || {};
-    map[year] = {
+    const filing: FilingRecord = {
       assessmentYear: year,
       filingDate: str(row.filing_date),
       fees: num(row.fees),
@@ -182,6 +184,14 @@ function mapLedgerFromRows(args: {
       paymentType: str(row.payment_type),
       paymentReceiveDate: str(row.payment_receive_date),
     };
+    if (row.mobile != null && str(row.mobile)) filing.mobile = str(row.mobile);
+    if (row.reference_number != null && str(row.reference_number)) {
+      filing.reference = str(row.reference_number);
+    }
+    if (row.company_name != null && str(row.company_name)) {
+      filing.companyName = str(row.company_name);
+    }
+    map[year] = filing;
     filingsByClient.set(cid, map);
   }
 
@@ -310,7 +320,7 @@ async function readLedgerRows(
   );
   const itFilings = await client.query(
     `SELECT it_client_id, assessment_year, filing_date, fees, received, balance,
-            payment_type, payment_receive_date
+            payment_type, payment_receive_date, mobile, reference_number, company_name
      FROM it_filings
      WHERE organization_id = $1::uuid`,
     [organizationId]
@@ -474,9 +484,10 @@ async function replaceLedgerRows(
       await client.query(
         `INSERT INTO it_filings (
            organization_id, it_client_id, assessment_year, filing_date,
-           fees, received, balance, payment_type, payment_receive_date
+           fees, received, balance, payment_type, payment_receive_date,
+           mobile, reference_number, company_name
          ) VALUES (
-           $1::uuid, $2, $3, $4, $5, $6, $7, $8, $9
+           $1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
          )`,
         [
           organizationId,
@@ -488,6 +499,9 @@ async function replaceLedgerRows(
           f.balance || 0,
           f.paymentType || '',
           f.paymentReceiveDate || '',
+          f.mobile || '',
+          f.reference || '',
+          f.companyName || '',
         ]
       );
     }

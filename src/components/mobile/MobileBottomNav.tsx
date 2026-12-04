@@ -37,7 +37,7 @@ const items: {
   Icon: typeof LayoutDashboard;
 }[] = [
   { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-  { id: 'it', label: 'IT Clients', Icon: Users },
+  { id: 'it', label: 'IT Filling', Icon: Users },
   { id: 'gst', label: 'GST', Icon: Building2 },
   { id: 'more', label: 'More', Icon: MoreHorizontal },
 ];

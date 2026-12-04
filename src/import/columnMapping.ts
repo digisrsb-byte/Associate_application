@@ -37,6 +37,17 @@ function matchHeading(
       if (hn === a || hn.includes(a)) return h;
     }
   }
+  // Truncated Excel headers (e.g. "Filing da", "Amou", "Balanc", "Passwards")
+  for (const alias of field.aliases) {
+    const a = norm(alias);
+    if (a.length < 3) continue;
+    for (const h of headings) {
+      if (used.has(h)) continue;
+      const hn = norm(h);
+      if (hn.length < 3) continue;
+      if (a.startsWith(hn) || hn.startsWith(a)) return h;
+    }
+  }
   return null;
 }
 

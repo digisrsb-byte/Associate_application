@@ -6,7 +6,12 @@ import type {
   GstMonthlyFiling,
   LedgerState,
 } from '../types/ledger.ts';
-import { computeBalance, computeGstFilingTotal, sortGstMonths } from '../utils/ledgerUtils.ts';
+import {
+  computeBalance,
+  computeGstFilingTotal,
+  sortAssessmentYears,
+  sortGstMonths,
+} from '../utils/ledgerUtils.ts';
 import type { ImportPolicies } from './validateImport.ts';
 import type { ParsedItClient } from './itMappedParse.ts';
 
@@ -41,10 +46,16 @@ function sanitizeFiling(
     received?: number;
     paymentType?: string;
     paymentReceiveDate?: string;
+    mobile?: string;
+    reference?: string;
+    companyName?: string;
   }
 ): FilingRecord {
   const fees = Math.max(0, Number(input.fees) || 0);
   const received = Math.max(0, Number(input.received) || 0);
+  const mobile = String(input.mobile || '').trim();
+  const reference = String(input.reference || '').trim();
+  const companyName = String(input.companyName || '').trim();
   return {
     assessmentYear: year.trim(),
     filingDate: String(input.filingDate || '').trim(),
@@ -53,6 +64,9 @@ function sanitizeFiling(
     balance: computeBalance(fees, received),
     paymentType: String(input.paymentType || '').trim(),
     paymentReceiveDate: String(input.paymentReceiveDate || '').trim(),
+    ...(mobile ? { mobile } : {}),
+    ...(reference ? { reference } : {}),
+    ...(companyName ? { companyName } : {}),
   };
 }
 
@@ -76,7 +90,12 @@ export function applyItImportToLedger(
   state: LedgerState,
   clients: ParsedItClient[],
   policies: ImportPolicies,
-  options?: { now?: string; newId?: () => string }
+  options?: {
+    now?: string;
+    newId?: () => string;
+    /** Extra assessment-year labels to keep visible in the UI (e.g. from Client Summary headers). */
+    seedYears?: string[];
+  }
 ): ImportApplyReport {
   const now = options?.now || new Date().toISOString();
   const newId =
@@ -87,6 +106,7 @@ export function applyItImportToLedger(
     state.clients.map((c) => [c.pan.toUpperCase(), c] as const)
   );
   const filePans = new Set(clients.map((c) => c.pan.toUpperCase()));
+  const importedYears = new Set<string>();
 
   let clientsCreated = 0;
   let clientsUpdated = 0;
@@ -101,6 +121,7 @@ export function applyItImportToLedger(
       const filings: Record<string, FilingRecord> = {};
       for (const [ay, f] of Object.entries(inc.filings)) {
         filings[ay] = sanitizeFiling(ay, f);
+        importedYears.add(ay);
         filingsAdded++;
       }
       const created: ClientRecord = {
@@ -108,14 +129,15 @@ export function applyItImportToLedger(
         name: inc.name || pan,
         pan,
         phone: inc.phone || '',
-        referenceNumber: '',
-        remark: '',
+        referenceNumber: inc.referenceNumber || '',
+        remark: inc.remark || '',
         otherMobiles: inc.otherMobiles || undefined,
         nameVariants: inc.nameVariants || undefined,
         filings,
         createdAt: now,
         updatedAt: now,
       };
+      if (inc.passwordEnc) created.passwordEnc = inc.passwordEnc;
       state.clients.push(created);
       byPan.set(pan, created);
       clientsCreated++;
@@ -139,8 +161,22 @@ export function applyItImportToLedger(
       existing.nameVariants = inc.nameVariants;
       changed = true;
     }
+    if (inc.referenceNumber && inc.referenceNumber !== existing.referenceNumber) {
+      existing.referenceNumber = inc.referenceNumber;
+      changed = true;
+    }
+    if (inc.remark && inc.remark !== existing.remark) {
+      existing.remark = inc.remark;
+      changed = true;
+    }
+    if (inc.passwordEnc && inc.passwordEnc !== existing.passwordEnc) {
+      existing.passwordEnc = inc.passwordEnc;
+      delete existing.password;
+      changed = true;
+    }
 
     for (const [ay, f] of Object.entries(inc.filings)) {
+      importedYears.add(ay);
       if (existing.filings?.[ay]) {
         if (policies.onConflict === 'skip') {
           filingsSkipped++;
@@ -168,6 +204,16 @@ export function applyItImportToLedger(
       filePans.has(c.pan.toUpperCase())
     );
   }
+
+  // Keep every imported / seeded year in the ledger year list so the UI
+  // can navigate all assessment years (not only the previously stored ones).
+  const yearSet = new Set<string>(state.assessmentYears || []);
+  for (const y of importedYears) yearSet.add(y);
+  for (const y of options?.seedYears || []) {
+    const t = String(y || '').trim();
+    if (t) yearSet.add(t);
+  }
+  state.assessmentYears = sortAssessmentYears([...yearSet]);
 
   return {
     clientsCreated,

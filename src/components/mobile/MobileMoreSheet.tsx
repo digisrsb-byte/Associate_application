@@ -76,7 +76,7 @@ export function MobileMoreSheet({
         <div className="px-4 pb-4 space-y-4">
           <section>
             <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] mb-1.5">
-              Income Tax
+              IT Filling · by PAN / year
             </p>
             <div className="rounded-2xl border border-[var(--line)] overflow-hidden divide-y divide-[var(--line)]">
               <MoreRow
@@ -99,7 +99,7 @@ export function MobileMoreSheet({
 
           <section>
             <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] mb-1.5">
-              GST
+              GST Filing · by company / month
             </p>
             <div className="rounded-2xl border border-[var(--line)] overflow-hidden divide-y divide-[var(--line)]">
               <MoreRow
@@ -118,12 +118,12 @@ export function MobileMoreSheet({
           {onOpenOthersWork ? (
             <section>
               <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] mb-1.5">
-                Others
+                Tax Audit & other jobs
               </p>
               <div className="rounded-2xl border border-[var(--line)] overflow-hidden divide-y divide-[var(--line)]">
                 <MoreRow
                   icon={Briefcase}
-                  label="Others Work"
+                  label="Tax Audit / Others"
                   onClick={() => {
                     onOpenOthersWork();
                     onClose();

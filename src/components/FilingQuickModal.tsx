@@ -35,29 +35,37 @@ export function FilingQuickModal({
   const feesInputRef = useRef<HTMLInputElement>(null);
   const receivedInputRef = useRef<HTMLInputElement>(null);
   const [filingDate, setFilingDate] = useState('');
+  const [mobile, setMobile] = useState('');
   const [fees, setFees] = useState('');
   const [received, setReceived] = useState('');
   const [paymentType, setPaymentType] = useState('GPay');
   const [paymentReceiveDate, setPaymentReceiveDate] = useState('');
+  const [reference, setReference] = useState('');
+  const [showMore, setShowMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!target) return;
     setError(null);
+    setShowMore(false);
     const f = target.existing;
     if (f) {
       setFilingDate(f.filingDate || '');
+      setMobile(f.mobile || target.client.phone || '');
       setFees(String(f.fees ?? 0));
       setReceived(String(f.received ?? 0));
       setPaymentType(f.paymentType || 'GPay');
       setPaymentReceiveDate(f.paymentReceiveDate || '');
+      setReference(f.reference || target.client.referenceNumber || '');
     } else {
       setFilingDate('');
+      setMobile(target.client.phone || '');
       setFees('');
       setReceived('');
       setPaymentType('GPay');
       setPaymentReceiveDate('');
+      setReference(target.client.referenceNumber || '');
     }
   }, [target]);
 
@@ -77,6 +85,8 @@ export function FilingQuickModal({
   const numFees = Math.max(0, Number(fees) || 0);
   const numReceived = Math.max(0, Number(received) || 0);
   const balance = computeBalance(numFees, numReceived);
+  const pct =
+    numFees > 0 ? `${Math.round((numReceived / numFees) * 100)}%` : '—';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +101,9 @@ export function FilingQuickModal({
         balance,
         paymentType: paymentType.trim(),
         paymentReceiveDate: paymentReceiveDate.trim(),
+        mobile: mobile.trim() || undefined,
+        reference: reference.trim() || undefined,
+        companyName: target.existing?.companyName || undefined,
       });
       onClose();
     } catch (err) {
@@ -117,14 +130,17 @@ export function FilingQuickModal({
       aria-modal="true"
       aria-labelledby="quick-filing-title"
     >
-      <div className="bg-[var(--card)] border border-[var(--line)] sm:rounded-2xl rounded-t-2xl w-full max-w-md shadow-xl overflow-hidden flex flex-col max-h-[min(92dvh,100%)] sm:max-h-[90vh] pb-[env(safe-area-inset-bottom,0px)]">
+      <div className="bg-[var(--card)] border border-[var(--line)] sm:rounded-2xl rounded-t-2xl w-full max-w-lg shadow-xl overflow-hidden flex flex-col max-h-[min(92dvh,100%)] sm:max-h-[90vh] pb-[env(safe-area-inset-bottom,0px)]">
         <div className="px-5 py-4 bg-[var(--navy-900)] text-white flex items-center justify-between shrink-0">
           <div className="min-w-0 pr-2">
-            <h2 id="quick-filing-title" className="font-display text-base font-semibold truncate">
-              {target.year} · {target.client.name}
+            <h2
+              id="quick-filing-title"
+              className="font-display text-base font-semibold truncate"
+            >
+              Filling · {target.year}
             </h2>
-            <p className="text-xs font-mono text-[var(--sidebar-text)] mt-0.5">
-              PAN: {target.client.pan}
+            <p className="text-xs text-[var(--sidebar-text)] mt-0.5 truncate">
+              {target.client.name} · PAN {target.client.pan}
             </p>
           </div>
           <button
@@ -145,44 +161,40 @@ export function FilingQuickModal({
               </div>
             )}
 
-            <p className="rounded-xl border border-[var(--line)] bg-[var(--frost-100)] px-3 py-2.5 text-[11px] text-[var(--muted)] leading-relaxed">
-              Enter billed{' '}
-              <span className="font-semibold text-[var(--ink)]">Fees</span> and
-              total{' '}
-              <span className="font-semibold text-[var(--ink)]">Received</span>.
-              Balance updates live as Fees − Received (minimum zero).{' '}
-              <span className="font-semibold text-[var(--ink)]">Save filing</span>{' '}
-              saves Fees and Received together for this year (same existing
-              filing record).
-            </p>
+            <section
+              className="rounded-xl border border-[var(--line)] bg-[var(--frost-100)] px-3 py-2.5 space-y-1"
+              aria-label="Constant client fields"
+            >
+              <p className={sectionTitle}>Constant client</p>
+              <p className="text-xs text-[var(--ink)]">
+                Name: <span className="font-semibold">{target.client.name}</span>
+              </p>
+              <p className="text-xs font-mono text-[var(--ink)]">
+                PAN: {target.client.pan}
+              </p>
+              <p className="text-xs font-mono text-[var(--muted)]">
+                Mobile (primary): {target.client.phone || '—'}
+              </p>
+              <p className="text-xs font-mono text-[var(--muted)]">
+                Other Mobile(s): {target.client.otherMobiles || '—'}
+              </p>
+              <p className="text-xs font-mono text-[var(--ink)]">
+                Assessment Year: {target.year}
+              </p>
+            </section>
 
-            <section className="space-y-3" aria-labelledby={`${uid}-charges-heading`}>
-              <h3 id={`${uid}-charges-heading`} className={sectionTitle}>
-                Filing charges
+            <section className="space-y-3" aria-labelledby={`${uid}-year-heading`}>
+              <h3 id={`${uid}-year-heading`} className={sectionTitle}>
+                Yearly filling
               </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor={`${uid}-filing-date`}
-                    className="block text-xs font-medium text-[var(--ink)] mb-1"
-                  >
-                    Filing Date
-                  </label>
-                  <input
-                    id={`${uid}-filing-date`}
-                    type="date"
-                    value={filingDate}
-                    onChange={(e) => setFilingDate(e.target.value)}
-                    className={fieldClass}
-                  />
-                </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label
                     htmlFor={`${uid}-fees`}
                     className="block text-xs font-medium text-[var(--ink)] mb-1"
                   >
-                    Fees (₹)
+                    Amount (₹)
                   </label>
                   <input
                     id={`${uid}-fees`}
@@ -195,20 +207,12 @@ export function FilingQuickModal({
                     className={fieldClass}
                   />
                 </div>
-              </div>
-            </section>
-
-            <section className="space-y-3" aria-labelledby={`${uid}-payment-heading`}>
-              <h3 id={`${uid}-payment-heading`} className={sectionTitle}>
-                Payment received
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label
                     htmlFor={`${uid}-received`}
                     className="block text-xs font-medium text-[var(--ink)] mb-1"
                   >
-                    Received (₹)
+                    Receive (₹)
                   </label>
                   <input
                     id={`${uid}-received`}
@@ -220,14 +224,13 @@ export function FilingQuickModal({
                     placeholder="9000"
                     className={fieldClass}
                   />
-                  <p className="mt-1 text-[11px] text-[var(--muted)]">
-                    Total paid for this year so far.
-                  </p>
                 </div>
+              </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <p className="block text-xs font-medium text-[var(--ink)] mb-1">
-                    Balance (₹)
+                    Outstanding (₹)
                   </p>
                   <div
                     className={`min-h-11 sm:min-h-0 px-3 py-2.5 sm:py-2 text-sm sm:text-xs font-mono font-semibold rounded-xl border tabular-nums flex items-center ${
@@ -238,36 +241,17 @@ export function FilingQuickModal({
                     aria-live="polite"
                   >
                     ₹{formatPlainNumber(balance)}
+                    <span className="ml-auto text-[10px] font-semibold text-[var(--muted)]">
+                      {pct}
+                    </span>
                   </div>
-                  <p className="mt-1 text-[11px] text-[var(--muted)]">
-                    Outstanding for this year (read-only).
-                  </p>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor={`${uid}-pay-date`}
-                    className="block text-xs font-medium text-[var(--ink)] mb-1"
-                  >
-                    Payment Receive Date
-                  </label>
-                  <input
-                    id={`${uid}-pay-date`}
-                    type="date"
-                    value={paymentReceiveDate}
-                    onChange={(e) => setPaymentReceiveDate(e.target.value)}
-                    className={fieldClass}
-                  />
-                </div>
-
                 <div>
                   <label
                     htmlFor={`${uid}-payment-type`}
                     className="block text-xs font-medium text-[var(--ink)] mb-1"
                   >
-                    Payment Type
+                    Bank/Ca
                   </label>
                   <LimeSelect
                     id={`${uid}-payment-type`}
@@ -279,10 +263,90 @@ export function FilingQuickModal({
                         : PAYMENT_TYPES
                     }
                     onChange={setPaymentType}
-                    ariaLabel="Payment type"
+                    ariaLabel="Bank/Cash"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor={`${uid}-pay-date`}
+                    className="block text-xs font-medium text-[var(--ink)] mb-1"
+                  >
+                    Date
+                  </label>
+                  <input
+                    id={`${uid}-pay-date`}
+                    type="date"
+                    value={paymentReceiveDate}
+                    onChange={(e) => setPaymentReceiveDate(e.target.value)}
+                    className={fieldClass}
                   />
                 </div>
               </div>
+
+              <p className="text-[11px] text-[var(--muted)]">
+                Raise Receive when client pays — Outstanding drops automatically.
+                Full data stays saved in the database.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setShowMore((v) => !v)}
+                className="text-[11px] font-semibold text-[var(--blue-500)] hover:underline cursor-pointer"
+              >
+                {showMore
+                  ? 'Hide extra fields'
+                  : 'More fields (Filing da, Mob No, Rferenc)'}
+              </button>
+
+              {showMore ? (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div>
+                    <label
+                      htmlFor={`${uid}-filing-date`}
+                      className="block text-xs font-medium text-[var(--ink)] mb-1"
+                    >
+                      Filing da
+                    </label>
+                    <input
+                      id={`${uid}-filing-date`}
+                      type="date"
+                      value={filingDate}
+                      onChange={(e) => setFilingDate(e.target.value)}
+                      className={fieldClass}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`${uid}-mob`}
+                      className="block text-xs font-medium text-[var(--ink)] mb-1"
+                    >
+                      Mob No
+                    </label>
+                    <input
+                      id={`${uid}-mob`}
+                      type="text"
+                      value={mobile}
+                      onChange={(e) => setMobile(e.target.value)}
+                      className={fieldClass}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`${uid}-ref`}
+                      className="block text-xs font-medium text-[var(--ink)] mb-1"
+                    >
+                      Rferenc
+                    </label>
+                    <input
+                      id={`${uid}-ref`}
+                      type="text"
+                      value={reference}
+                      onChange={(e) => setReference(e.target.value)}
+                      className={fieldClass}
+                    />
+                  </div>
+                </div>
+              ) : null}
             </section>
           </div>
 
@@ -290,7 +354,7 @@ export function FilingQuickModal({
             {target.existing ? (
               <ConfirmDangerButton
                 disabled={saving}
-                label="Remove filing"
+                label="Remove filling"
                 onConfirm={handleDelete}
                 className="sm:w-auto"
               />
@@ -311,7 +375,7 @@ export function FilingQuickModal({
                 disabled={saving}
                 className="flex-1 sm:flex-none min-h-11 px-5 py-2 text-sm sm:text-xs font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl cursor-pointer disabled:opacity-60"
               >
-                {saving ? 'Saving...' : 'Save filing'}
+                {saving ? 'Saving...' : 'Save filling'}
               </button>
             </div>
           </div>

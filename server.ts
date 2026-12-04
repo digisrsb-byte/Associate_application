@@ -1279,6 +1279,9 @@ function sanitizeFiling(year: string, input: Partial<FilingRecord>): FilingRecor
   const received = Math.max(0, Number(input.received) || 0);
   // Always recompute — never trust client-supplied balance (mirrors GST total).
   const balance = Math.max(0, fees - received);
+  const mobile = String(input.mobile || '').trim().slice(0, 40);
+  const reference = String(input.reference || '').trim().slice(0, FIELD_LIMITS.referenceNumber);
+  const companyName = String(input.companyName || '').trim().slice(0, FIELD_LIMITS.remark);
   return {
     assessmentYear: year.trim(),
     filingDate: String(input.filingDate || '').trim(),
@@ -1287,6 +1290,9 @@ function sanitizeFiling(year: string, input: Partial<FilingRecord>): FilingRecor
     balance,
     paymentType: String(input.paymentType || '').trim(),
     paymentReceiveDate: String(input.paymentReceiveDate || '').trim(),
+    ...(mobile ? { mobile } : {}),
+    ...(reference ? { reference } : {}),
+    ...(companyName ? { companyName } : {}),
   };
 }
 
@@ -2045,7 +2051,7 @@ async function startServer() {
       return;
     }
     const saved = await mutateBusinessLedger((state) => {
-      state.assessmentYears = sortYears([...state.assessmentYears, year]);
+    state.assessmentYears = sortYears([...state.assessmentYears, year]);
       return state;
     });
     res.json(saved);
@@ -2064,6 +2070,11 @@ async function startServer() {
       'referenceNumber'
     );
     const remarkRes = validateOptionalText(req.body?.remark, 'Remark', 'remark');
+    const otherMobilesRes = validateOptionalText(
+      req.body?.otherMobiles,
+      'Other Mobile(s)',
+      'otherMobiles'
+    );
 
     if (!nameRes.ok) {
       res.status(400).json({ error: nameRes.error });
@@ -2089,6 +2100,10 @@ async function startServer() {
       res.status(400).json({ error: remarkRes.error });
       return;
     }
+    if (!otherMobilesRes.ok) {
+      res.status(400).json({ error: otherMobilesRes.error });
+      return;
+    }
 
     let passwordFields: { passwordEnc?: string };
     try {
@@ -2112,31 +2127,34 @@ async function startServer() {
         );
       }
 
-      const now = new Date().toISOString();
+    const now = new Date().toISOString();
 
-      const filings: Record<string, FilingRecord> = {};
-      if (req.body?.filings && typeof req.body.filings === 'object') {
-        for (const [yr, f] of Object.entries(req.body.filings as Record<string, Partial<FilingRecord>>)) {
-          if (yr.trim()) {
-            filings[yr.trim()] = sanitizeFiling(yr.trim(), f);
-          }
+    const filings: Record<string, FilingRecord> = {};
+    if (req.body?.filings && typeof req.body.filings === 'object') {
+      for (const [yr, f] of Object.entries(req.body.filings as Record<string, Partial<FilingRecord>>)) {
+        if (yr.trim()) {
+          filings[yr.trim()] = sanitizeFiling(yr.trim(), f);
         }
       }
+    }
 
-      const newClient: ClientRecord = {
-        id: `cli-${crypto.randomUUID().slice(0, 8)}`,
+    const newClient: ClientRecord = {
+      id: `cli-${crypto.randomUUID().slice(0, 8)}`,
         name: nameRes.value,
         pan: panRes.pan,
         ...passwordFields,
         phone: phoneRes.value,
         referenceNumber: refRes.value,
         remark: remarkRes.value,
-        filings,
-        createdAt: now,
-        updatedAt: now,
-      };
+        ...(otherMobilesRes.value
+          ? { otherMobiles: otherMobilesRes.value }
+          : {}),
+      filings,
+      createdAt: now,
+      updatedAt: now,
+    };
 
-      state.clients.push(newClient);
+    state.clients.push(newClient);
       createdClient = newClient;
       return state;
     });
@@ -2152,12 +2170,12 @@ async function startServer() {
     const { id } = req.params;
     let updatedClient: ClientRecord | null = null;
     const saved = await mutateBusinessLedger((state) => {
-      const index = state.clients.findIndex((c) => c.id === id);
-      if (index === -1) {
+    const index = state.clients.findIndex((c) => c.id === id);
+    if (index === -1) {
         throw new BusinessRouteError(404, 'Client not found.');
-      }
+    }
 
-      const existing = state.clients[index];
+    const existing = state.clients[index];
       const nameRes = validateRequiredText(
         req.body?.name !== undefined ? req.body.name : existing.name,
         'Name',
@@ -2217,6 +2235,13 @@ async function startServer() {
         'Remark',
         'remark'
       );
+      const otherMobilesRes = validateOptionalText(
+        req.body?.otherMobiles !== undefined
+          ? req.body.otherMobiles
+          : existing.otherMobiles || '',
+        'Other Mobile(s)',
+        'otherMobiles'
+      );
       if (!phoneRes.ok) {
         throw new BusinessRouteError(400, phoneRes.error);
       }
@@ -2225,6 +2250,9 @@ async function startServer() {
       }
       if (!remarkRes.ok) {
         throw new BusinessRouteError(400, remarkRes.error);
+      }
+      if (!otherMobilesRes.ok) {
+        throw new BusinessRouteError(400, otherMobilesRes.error);
       }
 
       const dup = state.clients.find(
@@ -2257,11 +2285,12 @@ async function startServer() {
         phone: phoneRes.value,
         referenceNumber: refRes.value,
         remark: remarkRes.value,
-        updatedAt: new Date().toISOString(),
-      };
+        otherMobiles: otherMobilesRes.value || undefined,
+      updatedAt: new Date().toISOString(),
+    };
       delete updated.password;
 
-      state.clients[index] = updated;
+    state.clients[index] = updated;
       updatedClient = updated;
       return state;
     });
@@ -2273,11 +2302,11 @@ async function startServer() {
   try {
     const { id } = req.params;
     const saved = await mutateBusinessLedger((state) => {
-      const nextClients = state.clients.filter((c) => c.id !== id);
-      if (nextClients.length === state.clients.length) {
+    const nextClients = state.clients.filter((c) => c.id !== id);
+    if (nextClients.length === state.clients.length) {
         throw new BusinessRouteError(404, 'Client not found.');
-      }
-      state.clients = nextClients;
+    }
+    state.clients = nextClients;
         return state;
     });
     res.json({ ledger: saved });
@@ -2295,20 +2324,20 @@ async function startServer() {
 
     let filingClient: ClientRecord | null = null;
     const saved = await mutateBusinessLedger((state) => {
-      const index = state.clients.findIndex((c) => c.id === id);
-      if (index === -1) {
+    const index = state.clients.findIndex((c) => c.id === id);
+    if (index === -1) {
         throw new BusinessRouteError(404, 'Client not found.');
-      }
+    }
 
-      const filing = sanitizeFiling(year, req.body);
-      state.clients[index] = {
-        ...state.clients[index],
-        filings: {
-          ...state.clients[index].filings,
-          [year]: filing,
-        },
-        updatedAt: new Date().toISOString(),
-      };
+    const filing = sanitizeFiling(year, req.body);
+    state.clients[index] = {
+      ...state.clients[index],
+      filings: {
+        ...state.clients[index].filings,
+        [year]: filing,
+      },
+      updatedAt: new Date().toISOString(),
+    };
       filingClient = state.clients[index];
       return state;
     });
@@ -2325,18 +2354,18 @@ async function startServer() {
     const decodedYear = decodeURIComponent(year);
     let filingClient: ClientRecord | null = null;
     const saved = await mutateBusinessLedger((state) => {
-      const index = state.clients.findIndex((c) => c.id === id);
-      if (index === -1) {
+    const index = state.clients.findIndex((c) => c.id === id);
+    if (index === -1) {
         throw new BusinessRouteError(404, 'Client not found.');
-      }
+    }
 
-      const nextFilings = { ...state.clients[index].filings };
-      delete nextFilings[decodedYear];
-      state.clients[index] = {
-        ...state.clients[index],
-        filings: nextFilings,
-        updatedAt: new Date().toISOString(),
-      };
+    const nextFilings = { ...state.clients[index].filings };
+    delete nextFilings[decodedYear];
+    state.clients[index] = {
+      ...state.clients[index],
+      filings: nextFilings,
+      updatedAt: new Date().toISOString(),
+    };
       filingClient = state.clients[index];
       return state;
     });
@@ -2544,6 +2573,7 @@ async function startServer() {
             'Merge keeps clients not in the file; Replace removes IT clients absent from the file (GST untouched).',
             'On conflict: update overwrites filings; skip leaves existing filings unchanged.',
             'Outstanding balances are recalculated as fees − received on commit.',
+            'Portal passwords are never shown in preview and are encrypted at rest on commit.',
             'Unknown Excel columns are listed and not silently discarded.',
           ],
         });
@@ -2642,7 +2672,17 @@ async function startServer() {
           }
           const saved = await mutateBusinessLedger((state) => {
             backupFile = maybeBackupLedgerFile('pre-excel-import-it');
-            report = applyItImportToLedger(state, payload.clients, session.policies!, {
+            const clients = payload.clients.map((c) => {
+              let passwordEnc: string | undefined;
+              if (c.password && !isUnsetPortalPassword(c.password)) {
+                passwordEnc = persistPasswordFields(c.password, {}, {
+                  required: false,
+                }).passwordEnc;
+              }
+              const { password: _pw, ...rest } = c;
+              return { ...rest, passwordEnc };
+            });
+            report = applyItImportToLedger(state, clients, session.policies!, {
               newId: () => `cli-${crypto.randomUUID().slice(0, 8)}`,
             });
             return state;
@@ -2728,6 +2768,12 @@ async function startServer() {
       const mode = req.body?.mode === 'replace' ? 'replace' : 'merge';
       const onConflict = req.body?.onConflict === 'skip' ? 'skip' : 'update';
       const clientsIn = req.body?.clients;
+      const seedYears = Array.isArray(req.body?.assessmentYears)
+        ? (req.body.assessmentYears as unknown[])
+            .map((y) => String(y ?? '').trim())
+            .filter(Boolean)
+            .slice(0, 40)
+        : [];
 
       if (!Array.isArray(clientsIn)) {
         res.status(400).json({ error: 'clients must be an array.' });
@@ -2749,6 +2795,9 @@ async function startServer() {
         phone: string;
         otherMobiles: string;
         nameVariants: string;
+        password?: string;
+        referenceNumber?: string;
+        remark?: string;
         filings: Record<
           string,
           {
@@ -2830,12 +2879,21 @@ async function startServer() {
             ),
           };
         }
+        const password = cap((raw as Incoming).password, 80);
+        const referenceNumber = clipField(
+          (raw as Incoming).referenceNumber,
+          'referenceNumber'
+        );
+        const remark = clipField((raw as Incoming).remark, 'remark');
         incoming.push({
           pan,
           name: name || pan,
           phone,
           otherMobiles: clipField((raw as Incoming).otherMobiles, 'otherMobiles'),
           nameVariants: clipField((raw as Incoming).nameVariants, 'nameVariants'),
+          password: password || undefined,
+          referenceNumber: referenceNumber || undefined,
+          remark: remark || undefined,
           filings,
         });
       }
@@ -2851,30 +2909,44 @@ async function startServer() {
         backupFile = maybeBackupLedgerFile();
         const report = applyItImportToLedger(
           state,
-          incoming.map((c) => ({
-            pan: c.pan,
-            name: c.name,
-            phone: c.phone,
-            otherMobiles: c.otherMobiles,
-            nameVariants: c.nameVariants,
-            filings: Object.fromEntries(
-              Object.entries(c.filings).map(([ay, f]) => [
-                ay,
-                {
-                  assessmentYear: ay,
-                  filingDate: f.filingDate,
-                  fees: f.fees,
-                  received: f.received,
-                  outstanding: null,
-                  paymentType: f.paymentType,
-                  paymentReceiveDate: f.paymentReceiveDate,
-                  sourceRow: 0,
-                },
-              ])
-            ),
-          })),
+          incoming.map((c) => {
+            let passwordEnc: string | undefined;
+            if (c.password && !isUnsetPortalPassword(c.password)) {
+              passwordEnc = persistPasswordFields(c.password, {}, {
+                required: false,
+              }).passwordEnc;
+            }
+            return {
+              pan: c.pan,
+              name: c.name,
+              phone: c.phone,
+              otherMobiles: c.otherMobiles,
+              nameVariants: c.nameVariants,
+              referenceNumber: c.referenceNumber,
+              remark: c.remark,
+              passwordEnc,
+              filings: Object.fromEntries(
+                Object.entries(c.filings).map(([ay, f]) => [
+                  ay,
+                  {
+                    assessmentYear: ay,
+                    filingDate: f.filingDate,
+                    fees: f.fees,
+                    received: f.received,
+                    outstanding: null,
+                    paymentType: f.paymentType,
+                    paymentReceiveDate: f.paymentReceiveDate,
+                    sourceRow: 0,
+                  },
+                ])
+              ),
+            };
+          }),
           { mode, onConflict },
-          { newId: () => `cli-${crypto.randomUUID().slice(0, 8)}` }
+          {
+            newId: () => `cli-${crypto.randomUUID().slice(0, 8)}`,
+            seedYears,
+          }
         );
         clientsCreated = report.clientsCreated;
         clientsUpdated = report.clientsUpdated;
@@ -3058,7 +3130,7 @@ async function startServer() {
       return;
     }
     const saved = await mutateBusinessLedger((state) => {
-      state.gstMonths = sortMonths([...state.gstMonths, month]);
+    state.gstMonths = sortMonths([...state.gstMonths, month]);
         return state;
     });
     res.json(saved);
@@ -3129,17 +3201,17 @@ async function startServer() {
 
     let createdGst: GstClientRecord | null = null;
     const saved = await mutateBusinessLedger((state) => {
-      const now = new Date().toISOString();
+    const now = new Date().toISOString();
 
-      const filings: Record<string, GstMonthlyFiling> = {};
+    const filings: Record<string, GstMonthlyFiling> = {};
       for (const [m, f] of Object.entries(filingsIn)) {
         if (m.trim()) {
           filings[m.trim()] = sanitizeGstFiling(m.trim(), f);
-        }
       }
+    }
 
-      const newClient: GstClientRecord = {
-        id: `gst-${crypto.randomUUID().slice(0, 8)}`,
+    const newClient: GstClientRecord = {
+      id: `gst-${crypto.randomUUID().slice(0, 8)}`,
         companyName: companyRes.value,
         userId: userRes.value,
         ...passwordFields,
@@ -3148,13 +3220,13 @@ async function startServer() {
         remark: remarkRes.value,
         // Company Total Recd is derived from payments; ignore manual body value for new companies.
         totalReceived: 0,
-        filings,
-        createdAt: now,
-        updatedAt: now,
-      };
+      filings,
+      createdAt: now,
+      updatedAt: now,
+    };
       syncGstCompanyTotalReceived(newClient);
 
-      state.gstClients.push(newClient);
+    state.gstClients.push(newClient);
       createdGst = newClient;
       return state;
     });
@@ -3170,12 +3242,12 @@ async function startServer() {
     const { id } = req.params;
     let updatedGst: GstClientRecord | null = null;
     const saved = await mutateBusinessLedger((state) => {
-      const index = state.gstClients.findIndex((c) => c.id === id);
-      if (index === -1) {
+    const index = state.gstClients.findIndex((c) => c.id === id);
+    if (index === -1) {
         throw new BusinessRouteError(404, 'GST company not found.');
-      }
+    }
 
-      const existing = state.gstClients[index];
+    const existing = state.gstClients[index];
       const companyRes = validateRequiredText(
         req.body?.companyName !== undefined
           ? req.body.companyName
@@ -3259,14 +3331,14 @@ async function startServer() {
         totalReceived: hasPaymentLines
           ? sumGstClientPaymentLines(existing)
           : req.body?.totalReceived !== undefined
-            ? Math.max(0, Number(req.body.totalReceived) || 0)
-            : Math.max(0, Number(existing.totalReceived) || 0),
-        updatedAt: new Date().toISOString(),
-      };
+          ? Math.max(0, Number(req.body.totalReceived) || 0)
+          : Math.max(0, Number(existing.totalReceived) || 0),
+      updatedAt: new Date().toISOString(),
+    };
       delete updated.password;
       syncGstCompanyTotalReceived(updated);
 
-      state.gstClients[index] = updated;
+    state.gstClients[index] = updated;
       updatedGst = updated;
       return state;
     });
@@ -3278,11 +3350,11 @@ async function startServer() {
   try {
     const { id } = req.params;
     const saved = await mutateBusinessLedger((state) => {
-      const nextClients = state.gstClients.filter((c) => c.id !== id);
-      if (nextClients.length === state.gstClients.length) {
+    const nextClients = state.gstClients.filter((c) => c.id !== id);
+    if (nextClients.length === state.gstClients.length) {
         throw new BusinessRouteError(404, 'GST company not found.');
-      }
-      state.gstClients = nextClients;
+    }
+    state.gstClients = nextClients;
         return state;
     });
     res.json({ ledger: saved });
@@ -3300,21 +3372,21 @@ async function startServer() {
 
     let filingGst: GstClientRecord | null = null;
     const saved = await mutateBusinessLedger((state) => {
-      const index = state.gstClients.findIndex((c) => c.id === id);
-      if (index === -1) {
+    const index = state.gstClients.findIndex((c) => c.id === id);
+    if (index === -1) {
         throw new BusinessRouteError(404, 'GST company not found.');
-      }
+    }
 
       const existingFiling = state.gstClients[index].filings?.[month];
       const filing = sanitizeGstFiling(month, req.body, existingFiling);
       const nextClient: GstClientRecord = {
-        ...state.gstClients[index],
-        filings: {
-          ...state.gstClients[index].filings,
-          [month]: filing,
-        },
-        updatedAt: new Date().toISOString(),
-      };
+      ...state.gstClients[index],
+      filings: {
+        ...state.gstClients[index].filings,
+        [month]: filing,
+      },
+      updatedAt: new Date().toISOString(),
+    };
       syncGstCompanyTotalReceived(nextClient);
       state.gstClients[index] = nextClient;
       filingGst = nextClient;
@@ -3333,18 +3405,18 @@ async function startServer() {
     const decodedMonth = decodeURIComponent(month);
     let filingGst: GstClientRecord | null = null;
     const saved = await mutateBusinessLedger((state) => {
-      const index = state.gstClients.findIndex((c) => c.id === id);
-      if (index === -1) {
+    const index = state.gstClients.findIndex((c) => c.id === id);
+    if (index === -1) {
         throw new BusinessRouteError(404, 'GST company not found.');
-      }
+    }
 
-      const nextFilings = { ...state.gstClients[index].filings };
-      delete nextFilings[decodedMonth];
+    const nextFilings = { ...state.gstClients[index].filings };
+    delete nextFilings[decodedMonth];
       const nextClient: GstClientRecord = {
-        ...state.gstClients[index],
-        filings: nextFilings,
-        updatedAt: new Date().toISOString(),
-      };
+      ...state.gstClients[index],
+      filings: nextFilings,
+      updatedAt: new Date().toISOString(),
+    };
       syncGstCompanyTotalReceived(nextClient);
       state.gstClients[index] = nextClient;
       filingGst = nextClient;

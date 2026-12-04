@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import {
   ArrowRight,
+  Briefcase,
   Building2,
   Download,
   Plus,
@@ -186,7 +187,9 @@ export function MobileDashboard({
 
       <section className="rounded-2xl border border-[var(--line)] bg-[var(--card)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[var(--line)] flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[var(--ink)]">Recent IT years</h2>
+          <h2 className="text-sm font-bold text-[var(--ink)]">
+            Recent IT Filling years
+          </h2>
           <button
             type="button"
             onClick={onOpenItAllData}
@@ -196,7 +199,7 @@ export function MobileDashboard({
           </button>
         </div>
         {recentIt.length === 0 ? (
-          <EmptyBlock text="No IT filings yet." />
+          <EmptyBlock text="No IT Filling years yet. Add a client, then use Filling." />
         ) : (
           <ul className="divide-y divide-[var(--line)] list-none m-0 p-0">
             {recentIt.map((row) => (
@@ -227,7 +230,9 @@ export function MobileDashboard({
 
       <section className="rounded-2xl border border-[var(--line)] bg-[var(--card)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[var(--line)] flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[var(--ink)]">Recent GST months</h2>
+          <h2 className="text-sm font-bold text-[var(--ink)]">
+            Recent GST Filing months
+          </h2>
           <button
             type="button"
             onClick={onOpenGstAllData}
@@ -260,7 +265,7 @@ export function MobileDashboard({
 
       <section className="rounded-2xl border border-[var(--line)] bg-[var(--card)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[var(--line)] flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[var(--ink)]">Others Work</h2>
+          <h2 className="text-sm font-bold text-[var(--ink)]">Tax Audit / Others</h2>
           {onOpenOthersWork ? (
             <button
               type="button"
@@ -285,8 +290,24 @@ export function MobileDashboard({
       </section>
 
       <section className="grid grid-cols-1 gap-2">
-        <ActionButton icon={Users} label="Add IT client" onClick={onAddClient} primary />
-        <ActionButton icon={Building2} label="Add GST company" onClick={onAddCompany} />
+        <ActionButton
+          icon={Users}
+          label="Add IT client · then Filling"
+          onClick={onAddClient}
+          primary
+        />
+        <ActionButton
+          icon={Building2}
+          label="Add GST company · monthly filing"
+          onClick={onAddCompany}
+        />
+        {onOpenOthersWork ? (
+          <ActionButton
+            icon={Briefcase}
+            label="Tax Audit / Others"
+            onClick={onOpenOthersWork}
+          />
+        ) : null}
         <ActionButton icon={Download} label="Export CSV pack" onClick={onExportCsv} />
       </section>
     </div>

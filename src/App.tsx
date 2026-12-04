@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { LayoutGrid, Search, Table2 } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type {
   ClientRecord,
   FilingRecord,
@@ -21,18 +21,21 @@ import {
   getCurrentGstFinancialYearLabel,
   getMonthsForGstFinancialYear,
   getNextAssessmentYear,
-  getNextGstMonth,
   normalizeAssessmentYearLabel,
-  normalizeGstMonthLabel,
   shiftGstFinancialYear,
   sortAssessmentYears,
   sortGstFinancialYears,
   sortGstMonths,
 } from './utils/ledgerUtils.ts';
+import { matchesGstCompanySearch } from './utils/recordSearch.ts';
 import {
-  matchesGstCompanySearch,
-  matchesItClientSearch,
-} from './utils/recordSearch.ts';
+  buildItFillingNavigationContext,
+  resolveExplicitItFillingYear,
+  resolveItAllDataClients,
+  resolvePanSearchSelection,
+  selectItAllDataClient,
+  shouldAutoOpenItFillingOnPanSearch,
+} from './utils/itAllDataNavigation.ts';
 import {
   GST_FY_RECD_SCOPE_NOTE,
   gstFyUnallocatedSeparateNote,
@@ -42,10 +45,8 @@ import { GstYearSelector } from './components/GstYearSelector.tsx';
 import {
   exportAllDataExcelCsv,
   exportClientSummaryExcelCsv,
-  exportContinuousSheetExcelCsv,
   exportGstAllDataExcelCsv,
   exportGstClientSummaryExcelCsv,
-  exportGstContinuousSheetExcelCsv,
   exportGstMonthSummaryExcelCsv,
   exportMobileSummaryExcelCsv,
   exportYearSummaryExcelCsv,
@@ -59,10 +60,13 @@ import {
 } from './components/OthersWorkView.tsx';
 import { ClientSummaryView } from './components/ClientSummaryView.tsx';
 import { MobileSummaryView } from './components/MobileSummaryView.tsx';
-import { SimpleClientTable } from './components/SimpleClientTable.tsx';
-import { ContinuousSheetTable } from './components/ContinuousSheetTable.tsx';
+import { IT_ALL_DATA_SEARCH_INPUT_CLASS } from './components/SummaryShared.tsx';
+import {
+  SimpleClientTable,
+  type ItAllDataScopedTotals,
+} from './components/SimpleClientTable.tsx';
 import { GstSimpleTable } from './components/GstSimpleTable.tsx';
-import { GstSheetTable } from './components/GstSheetTable.tsx';
+import { GstMonthlyFilingView } from './components/GstMonthlyFilingView.tsx';
 import { GstClientSummaryView } from './components/GstSummaryViews.tsx';
 import { ClientModal } from './components/ClientModal.tsx';
 import { FilingQuickModal } from './components/FilingQuickModal.tsx';
@@ -82,6 +86,7 @@ import { LoginPage } from './components/LoginPage.tsx';
 import { PageFade } from './components/MotionBits.tsx';
 import { MobileBottomNav } from './components/mobile/MobileBottomNav.tsx';
 import { MobileMoreSheet } from './components/mobile/MobileMoreSheet.tsx';
+import { ViewportHScrollProvider } from './components/shared/ViewportHScroll.tsx';
 import { apiFetch } from './utils/api.ts';
 
 type AuthStatus = 'checking' | 'loggedOut' | 'loggedIn';
@@ -102,8 +107,21 @@ export default function App() {
 
   const [mainSection, setMainSection] = useState<MainSection>('it');
   const [activeTab, setActiveTab] = useState<SheetTab>('year-summary');
-  const [dataViewMode, setDataViewMode] = useState<'simple' | 'sheet'>('simple');
   const [searchQuery, setSearchQuery] = useState('');
+  /** Independent search for IT Client / Mobile Summary (same UI as All Data search). */
+  const [itSummarySearchQuery, setItSummarySearchQuery] = useState('');
+  /** Independent search for GST Company Summary (same UI as IT summaries). */
+  const [gstSummarySearchQuery, setGstSummarySearchQuery] = useState('');
+  /** Shared All Data client details selection (list click + PAN search). */
+  const [itAllDataClientId, setItAllDataClientId] = useState<string | null>(
+    null
+  );
+  /** GST All Data → selected company's Monthly Filing screen. */
+  const [gstMonthlyFilingCompanyId, setGstMonthlyFilingCompanyId] = useState<
+    string | null
+  >(null);
+  const [itAllDataScopedTotals, setItAllDataScopedTotals] =
+    useState<ItAllDataScopedTotals | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -232,10 +250,15 @@ export default function App() {
     setLoadError(null);
   };
 
-  const filteredClients = useMemo(() => {
-    if (!searchQuery.trim()) return ledger.clients;
-    return ledger.clients.filter((c) => matchesItClientSearch(c, searchQuery));
-  }, [ledger.clients, searchQuery]);
+  const filteredClients = useMemo(
+    () =>
+      resolveItAllDataClients({
+        allClients: ledger.clients,
+        searchQuery,
+        selectedClientId: itAllDataClientId,
+      }),
+    [ledger.clients, searchQuery, itAllDataClientId]
+  );
 
   const filteredGstClients = useMemo(() => {
     if (!searchQuery.trim()) return ledger.gstClients;
@@ -243,6 +266,58 @@ export default function App() {
       matchesGstCompanySearch(c, searchQuery)
     );
   }, [ledger.gstClients, searchQuery]);
+
+  /**
+   * One shared client-selection handler for list click and PAN search.
+   * Opens the common All Data client details view — never Filing.
+   */
+  const handleSelectItAllDataClient = useCallback(
+    (
+      client: ClientRecord,
+      source: 'list-click' | 'pan-search' = 'list-click'
+    ) => {
+      if (shouldAutoOpenItFillingOnPanSearch()) return;
+      const selection = selectItAllDataClient(client, source);
+      setItAllDataClientId(selection.clientId);
+      // Keep PAN in the search box so context is visible and restoreable.
+      if (selection.pan) setSearchQuery(selection.pan);
+      setQuickEditTarget(null);
+      setActiveTab('all-data');
+      setMainSection('it');
+    },
+    []
+  );
+
+  const handleClearItAllDataClient = useCallback(() => {
+    setItAllDataClientId(null);
+    setSearchQuery('');
+  }, []);
+
+  // PAN search → same selection as list click when exactly one match.
+  useEffect(() => {
+    if (mainSection !== 'it' || activeTab !== 'all-data') return;
+    const fromSearch = resolvePanSearchSelection(
+      ledger.clients,
+      searchQuery
+    );
+    if (fromSearch) {
+      if (itAllDataClientId !== fromSearch.clientId) {
+        setItAllDataClientId(fromSearch.clientId);
+      }
+      return;
+    }
+    // Cleared / non-unique search leaves main list (unless selection was list-click
+    // with PAN still in the box — unique match path above covers restore).
+    if (!searchQuery.trim() && itAllDataClientId) {
+      setItAllDataClientId(null);
+    }
+  }, [
+    mainSection,
+    activeTab,
+    searchQuery,
+    ledger.clients,
+    itAllDataClientId,
+  ]);
 
   const itTotalsSummary = useMemo(() => {
     let totalReceived = 0;
@@ -346,11 +421,6 @@ export default function App() {
     [ledger.gstMonths, ledger.gstClients]
   );
 
-  const suggestedNextMonth = useMemo(
-    () => getNextGstMonth(visibleGstMonths.length ? visibleGstMonths : ledger.gstMonths),
-    [visibleGstMonths, ledger.gstMonths]
-  );
-
   const showToast = (type: 'success' | 'error', message: string) => {
     setToast({ type, message });
     window.setTimeout(() => setToast(null), 3200);
@@ -364,6 +434,7 @@ export default function App() {
     pan: string;
     password: string;
     phone: string;
+    otherMobiles?: string;
     referenceNumber: string;
     remark: string;
     initialFiling?: FilingRecord;
@@ -379,6 +450,7 @@ export default function App() {
             ? { password: payload.password }
             : {}),
           phone: payload.phone,
+          otherMobiles: payload.otherMobiles ?? '',
           referenceNumber: payload.referenceNumber,
           remark: payload.remark,
         }),
@@ -400,6 +472,7 @@ export default function App() {
           pan: payload.pan,
           password: payload.password,
           phone: payload.phone,
+          otherMobiles: payload.otherMobiles ?? '',
           referenceNumber: payload.referenceNumber,
           remark: payload.remark,
           filings,
@@ -462,6 +535,39 @@ export default function App() {
     setLedger(data);
   };
 
+  /**
+   * Explicit Filling button only — never from list/PAN selection.
+   * itAllDataClientId + searchQuery stay so closing Filling restores details view.
+   */
+  const handleStartFilling = useCallback(
+    async (client: ClientRecord) => {
+      const live = ledger.clients.find((c) => c.id === client.id) ?? client;
+      const nextYear = resolveExplicitItFillingYear(
+        live,
+        ledger.assessmentYears
+      );
+      void buildItFillingNavigationContext({
+        client: live,
+        year: nextYear,
+        searchQuery,
+        selectedClientId: itAllDataClientId ?? live.id,
+      });
+      // Ensure return lands on the same common details view.
+      setItAllDataClientId(live.id);
+      if (live.pan) setSearchQuery(live.pan);
+      if (!ledger.assessmentYears.includes(nextYear)) {
+        await handleAddYearColumn(nextYear);
+      }
+      setQuickEditTarget({
+        client: live,
+        year: nextYear,
+        existing: live.filings?.[nextYear],
+        focus: 'fees',
+      });
+    },
+    [ledger.clients, ledger.assessmentYears, searchQuery, itAllDataClientId]
+  );
+
   // ---------- GST Handlers ----------
 
   const openItClientDrawer = (client: ClientRecord, mode: ItDrawerMode) => {
@@ -507,6 +613,31 @@ export default function App() {
       focus: gstQuickEditTarget.focus,
     };
   }, [gstQuickEditTarget, ledger.gstClients]);
+
+  const gstMonthlyFilingCompany = useMemo(() => {
+    if (!gstMonthlyFilingCompanyId) return null;
+    return (
+      ledger.gstClients.find((c) => c.id === gstMonthlyFilingCompanyId) ?? null
+    );
+  }, [gstMonthlyFilingCompanyId, ledger.gstClients]);
+
+  useEffect(() => {
+    if (mainSection !== 'gst' || activeTab !== 'all-data') {
+      setGstMonthlyFilingCompanyId(null);
+      return;
+    }
+    if (
+      gstMonthlyFilingCompanyId &&
+      !ledger.gstClients.some((c) => c.id === gstMonthlyFilingCompanyId)
+    ) {
+      setGstMonthlyFilingCompanyId(null);
+    }
+  }, [
+    mainSection,
+    activeTab,
+    gstMonthlyFilingCompanyId,
+    ledger.gstClients,
+  ]);
 
   const handleSaveGstCompany = async (payload: {
     id?: string;
@@ -679,19 +810,6 @@ export default function App() {
     showToast('success', 'Payment deleted.');
   };
 
-  const handleAddMonthColumn = async (rawLabel: string) => {
-    const normalized = normalizeGstMonthLabel(rawLabel);
-    if (!normalized) return;
-    const res = await apiFetch('/api/gst/months', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ month: normalized }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to add month.');
-    setLedger(data);
-  };
-
   const handleSaveOthersWork = async (payload: OthersWorkSavePayload) => {
     const isEdit = Boolean(payload.id);
     const res = await apiFetch(
@@ -711,7 +829,10 @@ export default function App() {
     };
     if (!res.ok) throw new Error(data.error || 'Failed to save Others Work.');
     if (data.ledger) setLedger(data.ledger);
-    showToast('success', isEdit ? 'Others Work updated.' : 'Others Work added.');
+    showToast(
+      'success',
+      isEdit ? 'Tax Audit / job updated.' : 'Tax Audit / job added.'
+    );
   };
 
   const handleDeleteOthersWork = async (id: string) => {
@@ -721,7 +842,7 @@ export default function App() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to delete Others Work.');
     setLedger(data);
-    showToast('success', 'Others Work deleted.');
+    showToast('success', 'Tax Audit / job deleted.');
   };
 
   // ---------- Action & Export Helpers ----------
@@ -740,13 +861,14 @@ export default function App() {
 
   const addLabel =
     activeTab === 'others-work'
-      ? 'Add Others Work'
+      ? 'Add Tax Audit / job'
       : mainSection === 'it'
         ? 'Add Client'
         : 'Add GST Company';
 
   const handleSectionChange = (nextSection: MainSection) => {
     setMainSection(nextSection);
+    setGstMonthlyFilingCompanyId(null);
     if (nextSection === 'gst' && activeTab === 'mobile-summary') {
       setActiveTab('client-summary');
     }
@@ -755,11 +877,20 @@ export default function App() {
   const openItAllData = () => {
     setMainSection('it');
     setActiveTab('all-data');
+    setGstMonthlyFilingCompanyId(null);
   };
 
   const openGstAllData = () => {
     setMainSection('gst');
     setActiveTab('all-data');
+    setGstMonthlyFilingCompanyId(null);
+  };
+
+  const handleTabChange = (tab: SheetTab) => {
+    setActiveTab(tab);
+    if (!(mainSection === 'gst' && tab === 'all-data')) {
+      setGstMonthlyFilingCompanyId(null);
+    }
   };
 
   const handleExportCsv = () => {
@@ -790,13 +921,6 @@ export default function App() {
         );
         return;
       }
-      if (dataViewMode === 'sheet') {
-        downloadTextFile(
-          'continuous-sheet.csv',
-          exportContinuousSheetExcelCsv(ledger.clients, ledger.assessmentYears)
-        );
-        return;
-      }
       downloadTextFile(
         'all-data.csv',
         exportAllDataExcelCsv(ledger.clients, ledger.assessmentYears)
@@ -811,13 +935,6 @@ export default function App() {
       );
       return;
     }
-    if (dataViewMode === 'sheet') {
-      downloadTextFile(
-        'gst-continuous-sheet.csv',
-        exportGstContinuousSheetExcelCsv(ledger.gstClients, visibleGstMonths)
-      );
-      return;
-    }
     downloadTextFile(
       'gst-all-data.csv',
       exportGstAllDataExcelCsv(ledger.gstClients, visibleGstMonths)
@@ -828,16 +945,18 @@ export default function App() {
     activeTab === 'year-summary'
       ? 'Dashboard'
       : activeTab === 'others-work'
-        ? 'Others Work'
+        ? 'Tax Audit / Others'
         : activeTab === 'all-data'
           ? mainSection === 'it'
-            ? 'IT · All Data'
-            : 'GST · All Data'
+            ? 'IT Filling · All Data'
+            : gstMonthlyFilingCompany
+              ? 'GST Filing · Monthly Filing'
+              : 'GST Filing · All Data'
           : activeTab === 'client-summary'
             ? mainSection === 'it'
-              ? 'IT · Client Summary'
-              : 'GST · Company Summary'
-            : 'IT · Mobile Summary';
+              ? 'IT Filling · Client Summary'
+              : 'GST Filing · Company Summary'
+            : 'IT Filling · Mobile Summary';
 
   const firstYearLabel = ledger.assessmentYears[0] || 'AY 2019-20';
   const lastYearLabel =
@@ -880,9 +999,17 @@ export default function App() {
     return <LoginPage onSuccess={handleLoginSuccess} />;
   }
 
-  const viewKey = `${mainSection}-${activeTab}-${dataViewMode}`;
+  const viewKey = `${mainSection}-${activeTab}`;
+  const isAllDataFill = activeTab === 'all-data';
+  /** All Data + IT Client/Mobile Summary + GST Company Summary share fill + single-scroll shell. */
+  const isItLedgerFill =
+    isAllDataFill ||
+    (mainSection === 'it' &&
+      (activeTab === 'client-summary' || activeTab === 'mobile-summary')) ||
+    (mainSection === 'gst' && activeTab === 'client-summary');
 
   return (
+    <ViewportHScrollProvider>
     <div className="h-dvh max-h-dvh text-[var(--ink)] flex flex-col lg:flex-row overflow-hidden" style={{ backgroundColor: 'var(--bg)', backgroundImage: 'var(--bgx)' }}>
       <MobileHeader
         mainSection={mainSection}
@@ -896,7 +1023,7 @@ export default function App() {
         mainSection={mainSection}
         onSectionChange={handleSectionChange}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
         onAddClient={openAddPrimaryModal}
         addLabel={addLabel}
         onExportCsv={handleExportCsv}
@@ -907,9 +1034,19 @@ export default function App() {
         onLogout={() => void handleLogout()}
       />
 
-      <main className="relative z-0 flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:pb-3.5 lg:pr-3.5 lg:pt-3.5">
+      <main
+        className={`relative z-0 flex-1 min-h-0 min-w-0 overscroll-contain pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:pb-3.5 lg:pr-3.5 lg:pt-3.5 ${
+          isItLedgerFill
+            ? 'overflow-hidden flex flex-col'
+            : 'overflow-y-auto'
+        }`}
+      >
         <div
-          className={`mx-auto w-full py-4 lg:py-2 space-y-4 ${
+          className={`mx-auto w-full ${
+            isItLedgerFill
+              ? 'flex flex-col flex-1 min-h-0 h-full py-3 lg:py-2 gap-3'
+              : 'py-4 lg:py-2 space-y-4'
+          } ${
             activeTab === 'year-summary' || activeTab === 'others-work'
               ? 'max-w-[1280px] px-3 sm:px-4 lg:px-2'
               : 'max-w-[1680px] px-3 sm:px-5 lg:px-3'
@@ -920,9 +1057,9 @@ export default function App() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
-            className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2"
+            className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 shrink-0"
           >
-            <div>
+            <div className="min-w-0">
               <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink)]">
                 {viewHeading}
               </h2>
@@ -954,10 +1091,58 @@ export default function App() {
                 )}
               </div>
             </div>
+
+            {isAllDataFill &&
+            !(mainSection === 'gst' && gstMonthlyFilingCompany) ? (
+              <div
+                aria-label="Quick ledger totals"
+                className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:min-w-[22rem]"
+              >
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 shadow-sm">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    {mainSection === 'it' ? 'Clients' : 'Companies'}
+                  </p>
+                  <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--ink)]">
+                    {mainSection === 'it'
+                      ? (itAllDataScopedTotals?.clientCount ??
+                        ledger.clients.length)
+                      : ledger.gstClients.length}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 shadow-sm">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    Received
+                  </p>
+                  <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--ink)]">
+                    ₹
+                    {formatPlainNumber(
+                      mainSection === 'it' && itAllDataScopedTotals
+                        ? itAllDataScopedTotals.totalReceived
+                        : totals.totalReceived
+                    )}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--blue-500)]/30 bg-[var(--card)] px-3 py-2 shadow-sm">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--blue-500)]">
+                    Outstanding
+                  </p>
+                  <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--blue-500)]">
+                    ₹
+                    {formatPlainNumber(
+                      mainSection === 'it' && itAllDataScopedTotals
+                        ? itAllDataScopedTotals.outstandingTotal
+                        : totals.outstandingTotal
+                    )}
+                  </p>
+                </div>
+              </div>
+            ) : null}
           </motion.header>
         )}
 
-        {activeTab !== 'year-summary' && activeTab !== 'others-work' && (
+        {activeTab !== 'year-summary' &&
+          activeTab !== 'others-work' &&
+          !isItLedgerFill && (
           <div className="hidden lg:block">
           <TopSummaryCards
             totalClients={
@@ -1009,6 +1194,7 @@ export default function App() {
         )}
 
         {mainSection === 'gst' && activeTab !== 'year-summary' && (
+          <div className="shrink-0">
           <GstYearSelector
             years={gstFyOptions}
             selectedYear={activeGstFy}
@@ -1018,58 +1204,53 @@ export default function App() {
               setSelectedGstFy((prev) => shiftGstFinancialYear(prev, delta))
             }
           />
+          </div>
         )}
 
-        {activeTab === 'all-data' && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="relative flex-1 min-w-0">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted)]" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={
-                  mainSection === 'it'
-                    ? 'Search by name, PAN, phone, ref, or assessment year…'
-                    : 'Search by company, User ID / GSTIN, phone, ref, or filing month…'
+        {(activeTab === 'all-data' ||
+          (mainSection === 'it' &&
+            (activeTab === 'client-summary' ||
+              activeTab === 'mobile-summary')) ||
+          (mainSection === 'gst' && activeTab === 'client-summary')) && (
+          <div className="relative w-full min-w-0 shrink-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted)]" />
+            <input
+              type="search"
+              value={
+                mainSection === 'gst' && activeTab === 'client-summary'
+                  ? gstSummarySearchQuery
+                  : mainSection === 'it' &&
+                      (activeTab === 'client-summary' ||
+                        activeTab === 'mobile-summary')
+                    ? itSummarySearchQuery
+                    : searchQuery
+              }
+              onChange={(e) => {
+                if (mainSection === 'gst' && activeTab === 'client-summary') {
+                  setGstSummarySearchQuery(e.target.value);
+                } else if (
+                  mainSection === 'it' &&
+                  (activeTab === 'client-summary' ||
+                    activeTab === 'mobile-summary')
+                ) {
+                  setItSummarySearchQuery(e.target.value);
+                } else {
+                  setSearchQuery(e.target.value);
                 }
-                className="w-full pl-9 pr-3 py-2.5 text-sm bg-[var(--card)] border border-[var(--line)] rounded-xl shadow-sm placeholder:text-[var(--sidebar-text)] focus:outline-none focus:ring-2 focus:ring-[var(--blue-500)]/30 focus:border-[var(--blue-500)]"
-              />
-            </div>
-            <div
-              role="tablist"
-              aria-label="Data view mode"
-              className="inline-flex self-start p-1 rounded-xl bg-[var(--card)] border border-[var(--line)] shadow-sm"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={dataViewMode === 'simple'}
-                onClick={() => setDataViewMode('simple')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${
-                  dataViewMode === 'simple'
-                    ? 'bg-[var(--navy-900)] text-white'
-                    : 'text-[var(--muted)] hover:bg-[var(--frost-100)]'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                Simple View
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={dataViewMode === 'sheet'}
-                onClick={() => setDataViewMode('sheet')}
-                className={`hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${
-                  dataViewMode === 'sheet'
-                    ? 'bg-[var(--navy-900)] text-white'
-                    : 'text-[var(--muted)] hover:bg-[var(--frost-100)]'
-                }`}
-              >
-                <Table2 className="w-3.5 h-3.5" />
-                Sheet View
-              </button>
-            </div>
+              }}
+              placeholder={
+                mainSection === 'gst' && activeTab === 'client-summary'
+                  ? 'Search company, user ID, phone, ref…'
+                  : activeTab === 'client-summary'
+                    ? 'Search name, PAN, mobile…'
+                    : activeTab === 'mobile-summary'
+                      ? 'Search mobile, name, PAN, note…'
+                      : mainSection === 'it'
+                        ? 'Search PAN / name…'
+                        : 'Search company / User ID → open month…'
+              }
+              className={IT_ALL_DATA_SEARCH_INPUT_CLASS}
+            />
           </div>
         )}
 
@@ -1092,7 +1273,10 @@ export default function App() {
           </div>
         ) : (
         <AnimatePresence mode="wait">
-        <PageFade id={viewKey}>
+        <PageFade
+          id={viewKey}
+          className={isItLedgerFill ? 'flex-1 min-h-0 flex flex-col' : undefined}
+        >
         {activeTab === 'year-summary' ? (
           <OverallDashboard
             itClients={ledger.clients}
@@ -1116,53 +1300,55 @@ export default function App() {
           />
         ) : mainSection === 'it' ? (
           activeTab === 'all-data' ? (
-            dataViewMode === 'simple' ? (
-              <SimpleClientTable
-                clients={filteredClients}
-                availableYears={ledger.assessmentYears}
-                onEditClient={(client) => openItClientDrawer(client, 'edit')}
-                onViewHistory={(client) => openItClientDrawer(client, 'history')}
-                onDeleteClient={handleDeleteClient}
-                onSaveFiling={handleSaveFiling}
-                onDeleteFiling={handleDeleteFiling}
-                onOpenQuickEdit={(client, year, existing, focus) =>
-                  setQuickEditTarget({ client, year, existing, focus })
-                }
-                onAddClientClick={() => {
-                  setClientModalOpen(true);
-                }}
-              />
-            ) : (
-              <ContinuousSheetTable
-                clients={filteredClients}
-                years={ledger.assessmentYears}
-                onEditCell={(client, year, existing) =>
-                  setQuickEditTarget({ client, year, existing })
-                }
-                onEditClient={(client) => openItClientDrawer(client, 'edit')}
-                onViewHistory={(client) => openItClientDrawer(client, 'history')}
-                onDeleteClient={handleDeleteClient}
-                onAddYearColumn={handleAddYearColumn}
-                suggestedNextYear={suggestedNextYear}
-                onPreferSimpleView={() => setDataViewMode('simple')}
-                onAddClientClick={() => {
-                  setClientModalOpen(true);
-                }}
-              />
-            )
+            <SimpleClientTable
+              clients={filteredClients}
+              availableYears={ledger.assessmentYears}
+              selectedClientId={itAllDataClientId}
+              onSelectClient={(client) =>
+                handleSelectItAllDataClient(client, 'list-click')
+              }
+              onClearClientSelection={handleClearItAllDataClient}
+              onEditClient={(client) => openItClientDrawer(client, 'edit')}
+              onViewHistory={(client) => openItClientDrawer(client, 'history')}
+              onDeleteClient={handleDeleteClient}
+              onSaveFiling={handleSaveFiling}
+              onDeleteFiling={handleDeleteFiling}
+              onOpenQuickEdit={(client, year, existing, focus) =>
+                setQuickEditTarget({ client, year, existing, focus })
+              }
+              onAddClientClick={() => {
+                setClientModalOpen(true);
+              }}
+              suggestedNextYear={suggestedNextYear}
+              onAddYearColumn={handleAddYearColumn}
+              onStartFilling={handleStartFilling}
+              onScopedTotalsChange={setItAllDataScopedTotals}
+            />
           ) : activeTab === 'client-summary' ? (
             <ClientSummaryView
               clients={ledger.clients}
               years={ledger.assessmentYears}
+              search={itSummarySearchQuery}
             />
           ) : (
             <MobileSummaryView
               clients={ledger.clients}
               years={ledger.assessmentYears}
+              search={itSummarySearchQuery}
             />
           )
         ) : activeTab === 'all-data' ? (
-          dataViewMode === 'simple' ? (
+          gstMonthlyFilingCompany ? (
+            <GstMonthlyFilingView
+              company={gstMonthlyFilingCompany}
+              availableMonths={visibleGstMonths}
+              onBack={() => setGstMonthlyFilingCompanyId(null)}
+              onDeleteFiling={handleDeleteGstFiling}
+              onOpenQuickEdit={(company, month, existing, focus) =>
+                setGstQuickEditTarget({ company, month, existing, focus })
+              }
+            />
+          ) : (
             <GstSimpleTable
               clients={filteredGstClients}
               availableMonths={visibleGstMonths}
@@ -1171,30 +1357,9 @@ export default function App() {
                 openGstCompanyDrawer(company, 'history')
               }
               onDeleteCompany={handleDeleteGstCompany}
-              onSaveFiling={handleSaveGstFiling}
-              onDeleteFiling={handleDeleteGstFiling}
-              onOpenQuickEdit={(company, month, existing, focus) =>
-                setGstQuickEditTarget({ company, month, existing, focus })
+              onOpenMonthlyFiling={(company) =>
+                setGstMonthlyFilingCompanyId(company.id)
               }
-              onAddCompanyClick={() => {
-                setGstCompanyModalOpen(true);
-              }}
-            />
-          ) : (
-            <GstSheetTable
-              clients={filteredGstClients}
-              months={visibleGstMonths}
-              onEditCell={(company, month, existing) =>
-                setGstQuickEditTarget({ company, month, existing })
-              }
-              onEditCompany={(company) => openGstCompanyDrawer(company, 'edit')}
-              onViewHistory={(company) =>
-                openGstCompanyDrawer(company, 'history')
-              }
-              onDeleteCompany={handleDeleteGstCompany}
-              onAddMonthColumn={handleAddMonthColumn}
-              suggestedNextMonth={suggestedNextMonth}
-              onPreferSimpleView={() => setDataViewMode('simple')}
               onAddCompanyClick={() => {
                 setGstCompanyModalOpen(true);
               }}
@@ -1204,6 +1369,12 @@ export default function App() {
           <GstClientSummaryView
             clients={ledger.gstClients}
             months={visibleGstMonths}
+            search={gstSummarySearchQuery}
+            onEditCompany={(company) => openGstCompanyDrawer(company, 'edit')}
+            onViewHistory={(company) =>
+              openGstCompanyDrawer(company, 'history')
+            }
+            onDeleteCompany={handleDeleteGstCompany}
           />
         )}
         </PageFade>
@@ -1234,6 +1405,11 @@ export default function App() {
           closeItClientDrawer();
           setQuickEditTarget({ client, year, existing: filing });
         }}
+        onStartFilling={async (client) => {
+          closeItClientDrawer();
+          await handleStartFilling(client);
+        }}
+        onRequestEdit={() => setItDrawerMode('edit')}
       />
 
       <FilingQuickModal
@@ -1323,5 +1499,6 @@ export default function App() {
 
       <ToastBanner toast={toast} onClose={() => setToast(null)} />
     </div>
+    </ViewportHScrollProvider>
   );
 }

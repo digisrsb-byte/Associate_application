@@ -26,6 +26,7 @@ import {
   TableFooterBar,
 } from './shared/SheetTableToolbar.tsx';
 import { TABLE_FOCUS_RING } from './shared/tableStyles.ts';
+import { LedgerScrollArea } from './shared/ViewportHScroll.tsx';
 import { useIsCompactLayout } from '../hooks/useMediaQuery.ts';
 import { MobileSheetUnavailable } from './mobile/MobileSheetUnavailable.tsx';
 
@@ -406,7 +407,7 @@ export function ContinuousSheetTable({
         hint="Jump years from the dropdown, step with Previous / Next, or open All years."
       />
 
-      <div className="overflow-x-auto ledger-scroll">
+      <LedgerScrollArea axis="x">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="bg-[var(--navy-900)] text-white">
@@ -615,7 +616,7 @@ export function ContinuousSheetTable({
             })}
           </tbody>
         </table>
-      </div>
+      </LedgerScrollArea>
 
       <TableFooterBar>{bottomPeriodNav}</TableFooterBar>
     </div>

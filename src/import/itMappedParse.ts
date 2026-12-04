@@ -17,6 +17,12 @@ export type ParsedItFiling = {
   outstanding: number | null;
   paymentType: string;
   paymentReceiveDate: string;
+  /** Yearly Mob No from the classic row. */
+  mobile?: string;
+  /** Yearly Rference. */
+  reference?: string;
+  /** Yearly Company Name. */
+  companyName?: string;
   sourceRow: number;
 };
 
@@ -26,6 +32,12 @@ export type ParsedItClient = {
   phone: string;
   otherMobiles: string;
   nameVariants: string;
+  /** Portal password from Excel (plaintext until server encrypts). */
+  password?: string;
+  /** Server-side encrypted portal password ready for ledger write. */
+  passwordEnc?: string;
+  referenceNumber?: string;
+  remark?: string;
   filings: Record<string, ParsedItFiling>;
 };
 
@@ -92,6 +104,9 @@ export function parseItSheetWithMapping(
     phone: colIndex(sheet, headerRow, mapping.phone),
     otherMobiles: colIndex(sheet, headerRow, mapping.otherMobiles),
     nameVariants: colIndex(sheet, headerRow, mapping.nameVariants),
+    password: colIndex(sheet, headerRow, mapping.password),
+    referenceNumber: colIndex(sheet, headerRow, mapping.referenceNumber),
+    companyName: colIndex(sheet, headerRow, mapping.companyName),
     filingDate: colIndex(sheet, headerRow, mapping.filingDate),
     fees: colIndex(sheet, headerRow, mapping.fees),
     received: colIndex(sheet, headerRow, mapping.received),
@@ -140,21 +155,35 @@ export function parseItSheetWithMapping(
       });
     }
 
-    const ay = normalizeAy(ayRaw) || 'AY 2024-25';
+    const sheetAy = normalizeAy(sheet.name);
+    const ay = normalizeAy(ayRaw) || sheetAy || 'AY 2024-25';
     if (!normalizeAy(ayRaw)) {
       issues.push({
         level: 'warn',
         row: rn,
         code: 'invalid_ay',
-        message: 'Missing Assessment Year — default AY 2024-25 used.',
+        message: sheetAy
+          ? `Missing Assessment Year — used sheet name (${sheetAy}).`
+          : 'Missing Assessment Year — default AY 2024-25 used.',
       });
     }
+
+    const password = cols.password
+      ? cellText(row.getCell(cols.password).value)
+      : '';
+    const referenceNumber = cols.referenceNumber
+      ? cellText(row.getCell(cols.referenceNumber).value)
+      : '';
+    const companyName = cols.companyName
+      ? cellText(row.getCell(cols.companyName).value)
+      : '';
+    const remark = companyName || undefined;
 
     let client = byPan.get(pan);
     if (!client) {
       client = {
         pan,
-        name: name || pan,
+        name: name || companyName || pan,
         phone: cols.phone ? cellText(row.getCell(cols.phone).value) : '',
         otherMobiles: cols.otherMobiles
           ? cellText(row.getCell(cols.otherMobiles).value)
@@ -162,11 +191,17 @@ export function parseItSheetWithMapping(
         nameVariants: cols.nameVariants
           ? cellText(row.getCell(cols.nameVariants).value)
           : '',
+        password: password || undefined,
+        referenceNumber: referenceNumber || undefined,
+        remark,
         filings: {},
       };
       byPan.set(pan, client);
     } else {
       if (name) client.name = name;
+      else if (companyName && (!client.name || client.name === pan)) {
+        client.name = companyName;
+      }
       if (cols.phone) {
         const p = cellText(row.getCell(cols.phone).value);
         if (p) client.phone = p;
@@ -179,6 +214,9 @@ export function parseItSheetWithMapping(
         const p = cellText(row.getCell(cols.nameVariants).value);
         if (p) client.nameVariants = p;
       }
+      if (password) client.password = password;
+      if (referenceNumber) client.referenceNumber = referenceNumber;
+      if (remark) client.remark = remark;
     }
 
     const fees = cols.fees
@@ -223,6 +261,10 @@ export function parseItSheetWithMapping(
       });
     }
 
+    const rowMobile = cols.phone
+      ? cellText(row.getCell(cols.phone).value)
+      : '';
+
     client.filings[ay] = {
       assessmentYear: ay,
       filingDate: filingDateParsed.ok ? filingDateParsed.iso : '',
@@ -233,6 +275,9 @@ export function parseItSheetWithMapping(
         ? cellText(row.getCell(cols.paymentType).value)
         : '',
       paymentReceiveDate: payDateParsed.ok ? payDateParsed.iso : '',
+      ...(rowMobile ? { mobile: rowMobile } : {}),
+      ...(referenceNumber ? { reference: referenceNumber } : {}),
+      ...(companyName ? { companyName } : {}),
       sourceRow: rn,
     };
   });

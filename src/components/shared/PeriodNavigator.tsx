@@ -25,6 +25,11 @@ export interface TopPeriodNavigatorProps {
    * `split` — simple list tables (nav left, Current/All right).
    */
   layout?: 'inline' | 'split';
+  /**
+   * When false, hide the All Years / All months control (IT All Data main screen).
+   * Default true.
+   */
+  showAllControl?: boolean;
 }
 
 export function TopPeriodNavigator({
@@ -41,6 +46,7 @@ export function TopPeriodNavigator({
   allLabel,
   periodSlot,
   layout = 'inline',
+  showAllControl = true,
 }: TopPeriodNavigatorProps) {
   const stepDisabled = showAll;
   const navCluster = (
@@ -103,7 +109,7 @@ export function TopPeriodNavigator({
         {navCluster}
         <div className="inline-flex items-center gap-2">
           {currentBtn}
-          {allBtn}
+          {showAllControl ? allBtn : null}
         </div>
       </>
     );
@@ -113,7 +119,7 @@ export function TopPeriodNavigator({
     <div className="flex flex-wrap items-center gap-2">
       {navCluster}
       {currentBtn}
-      {allBtn}
+      {showAllControl ? allBtn : null}
     </div>
   );
 }

@@ -352,3 +352,66 @@ button,
 .ledger-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
 }
+
+/*
+ * Global viewport-fixed horizontal scrollbar (ViewportHScrollProvider).
+ * Registered ledger scroll targets hide their native H-scrollbar; one fixed
+ * bar at the bottom of the browser viewport controls the active target.
+ */
+.viewport-hscroll-target {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* Hide only the native horizontal bar; vertical bar keeps .ledger-scroll styling. */
+.viewport-hscroll-target::-webkit-scrollbar {
+  height: 0;
+}
+
+.viewport-hscroll-target--active {
+  padding-bottom: 18px;
+}
+
+.viewport-fixed-hscroll {
+  position: fixed;
+  z-index: 35;
+  bottom: 0;
+  left: 0;
+  height: 14px;
+  min-height: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-top: 1px solid var(--line);
+  background: var(--frost-100);
+  box-shadow: 0 -4px 12px rgba(20, 30, 60, 0.06);
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: auto;
+  scrollbar-color: color-mix(in srgb, var(--navy-900) 45%, var(--sky-200))
+    var(--frost-100);
+}
+
+@media (max-width: 1023px) {
+  .viewport-fixed-hscroll {
+    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.viewport-fixed-hscroll::-webkit-scrollbar {
+  height: 12px;
+  width: 0;
+}
+
+.viewport-fixed-hscroll::-webkit-scrollbar-track {
+  background: var(--frost-100);
+}
+
+.viewport-fixed-hscroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--navy-900) 45%, var(--sky-200));
+  border-radius: 9999px;
+  border: 2px solid var(--frost-100);
+}
+
+.viewport-fixed-hscroll::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}

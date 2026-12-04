@@ -3,6 +3,7 @@ export * from './fieldCatalog.ts';
 export * from './workbookInspect.ts';
 export * from './columnMapping.ts';
 export * from './itMappedParse.ts';
+export * from './classicItRowImport.ts';
 export * from './gstMappedParse.ts';
 export * from './validateImport.ts';
 export * from './anonymizePreview.ts';

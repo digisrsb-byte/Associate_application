@@ -8,6 +8,12 @@ export interface FilingRecord {
   balance: number;
   paymentType: string;
   paymentReceiveDate: string;
+  /** Yearly Mob No (can differ from client Mobile primary). */
+  mobile?: string;
+  /** Yearly Rference. */
+  reference?: string;
+  /** Yearly Company Name. */
+  companyName?: string;
 }
 
 export interface ClientRecord {

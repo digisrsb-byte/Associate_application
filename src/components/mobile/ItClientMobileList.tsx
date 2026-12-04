@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  FilePenLine,
   Pencil,
   Plus,
 } from 'lucide-react';
@@ -27,6 +28,9 @@ export interface ItClientMobileListProps {
   availableYears: string[];
   showAllYears: boolean;
   activeYear: string;
+  selectedClientId?: string | null;
+  /** Same shared handler as desktop name click / PAN search. */
+  onSelectClient: (client: ClientRecord) => void;
   onEditClient: (client: ClientRecord) => void;
   onViewHistory: (client: ClientRecord) => void;
   onDeleteClient: (clientId: string) => Promise<void>;
@@ -37,6 +41,14 @@ export interface ItClientMobileListProps {
     existing?: FilingRecord,
     focus?: ItQuickEditFocus
   ) => void;
+  onStartFilling: (client: ClientRecord) => void | Promise<void>;
+  fillingBusyId?: string | null;
+}
+
+function shortAy(year: string): string {
+  const match = year.match(/(\d{4})\s*[-/]\s*(\d{2})/);
+  if (match) return `${match[1].slice(2)}-${match[2]}`;
+  return year.replace(/^AY\s+/i, '');
 }
 
 export function ItClientMobileList({
@@ -44,11 +56,15 @@ export function ItClientMobileList({
   availableYears,
   showAllYears,
   activeYear,
+  selectedClientId = null,
+  onSelectClient,
   onEditClient,
   onViewHistory,
   onDeleteClient,
   onDeleteFiling,
   onOpenQuickEdit,
+  onStartFilling,
+  fillingBusyId = null,
 }: ItClientMobileListProps) {
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -67,13 +83,10 @@ export function ItClientMobileList({
     setExpandedIds((prev) => ({ ...prev, [clientId]: !prev[clientId] }));
   };
 
-  const suggestYearForAdd = (client: ClientRecord): string => {
+  const nextYearFor = (client: ClientRecord): string => {
     const clientYears = sortAssessmentYears(Object.keys(client.filings || {}));
-    if (!showAllYears && activeYear && !client.filings?.[activeYear]) {
-      return activeYear;
-    }
     return getNextAssessmentYear(
-      clientYears.length > 0 ? clientYears : availableYears.slice(0, -1)
+      clientYears.length > 0 ? clientYears : availableYears
     );
   };
 
@@ -112,10 +125,17 @@ export function ItClientMobileList({
           .filter(Boolean);
         const payStatus = classifyItFilingsStatus(periodFilings);
 
+        const nextYear = nextYearFor(client);
+        const isSelected = selectedClientId === client.id;
+
         return (
           <li
             key={client.id}
-            className="rounded-2xl border border-[var(--line)] bg-[var(--card)] shadow-sm overflow-hidden"
+            className={`rounded-2xl border bg-[var(--card)] shadow-sm overflow-hidden ${
+              isSelected
+                ? 'border-[var(--blue-500)] ring-1 ring-[var(--blue-500)]/30'
+                : 'border-[var(--line)]'
+            }`}
           >
             <div className="p-3.5">
               <div className="flex items-start gap-2">
@@ -136,10 +156,11 @@ export function ItClientMobileList({
                 <div className="min-w-0 flex-1 space-y-2">
                   <button
                     type="button"
-                    onClick={() => toggleExpand(client.id)}
+                    onClick={() => onSelectClient(client)}
                     className="text-left w-full cursor-pointer"
+                    title="Open client details (same as PAN search)"
                   >
-                    <p className="font-display text-[15px] font-bold text-[var(--ink)] leading-snug break-words">
+                    <p className="font-display text-[15px] font-bold text-[var(--ink)] leading-snug break-words hover:text-[var(--blue-500)]">
                       {client.name}
                     </p>
                   </button>
@@ -216,40 +237,46 @@ export function ItClientMobileList({
                 </div>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => onEditClient(client)}
-                  className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--frost-100)] text-xs font-bold text-[var(--ink)] cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  Edit client
-                </button>
-                {clientYears.length === 0 ? (
+              <div className="mt-3 space-y-2">
+                {isSelected ? (
                   <button
                     type="button"
-                    onClick={() =>
-                      onOpenQuickEdit(
-                        client,
-                        suggestYearForAdd(client),
-                        undefined,
-                        'fees'
-                      )
-                    }
-                    className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--navy-900)] text-xs font-bold text-white cursor-pointer"
+                    disabled={fillingBusyId === client.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void onStartFilling(client);
+                    }}
+                    className="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--blue-500)] text-sm font-bold text-white cursor-pointer disabled:opacity-60"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add filing
+                    <FilePenLine className="w-4 h-4" />
+                    {fillingBusyId === client.id
+                      ? 'Opening…'
+                      : `Filling · ${shortAy(nextYear)}`}
                   </button>
-                ) : (
+                ) : null}
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => toggleExpand(client.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEditClient(client);
+                    }}
+                    className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--frost-100)] text-xs font-bold text-[var(--ink)] cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Edit client
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleExpand(client.id);
+                    }}
                     className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] text-xs font-bold text-[var(--navy-900)] cursor-pointer"
                   >
                     {isExpanded ? 'Hide details' : 'View filings'}
                   </button>
-                )}
+                </div>
               </div>
             </div>
 

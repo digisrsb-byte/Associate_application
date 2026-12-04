@@ -8,6 +8,7 @@ import {
   DashboardStatsToolbar,
 } from './shared/DashboardStatsChrome.tsx';
 import { MultiSeriesLineChart } from './shared/MultiSeriesLineChart.tsx';
+import { LedgerScrollArea } from './shared/ViewportHScroll.tsx';
 
 interface DashboardHeroBannerProps {
   clients: ClientRecord[];
@@ -314,7 +315,7 @@ export function YearSummaryView({
                     No client filings recorded for {selectedYear}.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
+                  <LedgerScrollArea axis="x" className="rounded-xl border border-[var(--line)]">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="bg-[var(--navy-900)] text-white text-[11px] border-b border-[var(--line)]">
@@ -355,10 +356,10 @@ export function YearSummaryView({
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </LedgerScrollArea>
                 )
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
+                <LedgerScrollArea axis="x" className="rounded-xl border border-[var(--line)]">
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
                       <tr className="bg-[var(--navy-900)] text-white text-[11px] border-b border-[var(--line)]">
@@ -404,7 +405,7 @@ export function YearSummaryView({
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </LedgerScrollArea>
               )}
             </div>
           )}
@@ -543,7 +544,7 @@ export function YearSummaryView({
           </button>
         </div>
 
-        <div className="overflow-x-auto ledger-scroll">
+        <LedgerScrollArea axis="x">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="bg-[var(--navy-900)] text-white text-[11px] sm:text-xs">
@@ -619,7 +620,7 @@ export function YearSummaryView({
               </tr>
             </tfoot>
           </table>
-        </div>
+        </LedgerScrollArea>
 
         <div className="px-4 sm:px-5 py-2.5 bg-[var(--frost-100)] border-t border-[var(--line)] text-[11px] text-[var(--muted)]">
           &ldquo;Unique Clients&rdquo; in the total row counts each client PAN once across all years.

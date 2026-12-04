@@ -1,47 +1,57 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
-  ChevronRight,
   Copy,
+  FilePenLine,
   LayoutGrid,
   Plus,
 } from 'lucide-react';
 import type { ClientRecord, FilingRecord } from '../types/ledger.ts';
-import { PAYMENT_TYPES } from '../types/ledger.ts';
 import {
   computeBalance,
-  computeClientTotals,
   extractYearOrderKey,
   formatDisplayDate,
   formatPlainNumber,
   getNextAssessmentYear,
-  normalizeAssessmentYearLabel,
   sortAssessmentYears,
 } from '../utils/ledgerUtils.ts';
+import {
+  canShowItAllYearsControl,
+  filterItAllData,
+  itAllDataPeriodLabel,
+} from '../utils/itAllDataFilter.ts';
 import { PortalPasswordCell } from './PortalPasswordCell.tsx';
 import { CompanyRowMenu } from './CompanyRowMenu.tsx';
-import { LimeSelect } from './LimeSelect.tsx';
-import {
-  BottomPeriodNavigator,
-  TopPeriodNavigator,
-} from './shared/PeriodNavigator.tsx';
-import { TableFooterBar } from './shared/SheetTableToolbar.tsx';
+import { TopPeriodNavigator } from './shared/PeriodNavigator.tsx';
+import { LedgerScrollArea } from './shared/ViewportHScroll.tsx';
 import { TABLE_FOCUS_RING } from './shared/tableStyles.ts';
 import { useIsCompactLayout } from '../hooks/useMediaQuery.ts';
 import { ItClientMobileList } from './mobile/ItClientMobileList.tsx';
-import { ConfirmDangerButton } from './mobile/ConfirmDangerButton.tsx';
 import type { ItQuickEditFocus } from '../types/itUi.ts';
-import { PaymentStatusBadge } from './PaymentStatusBadge.tsx';
 import { PaymentStatusFilterChips } from './shared/PaymentStatusFilterChips.tsx';
 import {
   classifyItFilingsStatus,
   type PaymentStatusFilter,
 } from '../utils/paymentStatusUi.ts';
 
+export type ItAllDataScopedTotals = {
+  clientCount: number;
+  totalReceived: number;
+  outstandingTotal: number;
+  rowCount: number;
+};
+
 interface SimpleClientTableProps {
   clients: ClientRecord[];
   availableYears: string[];
+  /** Shared details selection (list click + PAN search). */
+  selectedClientId?: string | null;
+  /** Open the common client details view (same as PAN search). */
+  onSelectClient: (client: ClientRecord) => void;
+  /** Return to main All Data list. */
+  onClearClientSelection?: () => void;
   onEditClient: (client: ClientRecord) => void;
   onViewHistory: (client: ClientRecord) => void;
   onDeleteClient: (clientId: string) => Promise<void>;
@@ -54,6 +64,14 @@ interface SimpleClientTableProps {
     focus?: ItQuickEditFocus
   ) => void;
   onAddClientClick: () => void;
+  /** Next assessment year label to create (e.g. AY 2027-28). */
+  suggestedNextYear: string;
+  /** Persist a new year column on the ledger, then UI can switch to it. */
+  onAddYearColumn: (yearLabel: string) => Promise<void>;
+  /** Open Filling form for this client's next assessment year. */
+  onStartFilling: (client: ClientRecord) => void | Promise<void>;
+  /** Notifies parent when year-filter totals change (All Data strip). */
+  onScopedTotalsChange?: (totals: ItAllDataScopedTotals) => void;
 }
 
 function resolveCurrentAssessmentYear(years: string[], now = new Date()): string {
@@ -79,133 +97,53 @@ function shortAyLabel(year: string): string {
   return year.replace(/^AY\s+/i, '');
 }
 
+function receiptPct(fees: number, received: number): string {
+  if (fees <= 0) return '—';
+  return `${Math.round((received / fees) * 100)}%`;
+}
+
+function nextFillingYear(
+  client: ClientRecord,
+  availableYears: string[]
+): string {
+  const clientYears = sortAssessmentYears(Object.keys(client.filings || {}));
+  return getNextAssessmentYear(
+    clientYears.length ? clientYears : availableYears
+  );
+}
+
 const focusRing = TABLE_FOCUS_RING;
 
 export function SimpleClientTable({
   clients,
   availableYears,
+  selectedClientId = null,
+  onSelectClient,
+  onClearClientSelection,
   onEditClient,
   onViewHistory,
   onDeleteClient,
-  onSaveFiling,
+  onSaveFiling: _onSaveFiling,
   onDeleteFiling,
   onOpenQuickEdit,
   onAddClientClick,
+  suggestedNextYear,
+  onAddYearColumn,
+  onStartFilling,
+  onScopedTotalsChange,
 }: SimpleClientTableProps) {
+  void _onSaveFiling;
   const isCompact = useIsCompactLayout();
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showAllYears, setShowAllYears] = useState(false);
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const yearMenuRef = useRef<HTMLDivElement | null>(null);
-
-  const [inlineDrafts, setInlineDrafts] = useState<
-    Record<
-      string,
-      {
-        year: string;
-        filingDate: string;
-        fees: string;
-        received: string;
-        paymentType: string;
-        paymentReceiveDate: string;
-      }
-    >
-  >({});
-  const [savingClientId, setSavingClientId] = useState<string | null>(null);
-  /** Inline Fees/Received edits — key = `${clientId}::${year}`. */
-  const [moneyEdits, setMoneyEdits] = useState<
-    Record<string, { fees: string; received: string }>
-  >({});
-  const [savingMoneyKey, setSavingMoneyKey] = useState<string | null>(null);
   const [paymentStatusFilter, setPaymentStatusFilter] =
     useState<PaymentStatusFilter>('all');
-
-  const moneyKey = (clientId: string, year: string) => `${clientId}::${year}`;
-
-  const getMoneyEdit = (clientId: string, year: string, filing: FilingRecord) => {
-    const key = moneyKey(clientId, year);
-    return (
-      moneyEdits[key] ?? {
-        fees: String(filing.fees ?? 0),
-        received: String(filing.received ?? 0),
-      }
-    );
-  };
-
-  const updateMoneyEdit = (
-    clientId: string,
-    year: string,
-    filing: FilingRecord,
-    field: 'fees' | 'received',
-    value: string
-  ) => {
-    const key = moneyKey(clientId, year);
-    setMoneyEdits((prev) => ({
-      ...prev,
-      [key]: {
-        ...(prev[key] ?? {
-          fees: String(filing.fees ?? 0),
-          received: String(filing.received ?? 0),
-        }),
-        [field]: value,
-      },
-    }));
-  };
-
-  const isMoneyDirty = (
-    clientId: string,
-    year: string,
-    filing: FilingRecord
-  ) => {
-    const edit = moneyEdits[moneyKey(clientId, year)];
-    if (!edit) return false;
-    return (
-      Math.max(0, Number(edit.fees) || 0) !== Math.max(0, Number(filing.fees) || 0) ||
-      Math.max(0, Number(edit.received) || 0) !==
-        Math.max(0, Number(filing.received) || 0)
-    );
-  };
-
-  const handleSaveMoney = async (
-    client: ClientRecord,
-    year: string,
-    filing: FilingRecord,
-    override?: { fees: number; received: number }
-  ) => {
-    const edit = getMoneyEdit(client.id, year, filing);
-    const fees = override
-      ? override.fees
-      : Math.max(0, Number(edit.fees) || 0);
-    const received = override
-      ? override.received
-      : Math.max(0, Number(edit.received) || 0);
-    const key = moneyKey(client.id, year);
-    setSavingMoneyKey(key);
-    try {
-      await onSaveFiling(client.id, {
-        assessmentYear: year,
-        filingDate: filing.filingDate || '',
-        fees,
-        received,
-        balance: computeBalance(fees, received),
-        paymentType: filing.paymentType || 'GPay',
-        paymentReceiveDate: filing.paymentReceiveDate || '',
-      });
-      setMoneyEdits((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-    } finally {
-      setSavingMoneyKey(null);
-    }
-  };
-
-  const inlineNumClass =
-    'w-[68px] px-1.5 py-1 text-[11px] font-mono text-right bg-[var(--card)] border border-[var(--line)] rounded-lg focus:outline-none focus:border-[var(--blue-500)]';
-  const inlineDateClass =
-    'w-[114px] px-1.5 py-1 text-[11px] font-mono bg-[var(--card)] border border-[var(--line)] rounded-lg focus:outline-none focus:border-[var(--blue-500)]';
+  const [addingYear, setAddingYear] = useState(false);
+  const [focusClientId, setFocusClientId] = useState<string | null>(null);
+  const [pendingYear, setPendingYear] = useState<string | null>(null);
+  const [fillingBusyId, setFillingBusyId] = useState<string | null>(null);
 
   const sortedYears = useMemo(
     () => sortAssessmentYears(availableYears),
@@ -220,21 +158,26 @@ export function SimpleClientTable({
   const [selectedYear, setSelectedYear] = useState(currentYear);
 
   useEffect(() => {
+    if (pendingYear && sortedYears.includes(pendingYear)) {
+      setSelectedYear(pendingYear);
+      setPendingYear(null);
+      return;
+    }
+    if (pendingYear) return;
     if (!selectedYear || !sortedYears.includes(selectedYear)) {
       setSelectedYear(currentYear || sortedYears[sortedYears.length - 1] || '');
     }
-  }, [sortedYears, currentYear, selectedYear]);
+  }, [sortedYears, currentYear, selectedYear, pendingYear]);
 
   const activeYear = sortedYears.includes(selectedYear)
     ? selectedYear
-    : currentYear || sortedYears[sortedYears.length - 1] || '';
+    : pendingYear || currentYear || sortedYears[sortedYears.length - 1] || '';
 
   const activeYearIndex = sortedYears.indexOf(activeYear);
   const canGoPrev = activeYearIndex > 0;
-  const canGoNext = activeYearIndex >= 0 && activeYearIndex < sortedYears.length - 1;
+  const canGoNext =
+    activeYearIndex >= 0 && activeYearIndex < sortedYears.length - 1;
   const isViewingCurrent = activeYear === currentYear;
-  const prevYear = canGoPrev ? sortedYears[activeYearIndex - 1] : '';
-  const nextYear = canGoNext ? sortedYears[activeYearIndex + 1] : '';
 
   const yearsNewestFirst = useMemo(
     () => [...sortedYears].reverse(),
@@ -255,19 +198,22 @@ export function SimpleClientTable({
     return due;
   }, [clients, sortedYears]);
 
+  // Main screen = 0 or 2+ clients. Individual = exactly one (e.g. PAN search).
+  const singleClientSelected = canShowItAllYearsControl(clients.length);
+
+  // Leaving individual client → main: drop All Years, keep Current FY only.
+  useEffect(() => {
+    if (!singleClientSelected && showAllYears) {
+      setShowAllYears(false);
+    }
+  }, [singleClientSelected, showAllYears]);
+
   const visibleYearsForStatus = useMemo(() => {
-    if (showAllYears) return sortedYears;
+    if (showAllYears && singleClientSelected) return sortedYears;
     return activeYear ? [activeYear] : [];
-  }, [showAllYears, sortedYears, activeYear]);
+  }, [showAllYears, singleClientSelected, sortedYears, activeYear]);
 
-  const clientPaymentStatus = (client: ClientRecord) => {
-    const filings = visibleYearsForStatus
-      .map((y) => client.filings?.[y])
-      .filter(Boolean) as FilingRecord[];
-    return classifyItFilingsStatus(filings);
-  };
-
-  const visibleClients = useMemo(() => {
+  const statusFilteredClients = useMemo(() => {
     if (paymentStatusFilter === 'all') return clients;
     return clients.filter((c) => {
       const filings = visibleYearsForStatus
@@ -276,6 +222,50 @@ export function SimpleClientTable({
       return classifyItFilingsStatus(filings) === paymentStatusFilter;
     });
   }, [clients, paymentStatusFilter, visibleYearsForStatus]);
+
+  const filtered = useMemo(
+    () =>
+      filterItAllData({
+        clients: statusFilteredClients,
+        showAllYears,
+        activeYear,
+      }),
+    [statusFilteredClients, showAllYears, activeYear]
+  );
+
+  const listClients = filtered.scopedClients;
+  const classicRows = filtered.rows;
+  const scopedTotals = filtered.totals;
+  const effectiveShowAllYears = filtered.effectiveShowAllYears;
+  const selectedClient = filtered.selectedClient;
+
+  useEffect(() => {
+    onScopedTotalsChange?.({
+      clientCount: scopedTotals.clientCount,
+      totalReceived: scopedTotals.totalReceived,
+      outstandingTotal: scopedTotals.outstandingTotal,
+      rowCount: scopedTotals.rowCount,
+    });
+  }, [scopedTotals, onScopedTotalsChange]);
+
+  const selectedNextYear = selectedClient
+    ? nextFillingYear(selectedClient, sortedYears)
+    : '';
+
+  const periodLabel = itAllDataPeriodLabel({
+    effectiveShowAllYears,
+    activeYear,
+    clientName: selectedClient?.name,
+  });
+
+  const runFilling = async (client: ClientRecord) => {
+    setFillingBusyId(client.id);
+    try {
+      await onStartFilling(client);
+    } finally {
+      setFillingBusyId(null);
+    }
+  };
 
   useEffect(() => {
     if (!yearMenuOpen) return;
@@ -322,94 +312,39 @@ export function SimpleClientTable({
     setYearMenuOpen(false);
   };
 
-  const toggleExpand = (client: ClientRecord) => {
-    setExpandedIds((prev) => {
-      const next = !prev[client.id];
-      if (next && !inlineDrafts[client.id]) {
-        const clientYears = sortAssessmentYears(Object.keys(client.filings || {}));
-        const nextYear =
-          !showAllYears && activeYear
-            ? activeYear
-            : getNextAssessmentYear(
-                clientYears.length > 0 ? clientYears : availableYears.slice(0, -1)
-              );
-        setInlineDrafts((d) => ({
-          ...d,
-          [client.id]: {
-            year: nextYear,
-            filingDate: '',
-            fees: '',
-            received: '',
-            paymentType: 'GPay',
-            paymentReceiveDate: '',
-          },
-        }));
-      }
-      return { ...prev, [client.id]: next };
-    });
-  };
-
-  const updateDraft = (
-    clientId: string,
-    field: 'year' | 'filingDate' | 'fees' | 'received' | 'paymentType' | 'paymentReceiveDate',
-    value: string
-  ) => {
-    setInlineDrafts((prev) => ({
-      ...prev,
-      [clientId]: {
-        ...(prev[clientId] || {
-          year: 'AY 2026-27',
-          filingDate: '',
-          fees: '',
-          received: '',
-          paymentType: 'GPay',
-          paymentReceiveDate: '',
-        }),
-        [field]: value,
-      },
-    }));
-  };
-
-  const handleInlineAddFiling = async (e: React.FormEvent, client: ClientRecord) => {
-    e.preventDefault();
-    const draft = inlineDrafts[client.id];
-    if (!draft) return;
-    const normalizedYear = normalizeAssessmentYearLabel(draft.year);
-    if (!normalizedYear) return;
-
-    const fees = Math.max(0, Number(draft.fees) || 0);
-    const received = Math.max(0, Number(draft.received) || 0);
-
-    setSavingClientId(client.id);
+  const openYearForFill = async (yearLabel: string, clientId?: string) => {
+    const year = yearLabel.trim();
+    if (!year) return;
+    setAddingYear(true);
     try {
-      await onSaveFiling(client.id, {
-        assessmentYear: normalizedYear,
-        filingDate: draft.filingDate.trim(),
-        fees,
-        received,
-        balance: computeBalance(fees, received),
-        paymentType: draft.paymentType.trim(),
-        paymentReceiveDate: draft.paymentReceiveDate.trim(),
-      });
-
-      const nextYr = getNextAssessmentYear([
-        ...Object.keys(client.filings || {}),
-        normalizedYear,
-      ]);
-      setInlineDrafts((prev) => ({
-        ...prev,
-        [client.id]: {
-          year: nextYr,
-          filingDate: '',
-          fees: '',
-          received: '',
-          paymentType: 'GPay',
-          paymentReceiveDate: '',
-        },
-      }));
+      setPendingYear(year);
+      setShowAllYears(false);
+      setSelectedYear(year);
+      setYearMenuOpen(false);
+      if (!sortedYears.includes(year)) {
+        await onAddYearColumn(year);
+      }
+      if (clientId) {
+        setFocusClientId(clientId);
+        window.setTimeout(() => {
+          document
+            .querySelector(`[id^="it-row-${clientId}-"]`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 250);
+        window.setTimeout(() => setFocusClientId(null), 4000);
+      }
     } finally {
-      setSavingClientId(null);
+      setAddingYear(false);
     }
+  };
+
+  const handleAddNextYearData = () => {
+    const next =
+      suggestedNextYear ||
+      getNextAssessmentYear(
+        sortedYears.length ? sortedYears : activeYear ? [activeYear] : []
+      );
+    void openYearForFill(next);
   };
 
   const copyValue = async (key: string, value: string) => {
@@ -426,10 +361,12 @@ export function SimpleClientTable({
     return (
       <div className="bg-[var(--card)] rounded-2xl border border-white shadow-card px-6 py-14 text-center">
         <h2 className="font-display text-lg font-semibold text-[var(--ink)]">
-          No client records yet
+          Start IT Filling
         </h2>
         <p className="mt-1.5 text-sm text-[var(--muted)] max-w-md mx-auto">
-          Add your first client with Name, PAN, and Password, then record continuous Filing Date fees, received amounts, balance outstanding, payment type, and payment receive dates.
+          Add a client (Name, PAN, Mobile), then search PAN →{' '}
+          <span className="font-semibold text-[var(--ink)]">Filling</span> for
+          that year. Import Excel anytime from Import / Export.
         </p>
         <button
           type="button"
@@ -452,7 +389,11 @@ export function SimpleClientTable({
         aria-haspopup="listbox"
         className={`inline-flex items-center gap-1.5 pl-4 pr-3 py-2 rounded-full bg-[var(--navy-900)] text-white text-xs font-bold font-mono min-h-8 cursor-pointer shadow-sm ${focusRing}`}
       >
-        <span>{showAllYears ? 'All years' : shortAyLabel(activeYear) || '—'}</span>
+        <span>
+          {effectiveShowAllYears
+            ? 'All years'
+            : shortAyLabel(activeYear) || '—'}
+        </span>
         <ChevronDown className="w-3.5 h-3.5" />
       </button>
 
@@ -460,23 +401,26 @@ export function SimpleClientTable({
         <div
           role="listbox"
           aria-label="Assessment years"
-          className="absolute left-0 top-[calc(100%+6px)] z-40 w-[168px] rounded-2xl border border-[var(--line)] bg-[var(--card)] shadow-card overflow-hidden"
+          className="absolute left-0 top-[calc(100%+6px)] z-40 w-[200px] rounded-2xl border border-[var(--line)] bg-[var(--card)] shadow-card overflow-hidden"
         >
-          <button
-            type="button"
-            onClick={() => {
-              setShowAllYears(true);
-              setYearMenuOpen(false);
-            }}
-            className={`w-full flex items-center gap-2 px-3.5 py-2.5 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--frost-100)] border-b border-[var(--line)] cursor-pointer ${focusRing}`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5 text-[var(--muted)]" />
-            <span>All years</span>
-          </button>
+          {singleClientSelected ? (
+            <button
+              type="button"
+              onClick={() => {
+                setShowAllYears(true);
+                setYearMenuOpen(false);
+              }}
+              className={`w-full flex items-center gap-2 px-3.5 py-2.5 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--frost-100)] border-b border-[var(--line)] cursor-pointer ${focusRing}`}
+              title="Show every year for this client only"
+            >
+              <LayoutGrid className="w-3.5 h-3.5 text-[var(--muted)]" />
+              <span>All years</span>
+            </button>
+          ) : null}
 
           <div className="max-h-64 overflow-y-auto py-1.5 px-1.5">
             {yearsNewestFirst.map((year) => {
-              const selected = !showAllYears && year === activeYear;
+              const selected = !effectiveShowAllYears && year === activeYear;
               const isNow = year === currentYear;
               const hasDue = yearsWithDue.has(year);
               return (
@@ -512,27 +456,54 @@ export function SimpleClientTable({
   );
 
   return (
-    <div className="bg-[var(--card)] rounded-2xl border border-white shadow-card overflow-hidden">
-      <div className="px-4 py-3 border-b border-[var(--line)] bg-[var(--frost-100)] space-y-2.5">
+    <div className="bg-[var(--card)] rounded-2xl border border-white shadow-card overflow-hidden flex flex-col flex-1 min-h-0">
+      <div className="px-4 py-3 border-b border-[var(--line)] bg-[var(--frost-100)] space-y-2.5 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <TopPeriodNavigator
-            layout="split"
-            canPrev={canGoPrev}
-            canNext={canGoNext}
-            showAll={showAllYears}
-            isViewingCurrent={isViewingCurrent}
-            onPrev={goPrev}
-            onNext={goNext}
-            onCurrent={backToCurrent}
-            onShowAll={() => {
-              setShowAllYears(true);
-              setYearMenuOpen(false);
-            }}
-            prevAriaLabel="Previous year"
-            nextAriaLabel="Next year"
-            allLabel="All years"
-            periodSlot={yearDropdown}
-          />
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {selectedClientId && onClearClientSelection ? (
+              <button
+                type="button"
+                onClick={onClearClientSelection}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--frost-100)] cursor-pointer min-h-8 ${focusRing}`}
+                title="Back to all clients"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                All clients
+              </button>
+            ) : null}
+            <TopPeriodNavigator
+              layout="split"
+              canPrev={canGoPrev}
+              canNext={canGoNext}
+              showAll={effectiveShowAllYears}
+              isViewingCurrent={isViewingCurrent}
+              onPrev={goPrev}
+              onNext={goNext}
+              onCurrent={backToCurrent}
+              onShowAll={() => {
+                if (!singleClientSelected) return;
+                setShowAllYears(true);
+                setYearMenuOpen(false);
+              }}
+              prevAriaLabel="Previous year"
+              nextAriaLabel="Next year"
+              allLabel="All years"
+              periodSlot={yearDropdown}
+              showAllControl={singleClientSelected}
+            />
+          </div>
+          <button
+            type="button"
+            disabled={addingYear}
+            onClick={handleAddNextYearData}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--frost-100)] cursor-pointer disabled:opacity-60"
+            title={`Create year ${suggestedNextYear || 'next'} in the year list`}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {addingYear
+              ? 'Opening…'
+              : `Add year ${shortAyLabel(suggestedNextYear) || 'next'}`}
+          </button>
         </div>
         <PaymentStatusFilterChips
           value={paymentStatusFilter}
@@ -540,448 +511,221 @@ export function SimpleClientTable({
         />
         <p className="text-[11px] text-[var(--muted)]">
           Period:{' '}
-          <span className="font-semibold text-[var(--ink)]">
-            {showAllYears ? 'All years' : activeYear || '—'}
-          </span>
+          <span className="font-semibold text-[var(--ink)]">{periodLabel}</span>
           {' · '}
-          Showing {visibleClients.length} of {clients.length} clients. Expand a
-          row to add a filing.
+          {singleClientSelected
+            ? selectedClient?.name || '1 client'
+            : `${listClients.length} client${listClients.length === 1 ? '' : 's'}`}
+          {' · '}
+          {classicRows.length} row{classicRows.length === 1 ? '' : 's'}
+          {' · '}
+          Received ₹{formatPlainNumber(scopedTotals.totalReceived)}
+          {' · '}
+          Outstanding ₹{formatPlainNumber(scopedTotals.outstandingTotal)}
+          {singleClientSelected
+            ? '. Same details view via list click or PAN search · Current / All Years.'
+            : '. Main list · Current FY. Click a client or search PAN for details.'}
         </p>
+
+        {selectedClient ? (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-[var(--blue-500)]/35 bg-[var(--card)] px-4 py-3 shadow-sm">
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--blue-500)]">
+                {effectiveShowAllYears ? 'Client · all years' : 'Ready to fill'}
+              </p>
+              <p className="font-display text-sm font-bold text-[var(--ink)] truncate">
+                {selectedClient.name}
+              </p>
+              <p className="font-mono text-[11px] text-[var(--muted)] truncate">
+                PAN {selectedClient.pan}
+                {selectedClient.phone ? ` · ${selectedClient.phone}` : ''}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={fillingBusyId === selectedClient.id}
+              onClick={() => void runFilling(selectedClient)}
+              className="inline-flex min-h-11 items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--blue-500)] text-white text-sm font-bold hover:bg-[var(--navy-700)] cursor-pointer disabled:opacity-60 shrink-0"
+            >
+              <FilePenLine className="w-4 h-4" />
+              {fillingBusyId === selectedClient.id
+                ? 'Opening…'
+                : `Filling · ${shortAyLabel(selectedNextYear) || 'next year'}`}
+            </button>
+          </div>
+        ) : null}
       </div>
 
-      {visibleClients.length === 0 ? (
-        <div className="px-6 py-10 text-center text-sm text-[var(--muted)]">
-          No clients match the selected period and payment status.
-        </div>
-      ) : isCompact ? (
-        <ItClientMobileList
-          clients={visibleClients}
-          availableYears={availableYears}
-          showAllYears={showAllYears}
-          activeYear={activeYear}
-          onEditClient={onEditClient}
-          onViewHistory={onViewHistory}
-          onDeleteClient={onDeleteClient}
-          onDeleteFiling={onDeleteFiling}
-          onOpenQuickEdit={onOpenQuickEdit}
-        />
-      ) : (
-      <div className="overflow-x-auto ledger-scroll">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead>
-            <tr className="bg-[var(--navy-900)] text-white text-[11px]">
-              <th className="pl-2.5 pr-1 py-3 font-medium w-7" />
-              <th className="px-2 py-3 font-medium whitespace-nowrap">Name *</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap">PAN *</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap">Password *</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap">Phone</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap">Ref No</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap">Remark</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap">Years</th>
-              <th className="px-2 py-3 font-medium text-right whitespace-nowrap">
-                {showAllYears ? 'Total Recd' : 'Client Received (all years)'}
-              </th>
-              <th className="px-2 py-3 font-medium text-right whitespace-nowrap">
-                {showAllYears
-                  ? 'Outstanding'
-                  : 'Client Outstanding (all years)'}
-              </th>
-              <th className="px-2.5 py-3 font-medium text-right whitespace-nowrap">Actions</th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-[var(--line)]">
-            {visibleClients.map((client) => {
-              const isExpanded = Boolean(expandedIds[client.id]);
-              const totals = computeClientTotals(client);
-              const payStatus = clientPaymentStatus(client);
-              const allClientYears = sortAssessmentYears(Object.keys(client.filings || {}));
-              const clientYears =
-                !showAllYears && activeYear
-                  ? allClientYears.filter((y) => y === activeYear)
-                  : allClientYears;
-              const draft = inlineDrafts[client.id];
-              const draftFees = Math.max(0, Number(draft?.fees) || 0);
-              const draftRecd = Math.max(0, Number(draft?.received) || 0);
-              const draftBal = computeBalance(draftFees, draftRecd);
-
-              const yearsTitle =
-                clientYears.length > 0
-                  ? `${clientYears[0]} – ${clientYears[clientYears.length - 1]}`
-                  : 'Add filing year';
-
-              return (
-                <Fragment key={client.id}>
-                  <tr className="group ledger-row-motion hover:bg-[var(--frost-100)]">
-                    <td className="pl-2.5 pr-1 py-2.5 text-center">
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(client)}
-                        className="p-0.5 text-[var(--muted)] hover:text-[var(--ink)] rounded cursor-pointer"
-                        aria-label={isExpanded ? 'Collapse filing years' : 'Expand filing years'}
-                      >
-                        {isExpanded ? (
-                          <ChevronDown className="w-4 h-4" />
-                        ) : (
-                          <ChevronRight className="w-4 h-4" />
-                        )}
-                      </button>
-                    </td>
-
-                    <td className="px-2 py-2.5 font-medium text-[var(--ink)] whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(client)}
-                        className="hover:text-[var(--blue-500)] hover:underline text-left cursor-pointer"
-                      >
-                        {client.name}
-                      </button>
-                    </td>
-
-                    <td className="px-2 py-2.5 whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink)]">
-                        <span>{client.pan}</span>
-                        <button
-                          type="button"
-                          onClick={() => copyValue(`pan-${client.id}`, client.pan)}
-                          className="p-0.5 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                          title="Copy PAN"
-                        >
-                          {copiedKey === `pan-${client.id}` ? (
-                            <Check className="w-3 h-3 text-[var(--success)]" />
-                          ) : (
-                            <Copy className="w-3 h-3" />
-                          )}
-                        </button>
-                      </div>
-                    </td>
-
-                    <td className="px-2 py-2.5 whitespace-nowrap">
-                      <PortalPasswordCell
-                        kind="it"
-                        id={client.id}
-                        hasPassword={!!client.hasPortalPassword}
-                      />
-                    </td>
-
-                    <td className="px-2 py-2.5 font-mono text-[11px] text-[var(--muted)] tabular-nums whitespace-nowrap">
-                      {client.phone || '—'}
-                    </td>
-
-                    <td className="px-2 py-2.5 font-mono text-[11px] text-[var(--muted)] whitespace-nowrap">
-                      {client.referenceNumber || '—'}
-                    </td>
-
-                    <td className="px-2 py-2.5 text-[11px] text-[var(--muted)] max-w-[155px] xl:max-w-[190px]">
-                      <span className="truncate block" title={client.remark}>
-                        {client.remark || '—'}
-                      </span>
-                    </td>
-
-                    <td className="px-2 py-2.5 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(client)}
-                        title={yearsTitle}
-                        className="text-[11px] font-semibold text-[var(--blue-500)] hover:text-[var(--ink)] hover:underline cursor-pointer"
-                      >
-                        {clientYears.length === 0
-                          ? '+ Add'
-                          : `${clientYears.length} ${clientYears.length === 1 ? 'Yr' : 'Yrs'}`}
-                      </button>
-                    </td>
-
-                    <td className="px-2 py-2.5 text-right font-mono text-xs font-semibold text-[var(--success)] tabular-nums whitespace-nowrap">
-                      ₹{formatPlainNumber(totals.totalReceived)}
-                    </td>
-
-                    <td
-                      className={`px-2 py-2.5 text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
-                        totals.outstandingTotal > 0 ? 'text-[var(--blue-500)]' : 'text-[var(--ink)]'
+      <LedgerScrollArea className="flex-1 min-h-0">
+        {listClients.length === 0 ? (
+          <div className="px-6 py-10 text-center text-sm text-[var(--muted)]">
+            No clients match the selected period and payment status.
+          </div>
+        ) : effectiveShowAllYears && classicRows.length === 0 ? (
+          <div className="px-6 py-10 text-center text-sm text-[var(--muted)]">
+            No yearly fillings
+            {selectedClient ? ` for ${selectedClient.name}` : ''} yet. Use{' '}
+            <span className="font-semibold text-[var(--ink)]">Filling</span> to
+            add the first year.
+          </div>
+        ) : isCompact ? (
+          <ItClientMobileList
+            clients={listClients}
+            availableYears={availableYears}
+            showAllYears={effectiveShowAllYears}
+            activeYear={activeYear}
+            selectedClientId={selectedClientId ?? selectedClient?.id ?? null}
+            onSelectClient={onSelectClient}
+            onEditClient={onEditClient}
+            onViewHistory={onViewHistory}
+            onDeleteClient={onDeleteClient}
+            onDeleteFiling={onDeleteFiling}
+            onOpenQuickEdit={onOpenQuickEdit}
+            onStartFilling={runFilling}
+            fillingBusyId={fillingBusyId}
+          />
+        ) : (
+          <table className="w-full border-collapse text-left text-xs">
+            <thead className="sticky top-0 z-20">
+              <tr className="bg-[var(--navy-900)] text-white text-[11px]">
+                <th className="pl-2.5 pr-1 py-3 font-medium whitespace-nowrap">Sl n</th>
+                {effectiveShowAllYears ? (
+                  <th className="px-2 py-3 font-medium whitespace-nowrap">Year</th>
+                ) : null}
+                <th className="px-2 py-3 font-medium whitespace-nowrap">Name</th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">Pan</th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">Passwards</th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">Filing da</th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">Mob No</th>
+                <th className="px-2 py-3 font-medium text-right whitespace-nowrap">Amou</th>
+                <th className="px-2 py-3 font-medium text-right whitespace-nowrap">Receiv</th>
+                <th className="px-2 py-3 font-medium text-right whitespace-nowrap">Balanc</th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">Bank/Ca</th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">Date</th>
+                <th className="px-2 py-3 font-medium text-right whitespace-nowrap">%</th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">Rferenc</th>
+                <th className="px-2.5 py-3 font-medium text-right whitespace-nowrap">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--line)]">
+              {classicRows.map(({ client, year, filing, sl }) => {
+                const yr = year || activeYear;
+                const fees = Math.max(0, Number(filing?.fees) || 0);
+                const received = Math.max(0, Number(filing?.received) || 0);
+                const balance = filing
+                  ? typeof filing.balance === 'number'
+                    ? Math.max(0, filing.balance)
+                    : computeBalance(fees, received)
+                  : 0;
+                const isSelected = selectedClient?.id === client.id;
+                return (
+                  <Fragment key={`${client.id}::${yr || 'none'}`}>
+                    <tr
+                      id={`it-row-${client.id}-${yr}`}
+                      className={`group ledger-row-motion hover:bg-[var(--frost-100)] ${
+                        isSelected || focusClientId === client.id
+                          ? 'bg-[var(--frost-100)] ring-1 ring-[var(--blue-500)]/40'
+                          : ''
                       }`}
                     >
-                      <div className="inline-flex flex-col items-end gap-1">
-                        <span>₹{formatPlainNumber(totals.outstandingTotal)}</span>
-                        <PaymentStatusBadge status={payStatus} />
-                      </div>
-                    </td>
-
-                    <td className="px-2.5 py-2.5 text-right whitespace-nowrap overflow-visible">
-                      <CompanyRowMenu
-                        onEditDetails={() => onEditClient(client)}
-                        onViewHistory={() => onViewHistory(client)}
-                        onDelete={() => onDeleteClient(client.id)}
-                        deleteLabel="Delete Client"
-                      />
-                    </td>
-                  </tr>
-
-                  {isExpanded && (
-                    <tr className="bg-[var(--frost-100)]">
-                      <td colSpan={11} className="px-2.5 py-2.5 border-t border-[var(--line)]">
-                        <div className="bg-[var(--card)] border border-[var(--line)] rounded-xl overflow-hidden shadow-xs">
-                          <p className="px-3 py-2 text-[11px] text-[var(--muted)] border-b border-[var(--line)] bg-[var(--frost-100)]">
-                            Edit{' '}
-                            <span className="font-semibold text-[var(--ink)]">Fees</span> and{' '}
-                            <span className="font-semibold text-[var(--ink)]">Received</span>{' '}
-                            inline — Balance updates live. Click{' '}
-                            <span className="font-semibold text-[var(--ink)]">Save</span> to
-                            keep amount changes. Use{' '}
-                            <span className="font-semibold text-[var(--ink)]">Receive due</span>{' '}
-                            to set Received = Fees. Use{' '}
-                            <span className="font-semibold text-[var(--ink)]">Pay</span> for
-                            payment date and type.
-                          </p>
-                          <div className="overflow-x-auto">
-                          <table className="w-full border-collapse text-left text-[11px] sm:text-xs">
-                            <thead>
-                              <tr className="bg-[var(--navy-900)] text-white border-b border-[var(--line)]">
-                                <th className="px-2 py-2 font-semibold whitespace-nowrap">Year</th>
-                                <th className="px-2 py-2 font-semibold whitespace-nowrap">Filing Date</th>
-                                <th className="px-2 py-2 font-semibold text-right whitespace-nowrap">Fees (₹)</th>
-                                <th className="px-2 py-2 font-semibold text-right whitespace-nowrap">Received (₹)</th>
-                                <th className="px-2 py-2 font-semibold text-right whitespace-nowrap">Balance (₹)</th>
-                                <th className="px-2 py-2 font-semibold whitespace-nowrap">Pay Type</th>
-                                <th className="px-2 py-2 font-semibold whitespace-nowrap">Pay Recv Date</th>
-                                <th className="px-2 py-2 font-semibold text-right whitespace-nowrap">Actions</th>
-                              </tr>
-                            </thead>
-
-                            <tbody className="divide-y divide-[var(--line)]">
-                              {clientYears.map((yr) => {
-                                const f = client.filings[yr];
-                                const edit = getMoneyEdit(client.id, yr, f);
-                                const liveFees = Math.max(0, Number(edit.fees) || 0);
-                                const liveRecd = Math.max(0, Number(edit.received) || 0);
-                                const liveBal = computeBalance(liveFees, liveRecd);
-                                const dirty = isMoneyDirty(client.id, yr, f);
-                                const rowSaving =
-                                  savingMoneyKey === moneyKey(client.id, yr);
-                                return (
-                                  <tr key={yr} className="hover:bg-[var(--frost-100)]">
-                                    <td className="px-2 py-2 font-mono font-semibold text-[var(--ink)] whitespace-nowrap">
-                                      {yr}
-                                    </td>
-                                    <td className="px-2 py-2 font-mono text-[var(--muted)] tabular-nums whitespace-nowrap">
-                                      {formatDisplayDate(f.filingDate)}
-                                    </td>
-                                    <td className="px-1.5 py-2 text-right">
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        value={edit.fees}
-                                        onChange={(e) =>
-                                          updateMoneyEdit(
-                                            client.id,
-                                            yr,
-                                            f,
-                                            'fees',
-                                            e.target.value
-                                          )
-                                        }
-                                        className={inlineNumClass}
-                                        aria-label={`${yr} fees`}
-                                      />
-                                    </td>
-                                    <td className="px-1.5 py-2 text-right">
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        value={edit.received}
-                                        onChange={(e) =>
-                                          updateMoneyEdit(
-                                            client.id,
-                                            yr,
-                                            f,
-                                            'received',
-                                            e.target.value
-                                          )
-                                        }
-                                        className={inlineNumClass}
-                                        aria-label={`${yr} received`}
-                                      />
-                                    </td>
-                                    <td
-                                      className={`px-2 py-2 text-right font-mono font-semibold tabular-nums whitespace-nowrap ${
-                                        liveBal > 0
-                                          ? 'text-[var(--blue-500)]'
-                                          : 'text-[var(--muted)]'
-                                      }`}
-                                    >
-                                      ₹{formatPlainNumber(liveBal)}
-                                    </td>
-                                    <td className="px-2 py-2 text-[var(--ink)] whitespace-nowrap">
-                                      {f.paymentType || '—'}
-                                    </td>
-                                    <td className="px-2 py-2 font-mono text-[var(--muted)] tabular-nums whitespace-nowrap">
-                                      {formatDisplayDate(f.paymentReceiveDate)}
-                                    </td>
-                                    <td className="px-2 py-2 text-right whitespace-nowrap">
-                                      <div className="inline-flex flex-col items-end gap-1">
-                                        {dirty ? (
-                                          <button
-                                            type="button"
-                                            disabled={rowSaving}
-                                            onClick={() =>
-                                              void handleSaveMoney(client, yr, f)
-                                            }
-                                            className="inline-flex items-center px-2.5 py-1 text-[11px] font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-lg cursor-pointer disabled:opacity-60"
-                                          >
-                                            {rowSaving ? 'Saving…' : 'Save amounts'}
-                                          </button>
-                                        ) : null}
-                                        {liveBal > 0 ? (
-                                          <button
-                                            type="button"
-                                            disabled={rowSaving}
-                                            title="Set Received = Fees (clear outstanding)"
-                                            onClick={() =>
-                                              void handleSaveMoney(client, yr, f, {
-                                                fees: liveFees,
-                                                received: liveFees,
-                                              })
-                                            }
-                                            className="px-2 py-1 text-[11px] font-semibold text-[var(--success)] hover:underline cursor-pointer disabled:opacity-60"
-                                          >
-                                            Receive due
-                                          </button>
-                                        ) : null}
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            onOpenQuickEdit(client, yr, f, 'payment')
-                                          }
-                                          className="px-2 py-1 text-[11px] font-semibold text-[var(--blue-500)] hover:underline cursor-pointer"
-                                          title="Open payment date and type for this year"
-                                        >
-                                          Pay
-                                        </button>
-                                        <ConfirmDangerButton
-                                          label="Remove"
-                                          onConfirm={() => onDeleteFiling(client.id, yr)}
-                                          className="!min-h-8 text-[11px]"
-                                        />
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-
-                              <tr className="bg-[var(--frost-100)] border-t border-[var(--line)]">
-                                <td className="px-1.5 py-2">
-                                  <input
-                                    type="text"
-                                    list="inline-years-list"
-                                    value={draft?.year || ''}
-                                    onChange={(e) => updateDraft(client.id, 'year', e.target.value)}
-                                    placeholder="AY 2026-27"
-                                    className="w-[88px] px-1.5 py-1 text-[11px] font-mono bg-[var(--card)] border border-[var(--line)] rounded-lg focus:outline-none focus:border-[var(--blue-500)]"
-                                  />
-                                </td>
-                                <td className="px-1.5 py-2">
-                                  <input
-                                    type="date"
-                                    value={draft?.filingDate || ''}
-                                    onChange={(e) =>
-                                      updateDraft(client.id, 'filingDate', e.target.value)
-                                    }
-                                    className={inlineDateClass}
-                                  />
-                                </td>
-                                <td className="px-1.5 py-2 text-right">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    value={draft?.fees || ''}
-                                    onChange={(e) => updateDraft(client.id, 'fees', e.target.value)}
-                                    placeholder="Fees"
-                                    className={inlineNumClass}
-                                  />
-                                </td>
-                                <td className="px-1.5 py-2 text-right">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    value={draft?.received || ''}
-                                    onChange={(e) =>
-                                      updateDraft(client.id, 'received', e.target.value)
-                                    }
-                                    placeholder="Received"
-                                    className={inlineNumClass}
-                                  />
-                                </td>
-                                <td className="px-2 py-2 text-right font-mono font-semibold text-[var(--ink)] tabular-nums whitespace-nowrap">
-                                  ₹{formatPlainNumber(draftBal)}
-                                </td>
-                                <td className="px-1.5 py-2">
-                                  <LimeSelect
-                                    value={draft?.paymentType || 'GPay'}
-                                    options={PAYMENT_TYPES}
-                                    onChange={(value) =>
-                                      updateDraft(client.id, 'paymentType', value)
-                                    }
-                                    ariaLabel="Payment type"
-                                    className="w-[110px]"
-                                    buttonClassName="py-1 px-2 text-[11px]"
-                                  />
-                                </td>
-                                <td className="px-1.5 py-2">
-                                  <input
-                                    type="date"
-                                    value={draft?.paymentReceiveDate || ''}
-                                    onChange={(e) =>
-                                      updateDraft(client.id, 'paymentReceiveDate', e.target.value)
-                                    }
-                                    className={inlineDateClass}
-                                  />
-                                </td>
-                                <td className="px-1.5 py-2 text-right">
-                                  <button
-                                    type="button"
-                                    disabled={savingClientId === client.id}
-                                    onClick={(e) => void handleInlineAddFiling(e, client)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-lg whitespace-nowrap cursor-pointer disabled:opacity-60"
-                                  >
-                                    <Plus className="w-3 h-3" />
-                                    <span>
-                                      {savingClientId === client.id
-                                        ? 'Saving...'
-                                        : 'Add filing'}
-                                    </span>
-                                  </button>
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
-                          </div>
-                          <datalist id="inline-years-list">
-                            {availableYears.map((y) => (
-                              <option key={y} value={y} />
-                            ))}
-                          </datalist>
+                      <td className="pl-2.5 pr-1 py-2.5 font-mono text-[11px] text-[var(--muted)] tabular-nums whitespace-nowrap">
+                        {sl}
+                      </td>
+                      {effectiveShowAllYears ? (
+                        <td className="px-2 py-2.5 font-mono text-[11px] font-semibold text-[var(--ink)] whitespace-nowrap">
+                          {yr || '—'}
+                        </td>
+                      ) : null}
+                      <td className="px-2 py-2.5 font-medium text-[var(--ink)] whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => onSelectClient(client)}
+                          className="hover:text-[var(--blue-500)] hover:underline text-left cursor-pointer"
+                          title="Open client details (same as PAN search)"
+                        >
+                          {client.name}
+                        </button>
+                      </td>
+                      <td className="px-2 py-2.5 whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink)]">
+                          <span>{client.pan}</span>
+                          <button
+                            type="button"
+                            onClick={() => copyValue(`pan-${client.id}`, client.pan)}
+                            className="p-0.5 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                            title="Copy PAN"
+                          >
+                            {copiedKey === `pan-${client.id}` ? (
+                              <Check className="w-3 h-3 text-[var(--success)]" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
                         </div>
                       </td>
+                      <td className="px-2 py-2.5 whitespace-nowrap">
+                        <PortalPasswordCell
+                          kind="it"
+                          id={client.id}
+                          hasPassword={!!client.hasPortalPassword}
+                        />
+                      </td>
+                      <td className="px-2 py-2.5 font-mono text-[11px] text-[var(--muted)] whitespace-nowrap">
+                        {filing?.filingDate
+                          ? formatDisplayDate(filing.filingDate)
+                          : '—'}
+                      </td>
+                      <td className="px-2 py-2.5 font-mono text-[11px] text-[var(--muted)] whitespace-nowrap">
+                        {filing?.mobile || client.phone || '—'}
+                      </td>
+                      <td className="px-2 py-2.5 text-right font-mono text-[11px] tabular-nums whitespace-nowrap">
+                        {filing ? `₹${formatPlainNumber(fees)}` : '—'}
+                      </td>
+                      <td className="px-2 py-2.5 text-right font-mono text-[11px] tabular-nums whitespace-nowrap">
+                        {filing ? `₹${formatPlainNumber(received)}` : '—'}
+                      </td>
+                      <td
+                        className={`px-2 py-2.5 text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
+                          balance > 0
+                            ? 'text-[var(--blue-500)]'
+                            : 'text-[var(--ink)]'
+                        }`}
+                      >
+                        {filing ? `₹${formatPlainNumber(balance)}` : '—'}
+                      </td>
+                      <td className="px-2 py-2.5 text-[11px] text-[var(--muted)] whitespace-nowrap">
+                        {filing?.paymentType || '—'}
+                      </td>
+                      <td className="px-2 py-2.5 font-mono text-[11px] text-[var(--muted)] whitespace-nowrap">
+                        {filing?.paymentReceiveDate
+                          ? formatDisplayDate(filing.paymentReceiveDate)
+                          : '—'}
+                      </td>
+                      <td className="px-2 py-2.5 text-right font-mono text-[11px] text-[var(--muted)] tabular-nums whitespace-nowrap">
+                        {filing ? receiptPct(fees, received) : '—'}
+                      </td>
+                      <td className="px-2 py-2.5 font-mono text-[11px] text-[var(--muted)] whitespace-nowrap">
+                        {filing?.reference || client.referenceNumber || '—'}
+                      </td>
+                      <td className="px-2.5 py-2.5 text-right whitespace-nowrap overflow-visible">
+                        <CompanyRowMenu
+                          onEditDetails={() => onEditClient(client)}
+                          onViewHistory={() => onViewHistory(client)}
+                          onDelete={() => onDeleteClient(client.id)}
+                          deleteLabel="Delete Client"
+                        />
+                      </td>
                     </tr>
-                  )}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </LedgerScrollArea>
 
-      <TableFooterBar>
-        <BottomPeriodNavigator
-          canPrev={canGoPrev}
-          canNext={canGoNext}
-          showAll={showAllYears}
-          onPrev={goPrev}
-          onNext={goNext}
-          prevText={`‹ Previous${prevYear ? ` · ${shortAyLabel(prevYear)}` : ''}`}
-          nextText={`Next${nextYear ? ` · ${shortAyLabel(nextYear)}` : ''} ›`}
-        />
-      </TableFooterBar>
     </div>
   );
 }
