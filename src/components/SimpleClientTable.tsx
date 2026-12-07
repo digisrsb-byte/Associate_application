@@ -35,6 +35,19 @@ import {
   classifyItFilingsStatus,
   type PaymentStatusFilter,
 } from '../utils/paymentStatusUi.ts';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
+import { useCustomColumnPrefs } from './customFields/useCustomColumnPrefs.ts';
+import { CustomTableToolbar } from './customFields/CustomTableToolbar.tsx';
+import { CustomFieldsDetails } from './customFields/CustomFieldsDetails.tsx';
+import {
+  formatCustomValue,
+  hasActiveCustomFilters,
+  isFilterActive,
+  isNumericType,
+  matchesCustomFilters,
+  resolveTableColumns,
+  type CustomFilters,
+} from '../customFields/clientHelpers.ts';
 
 export type ItAllDataScopedTotals = {
   clientCount: number;
@@ -46,6 +59,8 @@ export type ItAllDataScopedTotals = {
 interface SimpleClientTableProps {
   clients: ClientRecord[];
   availableYears: string[];
+  /** Year to open on instead of the current one (e.g. from the dashboard). */
+  initialYear?: string | null;
   /** Shared details selection (list click + PAN search). */
   selectedClientId?: string | null;
   /** Open the common client details view (same as PAN search). */
@@ -117,6 +132,7 @@ const focusRing = TABLE_FOCUS_RING;
 export function SimpleClientTable({
   clients,
   availableYears,
+  initialYear = null,
   selectedClientId = null,
   onSelectClient,
   onClearClientSelection,
@@ -155,7 +171,9 @@ export function SimpleClientTable({
     [sortedYears]
   );
 
-  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [selectedYear, setSelectedYear] = useState(
+    initialYear && sortedYears.includes(initialYear) ? initialYear : currentYear
+  );
 
   useEffect(() => {
     if (pendingYear && sortedYears.includes(pendingYear)) {
@@ -213,15 +231,57 @@ export function SimpleClientTable({
     return activeYear ? [activeYear] : [];
   }, [showAllYears, singleClientSelected, sortedYears, activeYear]);
 
+  // Custom fields: informational columns/filters only (never part of any total).
+  const customFields = useCustomFields();
+  const clientDefs = useMemo(
+    () => (customFields.available ? customFields.activeFor('it_client') : []),
+    [customFields]
+  );
+  const filingDefs = useMemo(
+    () => (customFields.available ? customFields.activeFor('it_filing') : []),
+    [customFields]
+  );
+  const allCustomDefs = useMemo(() => [...clientDefs, ...filingDefs], [clientDefs, filingDefs]);
+  const columnPrefs = useCustomColumnPrefs('it_client');
+  const customColumns = useMemo(
+    () => resolveTableColumns(allCustomDefs, columnPrefs.prefs),
+    [allCustomDefs, columnPrefs.prefs]
+  );
+  const [customFilters, setCustomFilters] = useState<CustomFilters>({});
+  const customFiltersActive = hasActiveCustomFilters(customFilters);
+
   const statusFilteredClients = useMemo(() => {
-    if (paymentStatusFilter === 'all') return clients;
-    return clients.filter((c) => {
-      const filings = visibleYearsForStatus
-        .map((y) => c.filings?.[y])
-        .filter(Boolean) as FilingRecord[];
-      return classifyItFilingsStatus(filings) === paymentStatusFilter;
+    const byStatus =
+      paymentStatusFilter === 'all'
+        ? clients
+        : clients.filter((c) => {
+            const filings = visibleYearsForStatus
+              .map((y) => c.filings?.[y])
+              .filter(Boolean) as FilingRecord[];
+            return classifyItFilingsStatus(filings) === paymentStatusFilter;
+          });
+    if (!customFiltersActive) return byStatus;
+    const filingFilterActive = filingDefs.some((d) => isFilterActive(customFilters[d.id]));
+    return byStatus.filter((c) => {
+      if (!matchesCustomFilters(clientDefs, customFields.valuesFor('it_client', c.id), customFilters)) return false;
+      if (!filingFilterActive) return true;
+      // Filing-level filters must all match within ONE filing of the viewed period.
+      return visibleYearsForStatus.some(
+        (y) =>
+          !!c.filings?.[y] &&
+          matchesCustomFilters(filingDefs, customFields.valuesFor('it_filing', c.id, y), customFilters)
+      );
     });
-  }, [clients, paymentStatusFilter, visibleYearsForStatus]);
+  }, [
+    clients,
+    paymentStatusFilter,
+    visibleYearsForStatus,
+    customFiltersActive,
+    customFilters,
+    clientDefs,
+    filingDefs,
+    customFields,
+  ]);
 
   const filtered = useMemo(
     () =>
@@ -371,7 +431,7 @@ export function SimpleClientTable({
         <button
           type="button"
           onClick={onAddClientClick}
-          className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl transition-colors cursor-pointer"
+          className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl transition-colors cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Add First Client</span>
@@ -387,7 +447,7 @@ export function SimpleClientTable({
         onClick={() => setYearMenuOpen((open) => !open)}
         aria-expanded={yearMenuOpen}
         aria-haspopup="listbox"
-        className={`inline-flex items-center gap-1.5 pl-4 pr-3 py-2 rounded-full bg-[var(--navy-900)] text-white text-xs font-bold font-mono min-h-8 cursor-pointer shadow-sm ${focusRing}`}
+        className={`inline-flex items-center gap-1.5 pl-4 pr-3 py-2 rounded-full bg-[var(--primary)] text-white text-xs font-bold font-mono min-h-8 cursor-pointer shadow-sm ${focusRing}`}
       >
         <span>
           {effectiveShowAllYears
@@ -432,7 +492,7 @@ export function SimpleClientTable({
                   onClick={() => onYearSelect(year)}
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs font-bold font-mono cursor-pointer ${focusRing} ${
                     selected
-                      ? 'bg-[var(--navy-900)] text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'text-[var(--ink)] hover:bg-[var(--frost-100)]'
                   }`}
                 >
@@ -509,6 +569,14 @@ export function SimpleClientTable({
           value={paymentStatusFilter}
           onChange={setPaymentStatusFilter}
         />
+        <CustomTableToolbar
+          defs={allCustomDefs}
+          prefs={columnPrefs.prefs}
+          onPrefsChange={columnPrefs.setPrefs}
+          onPrefsReset={columnPrefs.reset}
+          filters={customFilters}
+          onFiltersChange={setCustomFilters}
+        />
         <p className="text-[11px] text-[var(--muted)]">
           Period:{' '}
           <span className="font-semibold text-[var(--ink)]">{periodLabel}</span>
@@ -545,7 +613,7 @@ export function SimpleClientTable({
               type="button"
               disabled={fillingBusyId === selectedClient.id}
               onClick={() => void runFilling(selectedClient)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--blue-500)] text-white text-sm font-bold hover:bg-[var(--navy-700)] cursor-pointer disabled:opacity-60 shrink-0"
+              className="inline-flex min-h-11 items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--blue-500)] text-white text-sm font-bold hover:bg-[var(--primary-hover)] cursor-pointer disabled:opacity-60 shrink-0"
             >
               <FilePenLine className="w-4 h-4" />
               {fillingBusyId === selectedClient.id
@@ -553,6 +621,14 @@ export function SimpleClientTable({
                 : `Filling · ${shortAyLabel(selectedNextYear) || 'next year'}`}
             </button>
           </div>
+        ) : null}
+        {selectedClient ? (
+          <CustomFieldsDetails
+            entityType="it_client"
+            parentKey={selectedClient.id}
+            title="Client custom fields"
+            className="rounded-2xl border border-[var(--line)] bg-[var(--card)] px-4 py-3"
+          />
         ) : null}
       </div>
 
@@ -583,6 +659,7 @@ export function SimpleClientTable({
             onOpenQuickEdit={onOpenQuickEdit}
             onStartFilling={runFilling}
             fillingBusyId={fillingBusyId}
+            customColumns={customColumns}
           />
         ) : (
           <table className="w-full border-collapse text-left text-xs">
@@ -604,6 +681,16 @@ export function SimpleClientTable({
                 <th className="px-2 py-3 font-medium whitespace-nowrap">Date</th>
                 <th className="px-2 py-3 font-medium text-right whitespace-nowrap">%</th>
                 <th className="px-2 py-3 font-medium whitespace-nowrap">Rferenc</th>
+                <th className="px-2 py-3 font-medium whitespace-nowrap">Company Name</th>
+                {customColumns.map((d) => (
+                  <th
+                    key={d.id}
+                    className={`px-2 py-3 font-medium whitespace-nowrap ${isNumericType(d.fieldType) ? 'text-right' : ''}`}
+                    title={d.entityType === 'it_filing' ? `${d.label} (per assessment year)` : `${d.label} (client)`}
+                  >
+                    {d.label}
+                  </th>
+                ))}
                 <th className="px-2.5 py-3 font-medium text-right whitespace-nowrap">
                   Actions
                 </th>
@@ -709,6 +796,32 @@ export function SimpleClientTable({
                       <td className="px-2 py-2.5 font-mono text-[11px] text-[var(--muted)] whitespace-nowrap">
                         {filing?.reference || client.referenceNumber || '—'}
                       </td>
+                      <td
+                        className="px-2 py-2.5 text-[11px] text-[var(--ink)] whitespace-nowrap"
+                        title={filing?.companyName || undefined}
+                      >
+                        <span className="block max-w-[220px] truncate">
+                          {filing?.companyName || '—'}
+                        </span>
+                      </td>
+                      {customColumns.map((d) => {
+                        const v =
+                          d.entityType === 'it_filing'
+                            ? filing
+                              ? customFields.valuesFor('it_filing', client.id, yr)?.[d.id]
+                              : undefined
+                            : customFields.valuesFor('it_client', client.id)?.[d.id];
+                        const text = v === undefined ? '' : formatCustomValue(d, v);
+                        return (
+                          <td
+                            key={d.id}
+                            className={`px-2 py-2.5 text-[11px] text-[var(--ink)] whitespace-nowrap ${isNumericType(d.fieldType) ? 'text-right font-mono tabular-nums' : ''}`}
+                            title={text || undefined}
+                          >
+                            <span className="block max-w-[220px] truncate">{text || '—'}</span>
+                          </td>
+                        );
+                      })}
                       <td className="px-2.5 py-2.5 text-right whitespace-nowrap overflow-visible">
                         <CompanyRowMenu
                           onEditDetails={() => onEditClient(client)}

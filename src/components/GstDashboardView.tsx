@@ -73,7 +73,7 @@ export function GstDashboardHeroBanner({
         <button
           type="button"
           onClick={onAddCompany}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl transition-colors shadow-sm cursor-pointer whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Add GST Company</span>
@@ -217,7 +217,7 @@ export function GstMonthSummaryView({
               legend={[
                 {
                   swatchClass:
-                    'bg-[var(--navy-900)] border border-[var(--navy-900)]/20',
+                    'bg-[var(--primary)] border border-[var(--primary)]/20',
                   label: 'Fees',
                   valueNode: (
                     <span className="font-mono font-semibold text-[var(--ink)] tabular-nums">
@@ -226,7 +226,7 @@ export function GstMonthSummaryView({
                   ),
                 },
                 {
-                  swatchClass: 'bg-[var(--navy-900)]',
+                  swatchClass: 'bg-[var(--primary)]',
                   label: 'Interest',
                   valueNode: (
                     <span className="font-mono font-semibold text-[var(--muted)] tabular-nums">
@@ -279,7 +279,7 @@ export function GstMonthSummaryView({
                     stroke: 'var(--ink)',
                     strokeWidth: 2,
                     circleFill: (sel) =>
-                      sel ? 'var(--navy-900)' : 'var(--card)',
+                      sel ? 'var(--primary)' : 'var(--card)',
                     circleStrokeWidth: 1.5,
                   },
                 ]}
@@ -295,7 +295,7 @@ export function GstMonthSummaryView({
                   onClick={() => setSelectedMonth(null)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                     selectedMonth === null
-                      ? 'bg-[var(--navy-900)] text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'bg-[var(--frost-100)] text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
@@ -308,7 +308,7 @@ export function GstMonthSummaryView({
                     onClick={() => setSelectedMonth(row.month)}
                     className={`px-2 py-1 rounded-lg font-mono text-[11px] font-medium transition-colors cursor-pointer ${
                       selectedMonth === row.month
-                        ? 'bg-[var(--navy-900)] text-white'
+                        ? 'bg-[var(--primary)] text-white'
                         : 'bg-[var(--frost-100)] text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                   >

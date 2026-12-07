@@ -1,12 +1,23 @@
 @import "tailwindcss";
 
+/*
+ * ASSOCIATE — application theme
+ * ------------------------------------------------------------------
+ * Single source of truth: the approved Navy / Teal / Slate palette below
+ * (exact hex values) and the Inter typeface. Everything else — legacy
+ * names such as --ink, --card, --frost-100, --acc — is an alias of these
+ * variables, so a colour is only ever defined once.
+ */
+
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  /* Inter everywhere. Numeric columns keep aligned digits via tabular-nums (see base layer). */
+  --font-mono: "Inter", system-ui, sans-serif;
 
   --color-navy-900: var(--navy-900);
-  --color-navy-700: var(--navy-700);
+  --color-navy-800: var(--navy-800);
+  --color-teal-700: var(--teal-700);
   --color-blue-500: var(--blue-500);
   --color-sky-200: var(--sky-200);
   --color-frost-100: var(--frost-100);
@@ -27,78 +38,101 @@
 
 @layer base {
   :root {
-    /* Sky Floating dashboard tokens (approved mock) */
-    --navy-900: #1f7bff;
-    --navy-700: #3d8fff;
-    --violet: #1f7bff;
-    --blue-500: #1f7bff;
-    --sky-200: #d6e9ff;
-    --frost-100: #eaf3ff;
-    --bg: #f1f7ff;
-    --bgx: radial-gradient(700px 300px at 100% 0%, rgba(76, 195, 255, 0.25), transparent);
-    --card: #ffffff;
-    --ink: #14234d;
-    --muted: #6f86a8;
-    --line: #e3eefc;
-    --ice: #7cc0ff;
-    --coral: #1f7bff;
-    --gold: #ffc928;
-    --acc: #1f7bff;
-    --acc2: #7cc0ff;
-    --success: #16a34a;
-    --warning: #14234d;
-    --danger: #e5484d;
-    --side: #ffffff;
-    --side-ink: #14234d;
-    --side-mut: #6f86a8;
-    --side-act: #eaf3ff;
-    --sline: #e3eefc;
-    --grad-navy: transparent;
+    /* ---- Approved palette (exact values) ---- */
+    --navy-900: #0f172a;
+    --navy-800: #172554;
+    --nav-active: #123a4b;
+    --teal-700: #0f766e;
+    --teal-disabled: #78b2ae;
+
+    --slate-50: #f8fafc;
+    --slate-100: #f1f5f9;
+    --slate-200: #e2e8f0;
+    --slate-400: #94a3b8;
+    --slate-500: #64748b;
+    --white: #ffffff;
+
+    /* Status colours (background / text) */
+    --success-bg: #dcfce7;
+    --success-text: #166534;
+    --error-bg: #fee2e2;
+    --error-text: #991b1b;
+    --warning-bg: #fef3c7;
+    --warning-text: #92400e;
+    --info-bg: #dbeafe;
+    --info-text: #1e40af;
+    --danger: #dc2626; /* notification badge background (text: white) */
+
+    /* ---- Semantic roles ---- */
+    --bg: var(--slate-50);
+    --card: var(--white);
+    --ink: var(--navy-900);
+    --muted: var(--slate-500);
+    --line: var(--slate-200);
+    --frost-100: var(--slate-100); /* subtle secondary surface / hover */
+    --sky-200: var(--slate-200);
+
+    /* Primary action (teal). Hover is a derived darker teal. */
+    --primary: var(--teal-700);
+    --primary-hover: color-mix(in srgb, var(--teal-700) 85%, #000);
+    --primary-disabled: var(--teal-disabled);
+    --primary-soft: color-mix(in srgb, var(--teal-700) 10%, var(--white));
+    --acc: var(--primary);
+    --acc2: var(--teal-disabled);
+    --blue-500: var(--primary); /* links, focus rings, accents */
+    --coral: var(--primary);
+    --violet: var(--primary);
+    --ice: var(--teal-disabled);
+    --gold: var(--teal-disabled);
+
+    /* Status roles (legacy names kept so existing components inherit the palette) */
+    --success: var(--success-text);
+    --warning: var(--warning-text);
+    --danger-text: var(--error-text);
+    --success-15: var(--success-bg);
+    --warning-15: var(--warning-bg);
+    --danger-15: var(--error-bg);
+    --blue-15: var(--primary-soft);
+    --coral-15: var(--primary-soft);
+    --violet-15: var(--primary-soft);
+
+    /* Sidebar (navy gradient, white text, slate-400 secondary labels) */
+    --side: linear-gradient(180deg, var(--navy-900) 0%, var(--navy-800) 100%);
+    --side-ink: var(--white);
+    --side-mut: var(--slate-400);
+    --side-act: var(--nav-active);
+    --sline: rgb(255 255 255 / 0.1);
+    --sidebar-text: var(--slate-400);
+    --sidebar-active: var(--nav-active);
+
+    --bgx: none;
+    --grad-navy: linear-gradient(135deg, var(--navy-900) 0%, var(--navy-800) 100%);
     --grad-soft: transparent;
-    --grad-card: linear-gradient(145deg, #f1f7ff 0%, #ffffff 100%);
-    --sidebar-text: #6f86a8;
-    --sidebar-active: #eaf3ff;
-    --shadow-card: 0 10px 30px rgba(31, 123, 255, 0.1);
-    --shadow-side: 0 14px 40px rgba(31, 123, 255, 0.14);
+    --grad-card: linear-gradient(145deg, var(--slate-50) 0%, var(--white) 100%);
+    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px -12px rgb(15 23 42 / 0.14);
+    --shadow-side: 0 14px 40px rgb(15 23 42 / 0.28);
     --radius-card: 20px;
     --radius-side: 24px;
-    --success-15: color-mix(in srgb, var(--success) 15%, transparent);
-    --blue-15: color-mix(in srgb, var(--blue-500) 15%, transparent);
-    --warning-15: color-mix(in srgb, var(--warning) 15%, transparent);
-    --danger-15: color-mix(in srgb, var(--danger) 15%, transparent);
-    --coral-15: color-mix(in srgb, var(--coral) 15%, transparent);
-    --violet-15: color-mix(in srgb, var(--violet) 15%, transparent);
   }
 
-  :root[data-theme='dark'] {
-    --bg: #070d24;
-    --bgx: none;
-    --card: #0f1a3f;
-    --ink: #eaf0ff;
-    --muted: #8b9bd1;
-    --line: rgba(91, 140, 255, 0.22);
-    --frost-100: #142049;
-    --sky-200: #13224f;
-    --navy-900: #4f86ff;
-    --side: #0a1230;
-    --side-ink: #eaf0ff;
-    --side-mut: #8b9bd1;
-    --side-act: rgba(91, 140, 255, 0.16);
-    --sline: rgba(255, 255, 255, 0.1);
-  }
-
+  /* Inter type scale (shared defaults; components may still size locally) */
   html {
     font-family: var(--font-sans);
+    font-size: 16px;
     color: var(--ink);
     background-color: var(--bg);
     background-image: var(--bgx);
     background-attachment: fixed;
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     background-color: transparent;
     color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+    font-weight: 400;
   }
 
   h1,
@@ -107,15 +141,50 @@
   h4,
   .font-display {
     font-family: var(--font-display);
+    letter-spacing: -0.01em;
   }
 
-  .tabular-nums {
+  /* Page titles 28–32px / 700, section headings 18–22px / 600–700 */
+  h1 {
+    font-size: clamp(1.75rem, 1.5rem + 0.9vw, 2rem);
+    font-weight: 700;
+  }
+
+  label {
+    font-weight: 500;
+  }
+
+  /* Table headings: 12px / 700 with subtle tracking */
+  th {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .tabular-nums,
+  .font-mono {
     font-variant-numeric: tabular-nums;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--slate-400);
   }
 
   *:focus-visible {
     outline: 3px solid var(--blue-500);
     outline-offset: 2px;
+  }
+
+  /* Disabled controls: palette "teal disabled" with white text where a button is filled */
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    background: var(--teal-700);
+    color: var(--white);
   }
 }
 
@@ -164,7 +233,7 @@
 
 .motion-lift:hover {
   transform: translateY(-4px);
-  box-shadow: 0 16px 36px rgba(31, 123, 255, 0.16);
+  box-shadow: 0 16px 36px rgb(15 23 42 / 0.14);
 }
 
 .sky-dash h2 {
@@ -345,7 +414,7 @@ button,
 }
 
 .ledger-scroll::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--navy-900) 35%, var(--sky-200));
+  background: var(--slate-400);
   border-radius: 9999px;
 }
 
@@ -383,11 +452,11 @@ button,
   overflow-y: hidden;
   border-top: 1px solid var(--line);
   background: var(--frost-100);
-  box-shadow: 0 -4px 12px rgba(20, 30, 60, 0.06);
+  box-shadow: 0 -4px 12px rgb(15 23 42 / 0.06);
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
   scrollbar-width: auto;
-  scrollbar-color: color-mix(in srgb, var(--navy-900) 45%, var(--sky-200))
+  scrollbar-color: var(--slate-400)
     var(--frost-100);
 }
 
@@ -407,7 +476,7 @@ button,
 }
 
 .viewport-fixed-hscroll::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--navy-900) 45%, var(--sky-200));
+  background: var(--slate-400);
   border-radius: 9999px;
   border: 2px solid var(--frost-100);
 }

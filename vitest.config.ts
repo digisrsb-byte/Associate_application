@@ -60,6 +60,7 @@ export default defineConfig({
         'src/db/sessionStore.ts',
         'src/db/authUsers.ts',
         'src/db/pool.ts',
+        'src/customFields/**/*.ts',
       ],
       exclude: [
         'e2e/**',

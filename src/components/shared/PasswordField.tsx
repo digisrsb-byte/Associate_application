@@ -59,7 +59,7 @@ export function PasswordField({
         ) : isDrawer ? (
           '*'
         ) : (
-          <span className="text-[var(--danger)]">*</span>
+          <span className="text-[var(--danger-text)]">*</span>
         )}
       </label>
       <div className="relative">

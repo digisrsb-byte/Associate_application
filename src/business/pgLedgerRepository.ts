@@ -41,7 +41,7 @@ export type LedgerSnapshot = {
   revision: string;
 };
 
-type QueryClient = {
+export type QueryClient = {
   query: (
     text: string,
     values?: unknown[]
@@ -627,6 +627,12 @@ export type SaveLedgerOptions = {
    * LedgerConflictError if the DB revision no longer matches.
    */
   expectedRevision: string;
+  /**
+   * Optional hook run inside the SAME transaction, after the ledger rows are
+   * replaced and before COMMIT. If it throws, the whole save rolls back.
+   * Used to keep custom-field generations atomic with record removal.
+   */
+  inTransaction?: (client: QueryClient) => Promise<void>;
 };
 
 /**
@@ -656,6 +662,9 @@ export async function saveLedgerForOrganization(
       }
 
       await replaceLedgerRows(client, organizationId, state);
+      if (options.inTransaction) {
+        await options.inTransaction(client);
+      }
       const revision = await computeLedgerRevision(client, organizationId);
       await client.query('COMMIT');
       return { revision };
@@ -677,7 +686,11 @@ export async function mutateLedgerForOrganization(
   pool: DbPool,
   organizationId: string,
   mutator: (ledger: LedgerState) => LedgerState | Promise<LedgerState>,
-  options?: { maxAttempts?: number }
+  options?: {
+    maxAttempts?: number;
+    /** Called per save attempt, inside the save transaction (see SaveLedgerOptions). */
+    inTransaction?: (client: QueryClient) => Promise<void>;
+  }
 ): Promise<LedgerSnapshot> {
   const maxAttempts = Math.max(1, options?.maxAttempts ?? 8);
   let lastErr: unknown;
@@ -688,6 +701,7 @@ export async function mutateLedgerForOrganization(
     try {
       const saved = await saveLedgerForOrganization(pool, organizationId, next, {
         expectedRevision: snap.revision,
+        ...(options?.inTransaction ? { inTransaction: options.inTransaction } : {}),
       });
       return { ledger: next, revision: saved.revision };
     } catch (err) {

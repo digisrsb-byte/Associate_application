@@ -37,7 +37,7 @@ export function PaymentStatusFilterChips({
           aria-pressed={value === chip.id}
           className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors border ${
             value === chip.id
-              ? 'bg-[var(--navy-900)] text-white border-[var(--navy-900)]'
+              ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
               : 'bg-[var(--card)] text-[var(--muted)] border-[var(--line)] hover:bg-[var(--frost-100)] hover:text-[var(--ink)]'
           }`}
         >

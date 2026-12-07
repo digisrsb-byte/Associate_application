@@ -128,7 +128,7 @@ export function StatusBadge({
   }
   if (kind === 'unpaid') {
     return (
-      <span className="inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--danger-15)] text-[var(--danger)]">
+      <span className="inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--danger-15)] text-[var(--danger-text)]">
         Unpaid
       </span>
     );
@@ -192,7 +192,7 @@ export function FilterChips<T extends string>({
             aria-pressed={selected}
             className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors border ${
               selected
-                ? 'bg-[var(--navy-900)] text-white border-[var(--navy-900)]'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                 : 'bg-[var(--card)] text-[var(--muted)] border-[var(--line)] hover:bg-[var(--frost-100)] hover:text-[var(--ink)]'
             }`}
           >

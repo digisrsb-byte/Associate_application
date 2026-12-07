@@ -3,6 +3,7 @@
  * Never logs cell contents.
  */
 import type ExcelJS from 'exceljs';
+import { parseAssessmentYear } from './periods.ts';
 
 export function unwrapCell(value: ExcelJS.CellValue): unknown {
   if (value == null) return '';
@@ -49,6 +50,21 @@ export function parseAmount(raw: unknown): number {
   if (!s) return 0;
   const n = Number(s);
   return Number.isFinite(n) ? Math.max(0, Math.round(n * 100) / 100) : 0;
+}
+
+/**
+ * True when a raw cell value carries no usable amount: empty, whitespace,
+ * or text that is not a number (e.g. "N/A"). A typed 0 is NOT blank.
+ * Use alongside parseAmount (which maps blank → 0) to tell "blank" from "0".
+ */
+export function isBlankAmountCell(raw: unknown): boolean {
+  if (raw == null) return true;
+  if (typeof raw === 'number') return !Number.isFinite(raw);
+  const s = String(raw)
+    .replace(/[₹,\s]/g, '')
+    .trim();
+  if (!s) return true;
+  return !Number.isFinite(Number(s));
 }
 
 const MONTHS: Record<string, number> = {
@@ -118,27 +134,14 @@ export function toIsoDate(value: unknown): {
   return { iso: '', ok: false, wasDate: false };
 }
 
+/**
+ * Canonical "AY YYYY-YY" or null. Delegates to the strict parser in periods.ts
+ * (accepts A.Y./AY2020-21/Assessment Year forms; refuses FY labels, dates and
+ * non-consecutive years instead of guessing).
+ */
 export function normalizeAy(raw: string): string | null {
-  const s = raw.trim();
-  if (!s) return null;
-  let m = s.match(/^AY\s*(\d{4})\s*[-–]\s*(\d{2}|\d{4})$/i);
-  if (m) {
-    const start = m[1];
-    const end = m[2].length === 2 ? m[2] : m[2].slice(-2);
-    return `AY ${start}-${end}`;
-  }
-  m = s.match(/^(\d{4})\s*[-–]\s*(\d{2}|\d{4})$/);
-  if (m) {
-    const start = m[1];
-    const end = m[2].length === 2 ? m[2] : m[2].slice(-2);
-    return `AY ${start}-${end}`;
-  }
-  // Short ledger headers like "19-20", "24-25"
-  m = s.match(/^(\d{2})\s*[-–]\s*(\d{2})$/);
-  if (m) {
-    return `AY 20${m[1]}-${m[2]}`;
-  }
-  return null;
+  const p = parseAssessmentYear(raw);
+  return p.ok ? p.value : null;
 }
 
 /** OOXML xlsx is a ZIP; PK\x03\x04 magic. */

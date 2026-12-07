@@ -229,6 +229,25 @@ export function sortAssessmentYears(years: string[]): string[] {
   );
 }
 
+/**
+ * Company Name from the client's most recent filing year that has one
+ * (optionally skipping one year). Used to prefill a new year's row.
+ */
+export function latestFilingCompanyName(
+  client: { filings?: Record<string, { companyName?: string }> },
+  excludeYear?: string
+): string {
+  const filings = client.filings || {};
+  const years = sortAssessmentYears(Object.keys(filings)).filter(
+    (y) => y !== (excludeYear || '').trim()
+  );
+  for (let i = years.length - 1; i >= 0; i--) {
+    const name = String(filings[years[i]]?.companyName || '').trim();
+    if (name) return name;
+  }
+  return '';
+}
+
 export function normalizeAssessmentYearLabel(input: string): string {
   const trimmed = input.trim().toUpperCase();
   if (!trimmed) return '';

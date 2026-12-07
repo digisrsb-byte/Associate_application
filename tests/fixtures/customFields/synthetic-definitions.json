@@ -1,0 +1,12 @@
+{
+  "_note": "Synthetic custom-field definitions for tests. No real client data.",
+  "definitions": [
+    { "entityType": "it_client", "label": "Internal Remark", "fieldType": "text", "config": { "maxLength": 200 } },
+    { "entityType": "it_client", "label": "Risk Score", "fieldType": "number", "config": { "min": 0, "max": 100 } },
+    { "entityType": "it_filing", "label": "Audit Fee", "fieldType": "currency" },
+    { "entityType": "it_filing", "label": "Return Type", "fieldType": "dropdown", "config": { "options": ["ITR-1", "ITR-3", "ITR-4"] } },
+    { "entityType": "gst_company", "label": "Authorised Contact", "fieldType": "phone" },
+    { "entityType": "gst_filing", "label": "Late Fee Waived", "fieldType": "checkbox" },
+    { "entityType": "others_work", "label": "Follow-up Date", "fieldType": "date" }
+  ]
+}

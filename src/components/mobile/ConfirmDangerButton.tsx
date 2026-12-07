@@ -28,7 +28,7 @@ export function ConfirmDangerButton({
     return (
       <div className={`flex flex-col gap-2 ${className}`}>
         {warning ? (
-          <p className="text-[11px] leading-snug text-[var(--danger)] font-medium max-w-sm">
+          <p className="text-[11px] leading-snug text-[var(--danger-text)] font-medium max-w-sm">
             {warning}
           </p>
         ) : null}
@@ -47,7 +47,7 @@ export function ConfirmDangerButton({
                 }
               })();
             }}
-            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-red-700 px-3 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[var(--danger)] hover:bg-[var(--error-text)] px-3 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
           >
             {busy ? 'Removing…' : confirmLabel}
           </button>
@@ -69,7 +69,7 @@ export function ConfirmDangerButton({
       type="button"
       disabled={disabled}
       onClick={() => setConfirming(true)}
-      className={`inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[var(--danger)] cursor-pointer disabled:opacity-60 ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-xs font-semibold text-[var(--danger-text)] cursor-pointer disabled:opacity-60 ${className}`}
     >
       {label}
     </button>

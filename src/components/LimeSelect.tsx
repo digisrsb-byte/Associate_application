@@ -134,7 +134,7 @@ export function LimeSelect({
                     }}
                     className={`w-full px-3 py-2 rounded-xl text-left text-xs font-bold cursor-pointer ${focusRing} ${
                       selected
-                        ? 'bg-[var(--navy-900)] text-white'
+                        ? 'bg-[var(--primary)] text-white'
                         : 'text-[var(--ink)] hover:bg-[var(--frost-100)]'
                     }`}
                   >
@@ -159,7 +159,7 @@ export function LimeSelect({
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={ariaLabel}
-        className={`w-full inline-flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-[var(--ink)] bg-[var(--card)] border border-[var(--navy-900)] rounded-full cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${focusRing} ${buttonClassName}`}
+        className={`w-full inline-flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-[var(--ink)] bg-[var(--card)] border border-[var(--primary)] rounded-full cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${focusRing} ${buttonClassName}`}
       >
         <span className="truncate text-left">{selectedLabel}</span>
         <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--ink)]" />

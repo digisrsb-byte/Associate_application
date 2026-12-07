@@ -22,8 +22,13 @@ import type { ItQuickEditFocus } from '../../types/itUi.ts';
 import { ConfirmDangerButton } from './ConfirmDangerButton.tsx';
 import { PaymentStatusBadge } from '../PaymentStatusBadge.tsx';
 import { classifyItFilingsStatus } from '../../utils/paymentStatusUi.ts';
+import type { CustomFieldDefinition } from '../../customFields/types.ts';
+import { useCustomFields } from '../customFields/CustomFieldsContext.tsx';
+import { CustomValueChips } from '../customFields/CustomValueChips.tsx';
 
 export interface ItClientMobileListProps {
+  /** Visible custom columns (client- and filing-level) chosen in the table toolbar. */
+  customColumns?: CustomFieldDefinition[];
   clients: ClientRecord[];
   availableYears: string[];
   showAllYears: boolean;
@@ -65,7 +70,11 @@ export function ItClientMobileList({
   onOpenQuickEdit,
   onStartFilling,
   fillingBusyId = null,
+  customColumns = [],
 }: ItClientMobileListProps) {
+  const customFields = useCustomFields();
+  const clientCustomCols = customColumns.filter((d) => d.entityType === 'it_client');
+  const filingCustomCols = customColumns.filter((d) => d.entityType === 'it_filing');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -124,6 +133,10 @@ export function ItClientMobileList({
           .map((y) => client.filings?.[y])
           .filter(Boolean);
         const payStatus = classifyItFilingsStatus(periodFilings);
+        // Company Name of the most recent year in the visible period.
+        const periodCompanyName =
+          [...periodFilings].reverse().find((f) => f?.companyName)?.companyName ||
+          '';
 
         const nextYear = nextYearFor(client);
         const isSelected = selectedClientId === client.id;
@@ -189,6 +202,20 @@ export function ItClientMobileList({
                       </span>
                     ) : null}
                   </div>
+
+                  {periodCompanyName ? (
+                    <p className="text-[11px] text-[var(--muted)] break-words">
+                      Company{' '}
+                      <span className="font-semibold text-[var(--ink)]">
+                        {periodCompanyName}
+                      </span>
+                    </p>
+                  ) : null}
+
+                  <CustomValueChips
+                    defs={clientCustomCols}
+                    values={customFields.valuesFor('it_client', client.id)}
+                  />
 
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg border border-[var(--line)] px-2 py-1 text-[11px] font-semibold text-[var(--muted)]">
@@ -272,7 +299,7 @@ export function ItClientMobileList({
                       e.stopPropagation();
                       toggleExpand(client.id);
                     }}
-                    className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] text-xs font-bold text-[var(--navy-900)] cursor-pointer"
+                    className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] text-xs font-bold text-[var(--primary)] cursor-pointer"
                   >
                     {isExpanded ? 'Hide details' : 'View filings'}
                   </button>
@@ -340,11 +367,19 @@ export function ItClientMobileList({
                                 Filed {formatDisplayDate(f.filingDate)}
                                 {f.paymentType ? ` · ${f.paymentType}` : ''}
                               </p>
+                              {f.companyName ? (
+                                <p className="mt-0.5 text-[11px] text-[var(--muted)] break-words">
+                                  Company{' '}
+                                  <span className="font-semibold text-[var(--ink)]">
+                                    {f.companyName}
+                                  </span>
+                                </p>
+                              ) : null}
                             </div>
                             <span
                               className={`shrink-0 rounded-lg px-2 py-1 font-mono text-[11px] font-bold tabular-nums ${
                                 f.balance > 0
-                                  ? 'bg-[var(--navy-900)] text-white'
+                                  ? 'bg-[var(--primary)] text-white'
                                   : 'bg-[var(--success-15)] text-[var(--success)]'
                               }`}
                             >
@@ -365,6 +400,11 @@ export function ItClientMobileList({
                               </p>
                             </div>
                           </div>
+                          <CustomValueChips
+                            defs={filingCustomCols}
+                            values={customFields.valuesFor('it_filing', client.id, yr)}
+                            className="mt-2 pt-2 border-t border-[var(--line)]"
+                          />
                           <div className="mt-2.5 flex flex-col gap-2">
                             <button
                               type="button"
@@ -380,7 +420,7 @@ export function ItClientMobileList({
                               onClick={() =>
                                 onOpenQuickEdit(client, yr, f, 'payment')
                               }
-                              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--navy-900)] text-xs font-bold text-white cursor-pointer"
+                              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--primary)] text-xs font-bold text-white cursor-pointer"
                             >
                               Update received
                             </button>
@@ -399,12 +439,12 @@ export function ItClientMobileList({
                   onClick={() =>
                     onOpenQuickEdit(
                       client,
-                      suggestYearForAdd(client),
+                      nextYearFor(client),
                       undefined,
                       'fees'
                     )
                   }
-                  className="inline-flex w-full min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--navy-900)] px-3 text-xs font-bold text-white cursor-pointer"
+                  className="inline-flex w-full min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3 text-xs font-bold text-white cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   Add filing

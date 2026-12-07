@@ -1,0 +1,4969 @@
+{
+  "itClients": [
+    {
+      "id": "cli-gold-001",
+      "totals": {
+        "totalReceived": 1200,
+        "outstandingTotal": 600
+      }
+    },
+    {
+      "id": "cli-gold-002",
+      "totals": {
+        "totalReceived": 0,
+        "outstandingTotal": 500
+      }
+    },
+    {
+      "id": "cli-gold-003",
+      "totals": {
+        "totalReceived": 0,
+        "outstandingTotal": 0
+      }
+    },
+    {
+      "id": "cli-gold-004",
+      "totals": {
+        "totalReceived": 500,
+        "outstandingTotal": 0
+      }
+    },
+    {
+      "id": "cli-gold-005",
+      "totals": {
+        "totalReceived": 250,
+        "outstandingTotal": 450
+      }
+    }
+  ],
+  "gstCompanies": [
+    {
+      "id": "gst-gold-legacy",
+      "totals": {
+        "totalFees": 700,
+        "totalInterest": 20,
+        "totalTax": 110,
+        "totalBilled": 830,
+        "allocatedReceived": 0,
+        "unallocatedReceived": 0,
+        "totalReceived": 700,
+        "outstandingTotal": 130
+      },
+      "filings": {
+        "Apr 2025": {
+          "collectible": 500,
+          "received": 300,
+          "outstanding": 200,
+          "overReceipt": false
+        },
+        "May 2025": {
+          "collectible": 330,
+          "received": 0,
+          "outstanding": 330,
+          "overReceipt": false
+        }
+      }
+    },
+    {
+      "id": "gst-gold-pay",
+      "totals": {
+        "totalFees": 800,
+        "totalInterest": 10,
+        "totalTax": 80,
+        "totalBilled": 890,
+        "allocatedReceived": 350,
+        "unallocatedReceived": 0,
+        "totalReceived": 350,
+        "outstandingTotal": 540
+      },
+      "filings": {
+        "Apr 2025": {
+          "collectible": 560,
+          "received": 250,
+          "outstanding": 310,
+          "overReceipt": false
+        },
+        "May 2025": {
+          "collectible": 330,
+          "received": 100,
+          "outstanding": 230,
+          "overReceipt": false
+        }
+      }
+    },
+    {
+      "id": "gst-gold-mixed",
+      "totals": {
+        "totalFees": 470,
+        "totalInterest": 5,
+        "totalTax": 47,
+        "totalBilled": 522,
+        "allocatedReceived": 80,
+        "unallocatedReceived": 20,
+        "totalReceived": 100,
+        "outstandingTotal": 422
+      },
+      "filings": {
+        "Apr 2025": {
+          "collectible": 165,
+          "received": 50,
+          "outstanding": 115,
+          "overReceipt": false
+        },
+        "May 2025": {
+          "collectible": 132,
+          "received": 0,
+          "outstanding": 132,
+          "overReceipt": false
+        },
+        "Jun 2025": {
+          "collectible": 225,
+          "received": 80,
+          "outstanding": 145,
+          "overReceipt": false
+        }
+      }
+    },
+    {
+      "id": "gst-gold-unalloc",
+      "totals": {
+        "totalFees": 250,
+        "totalInterest": 0,
+        "totalTax": 25,
+        "totalBilled": 275,
+        "allocatedReceived": 100,
+        "unallocatedReceived": 75,
+        "totalReceived": 175,
+        "outstandingTotal": 100
+      },
+      "filings": {
+        "Jul 2025": {
+          "collectible": 275,
+          "received": 100,
+          "outstanding": 175,
+          "overReceipt": false
+        }
+      }
+    },
+    {
+      "id": "gst-gold-edge",
+      "totals": {
+        "totalFees": 100,
+        "totalInterest": 0,
+        "totalTax": 0,
+        "totalBilled": 120,
+        "allocatedReceived": 150,
+        "unallocatedReceived": 0,
+        "totalReceived": 150,
+        "outstandingTotal": 0
+      },
+      "filings": {
+        "Jun 2025": {
+          "collectible": 120,
+          "received": 150,
+          "outstanding": 0,
+          "overReceipt": true
+        }
+      }
+    },
+    {
+      "id": "gst-gold-empty",
+      "totals": {
+        "totalFees": 0,
+        "totalInterest": 0,
+        "totalTax": 0,
+        "totalBilled": 0,
+        "allocatedReceived": 0,
+        "unallocatedReceived": 0,
+        "totalReceived": 0,
+        "outstandingTotal": 0
+      },
+      "filings": {}
+    }
+  ],
+  "summaries": {
+    "itYear": {
+      "rows": [
+        {
+          "year": "AY 2024-25",
+          "entries": 1,
+          "uniqueClients": 1,
+          "amountBilled": 800,
+          "received": 800,
+          "outstanding": 0,
+          "collectionPct": 100
+        },
+        {
+          "year": "AY 2025-26",
+          "entries": 4,
+          "uniqueClients": 4,
+          "amountBilled": 2500,
+          "received": 1150,
+          "outstanding": 1550,
+          "collectionPct": 46
+        }
+      ],
+      "totalEntries": 5,
+      "totalUniqueClients": 4,
+      "totalBilled": 3300,
+      "totalReceived": 1950,
+      "totalOutstanding": 1550,
+      "totalCollectionPct": 59.09090909090909,
+      "buckets": [
+        {
+          "yearsCount": 1,
+          "clientCount": 3
+        },
+        {
+          "yearsCount": 2,
+          "clientCount": 1
+        }
+      ],
+      "totalBucketClients": 4
+    },
+    "itClients": [
+      {
+        "id": "cli-gold-001",
+        "pan": "ZZZPZ1001Z",
+        "name": "Golden Alpha",
+        "mobile": "9000010001",
+        "yearBilled": {
+          "AY 2024-25": 800,
+          "AY 2025-26": 1000
+        },
+        "yearsFiled": 2,
+        "firstAy": "AY 2024-25",
+        "lastAy": "AY 2025-26",
+        "totalEntries": 2,
+        "totalBilled": 1800,
+        "totalReceived": 1200,
+        "outstanding": 600
+      },
+      {
+        "id": "cli-gold-002",
+        "pan": "ZZZPZ1002Z",
+        "name": "Golden Bravo (in progress)",
+        "mobile": "9000010002",
+        "yearBilled": {
+          "AY 2024-25": null,
+          "AY 2025-26": 500
+        },
+        "yearsFiled": 1,
+        "firstAy": "AY 2025-26",
+        "lastAy": "AY 2025-26",
+        "totalEntries": 1,
+        "totalBilled": 500,
+        "totalReceived": 0,
+        "outstanding": 500
+      },
+      {
+        "id": "cli-gold-003",
+        "pan": "ZZZPZ1003Z",
+        "name": "Golden Charlie (no filings)",
+        "mobile": "9000010003",
+        "yearBilled": {
+          "AY 2024-25": null,
+          "AY 2025-26": null
+        },
+        "yearsFiled": 0,
+        "firstAy": "—",
+        "lastAy": "—",
+        "totalEntries": 0,
+        "totalBilled": 0,
+        "totalReceived": 0,
+        "outstanding": 0
+      },
+      {
+        "id": "cli-gold-004",
+        "pan": "ZZZPZ1004Z",
+        "name": "Golden Delta (over-received)",
+        "mobile": "9000010001",
+        "yearBilled": {
+          "AY 2024-25": null,
+          "AY 2025-26": 300
+        },
+        "yearsFiled": 1,
+        "firstAy": "AY 2025-26",
+        "lastAy": "AY 2025-26",
+        "totalEntries": 1,
+        "totalBilled": 300,
+        "totalReceived": 500,
+        "outstanding": 0
+      },
+      {
+        "id": "cli-gold-005",
+        "pan": "ZZZPZ1005Z",
+        "name": "Golden Echo (stored balance missing)",
+        "mobile": "9000010005",
+        "yearBilled": {
+          "AY 2024-25": null,
+          "AY 2025-26": 700
+        },
+        "yearsFiled": 1,
+        "firstAy": "AY 2025-26",
+        "lastAy": "AY 2025-26",
+        "totalEntries": 1,
+        "totalBilled": 700,
+        "totalReceived": 250,
+        "outstanding": 450
+      }
+    ],
+    "itMobile": [
+      {
+        "mobile": "9000010001",
+        "clientsCount": 2,
+        "namesLinked": [
+          "Golden Alpha",
+          "Golden Delta (over-received)"
+        ],
+        "pansLinked": [
+          "ZZZPZ1001Z",
+          "ZZZPZ1004Z"
+        ],
+        "yearBilled": {
+          "AY 2024-25": 800,
+          "AY 2025-26": 1300
+        },
+        "yearsFiled": 2,
+        "firstAy": "AY 2024-25",
+        "lastAy": "AY 2025-26",
+        "totalEntries": 3,
+        "totalBilled": 2100,
+        "totalReceived": 1700,
+        "outstanding": 600,
+        "remark": "synthetic"
+      },
+      {
+        "mobile": "9000010005",
+        "clientsCount": 1,
+        "namesLinked": [
+          "Golden Echo (stored balance missing)"
+        ],
+        "pansLinked": [
+          "ZZZPZ1005Z"
+        ],
+        "yearBilled": {
+          "AY 2024-25": null,
+          "AY 2025-26": 700
+        },
+        "yearsFiled": 1,
+        "firstAy": "AY 2025-26",
+        "lastAy": "AY 2025-26",
+        "totalEntries": 1,
+        "totalBilled": 700,
+        "totalReceived": 250,
+        "outstanding": 450,
+        "remark": ""
+      },
+      {
+        "mobile": "9000010002",
+        "clientsCount": 1,
+        "namesLinked": [
+          "Golden Bravo (in progress)"
+        ],
+        "pansLinked": [
+          "ZZZPZ1002Z"
+        ],
+        "yearBilled": {
+          "AY 2024-25": null,
+          "AY 2025-26": 500
+        },
+        "yearsFiled": 1,
+        "firstAy": "AY 2025-26",
+        "lastAy": "AY 2025-26",
+        "totalEntries": 1,
+        "totalBilled": 500,
+        "totalReceived": 0,
+        "outstanding": 500,
+        "remark": ""
+      },
+      {
+        "mobile": "9000010003",
+        "clientsCount": 1,
+        "namesLinked": [
+          "Golden Charlie (no filings)"
+        ],
+        "pansLinked": [
+          "ZZZPZ1003Z"
+        ],
+        "yearBilled": {
+          "AY 2024-25": null,
+          "AY 2025-26": null
+        },
+        "yearsFiled": 0,
+        "firstAy": "—",
+        "lastAy": "—",
+        "totalEntries": 0,
+        "totalBilled": 0,
+        "totalReceived": 0,
+        "outstanding": 0,
+        "remark": ""
+      }
+    ],
+    "gstMonth": {
+      "rows": [
+        {
+          "month": "Apr 2025",
+          "companies": 3,
+          "fees": 1050,
+          "interest": 30,
+          "tax": 145,
+          "totalBilled": 1225
+        },
+        {
+          "month": "May 2025",
+          "companies": 3,
+          "fees": 720,
+          "interest": 0,
+          "tax": 72,
+          "totalBilled": 792
+        },
+        {
+          "month": "Jun 2025",
+          "companies": 2,
+          "fees": 300,
+          "interest": 5,
+          "tax": 20,
+          "totalBilled": 345
+        },
+        {
+          "month": "Jul 2025",
+          "companies": 1,
+          "fees": 250,
+          "interest": 0,
+          "tax": 25,
+          "totalBilled": 275
+        }
+      ],
+      "totalEntries": 9,
+      "totalUniqueCompanies": 5,
+      "totalFees": 2320,
+      "totalInterest": 35,
+      "totalTax": 262,
+      "totalBilled": 2637,
+      "totalReceived": 1030,
+      "totalOutstanding": 1637,
+      "unallocatedReceived": 95
+    },
+    "gstClients": [
+      {
+        "id": "gst-gold-legacy",
+        "companyName": "Golden Legacy Traders",
+        "userId": "gold.legacy",
+        "phone": "9000020001",
+        "referenceNumber": "GL-1",
+        "remark": "legacy pool",
+        "monthTotals": {
+          "Apr 2025": 500,
+          "May 2025": 330,
+          "Jun 2025": null,
+          "Jul 2025": null
+        },
+        "monthsFiled": 2,
+        "totalFees": 700,
+        "totalInterest": 20,
+        "totalTax": 110,
+        "totalBilled": 830,
+        "totalReceived": 700,
+        "unallocatedReceived": 0,
+        "outstanding": 130
+      },
+      {
+        "id": "gst-gold-pay",
+        "companyName": "Golden Payment Lines Co",
+        "userId": "gold.pay",
+        "phone": "9000020002",
+        "referenceNumber": "GP-1",
+        "remark": "",
+        "monthTotals": {
+          "Apr 2025": 560,
+          "May 2025": 330,
+          "Jun 2025": null,
+          "Jul 2025": null
+        },
+        "monthsFiled": 2,
+        "totalFees": 800,
+        "totalInterest": 10,
+        "totalTax": 80,
+        "totalBilled": 890,
+        "totalReceived": 350,
+        "unallocatedReceived": 0,
+        "outstanding": 540
+      },
+      {
+        "id": "gst-gold-mixed",
+        "companyName": "Golden Mixed Mode Co",
+        "userId": "gold.mixed",
+        "phone": "9000020003",
+        "referenceNumber": "GM-1",
+        "remark": "",
+        "monthTotals": {
+          "Apr 2025": 165,
+          "May 2025": 132,
+          "Jun 2025": 225,
+          "Jul 2025": null
+        },
+        "monthsFiled": 3,
+        "totalFees": 470,
+        "totalInterest": 5,
+        "totalTax": 47,
+        "totalBilled": 522,
+        "totalReceived": 100,
+        "unallocatedReceived": 20,
+        "outstanding": 422
+      },
+      {
+        "id": "gst-gold-unalloc",
+        "companyName": "Golden Unallocated Co",
+        "userId": "gold.unalloc",
+        "phone": "9000020004",
+        "referenceNumber": "GU-1",
+        "remark": "",
+        "monthTotals": {
+          "Apr 2025": null,
+          "May 2025": null,
+          "Jun 2025": null,
+          "Jul 2025": 275
+        },
+        "monthsFiled": 1,
+        "totalFees": 250,
+        "totalInterest": 0,
+        "totalTax": 25,
+        "totalBilled": 275,
+        "totalReceived": 175,
+        "unallocatedReceived": 75,
+        "outstanding": 100
+      },
+      {
+        "id": "gst-gold-edge",
+        "companyName": "Golden Edge Cases Co",
+        "userId": "gold.edge",
+        "phone": "9000020005",
+        "referenceNumber": "GE-1",
+        "remark": "",
+        "monthTotals": {
+          "Apr 2025": null,
+          "May 2025": null,
+          "Jun 2025": 120,
+          "Jul 2025": null
+        },
+        "monthsFiled": 1,
+        "totalFees": 100,
+        "totalInterest": 0,
+        "totalTax": 0,
+        "totalBilled": 120,
+        "totalReceived": 150,
+        "unallocatedReceived": 0,
+        "outstanding": 0
+      },
+      {
+        "id": "gst-gold-empty",
+        "companyName": "Golden No Filings Co",
+        "userId": "gold.empty",
+        "phone": "9000020006",
+        "referenceNumber": "",
+        "remark": "",
+        "monthTotals": {
+          "Apr 2025": null,
+          "May 2025": null,
+          "Jun 2025": null,
+          "Jul 2025": null
+        },
+        "monthsFiled": 0,
+        "totalFees": 0,
+        "totalInterest": 0,
+        "totalTax": 0,
+        "totalBilled": 0,
+        "totalReceived": 0,
+        "unallocatedReceived": 0,
+        "outstanding": 0
+      }
+    ],
+    "gstFy2526": {
+      "totalBilled": 2637,
+      "totalReceived": 1030,
+      "totalOutstanding": 1637,
+      "totalEntries": 9,
+      "unallocatedReceived": 95
+    }
+  },
+  "dashboard": {
+    "fyFull": {
+      "scope": {
+        "kind": "fy",
+        "fy": "FY 2025-26"
+      },
+      "scopeLabel": "FY 2025-26",
+      "range": {
+        "startKey": 24303,
+        "endKey": 24314
+      },
+      "totals": {
+        "it": {
+          "billed": 2500,
+          "received": 1150,
+          "outstanding": 1550,
+          "entries": 4
+        },
+        "gst": {
+          "billed": 2637,
+          "received": 1030,
+          "outstanding": 1637,
+          "entries": 9,
+          "unallocated": 95,
+          "unallocatedExcluded": true
+        },
+        "combined": {
+          "billed": 5137,
+          "received": 2180,
+          "outstanding": 3187
+        },
+        "collectionPct": 42.43722016741289
+      },
+      "it": {
+        "totalClients": 5,
+        "withFilings": 4,
+        "completed": 3,
+        "inProgress": 1,
+        "pending": 1,
+        "progressPct": 60,
+        "yearRows": [
+          {
+            "ay": "AY 2025-26",
+            "fy": "FY 2025-26",
+            "entries": 4,
+            "completed": 3,
+            "billed": 2500,
+            "received": 1150,
+            "outstanding": 1550,
+            "collectionPct": 46
+          },
+          {
+            "ay": "AY 2024-25",
+            "fy": "FY 2024-25",
+            "entries": 1,
+            "completed": 1,
+            "billed": 800,
+            "received": 800,
+            "outstanding": 0,
+            "collectionPct": 100
+          }
+        ],
+        "pendingClients": [
+          {
+            "id": "cli-gold-003",
+            "name": "Golden Charlie (no filings)",
+            "pan": "ZZZPZ1003Z",
+            "phone": "9000010003",
+            "lastAy": ""
+          }
+        ],
+        "ayLabels": [
+          "AY 2025-26"
+        ],
+        "upcoming": false
+      },
+      "gst": {
+        "totalCompanies": 6,
+        "withFilings": 5,
+        "completed": 9,
+        "pending": 14,
+        "progressPct": 39.130434782608695,
+        "monthRows": [
+          {
+            "month": "Apr 2025",
+            "key": 24303,
+            "filed": 3,
+            "expected": 5,
+            "pending": 2,
+            "billed": 1225,
+            "received": 600,
+            "outstanding": 625,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "May 2025",
+            "key": 24304,
+            "filed": 3,
+            "expected": 6,
+            "pending": 3,
+            "billed": 792,
+            "received": 100,
+            "outstanding": 692,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Jun 2025",
+            "key": 24305,
+            "filed": 2,
+            "expected": 6,
+            "pending": 4,
+            "billed": 345,
+            "received": 230,
+            "outstanding": 145,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Jul 2025",
+            "key": 24306,
+            "filed": 1,
+            "expected": 6,
+            "pending": 5,
+            "billed": 275,
+            "received": 100,
+            "outstanding": 175,
+            "isCurrent": true,
+            "isFuture": false
+          },
+          {
+            "month": "Aug 2025",
+            "key": 24307,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Sep 2025",
+            "key": 24308,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Oct 2025",
+            "key": 24309,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Nov 2025",
+            "key": 24310,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Dec 2025",
+            "key": 24311,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Jan 2026",
+            "key": 24312,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Feb 2026",
+            "key": 24313,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Mar 2026",
+            "key": 24314,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          }
+        ],
+        "pendingCompanies": [
+          {
+            "id": "gst-gold-edge",
+            "companyName": "Golden Edge Cases Co",
+            "userId": "gold.edge",
+            "pendingMonths": [
+              "Apr 2025",
+              "May 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-empty",
+            "companyName": "Golden No Filings Co",
+            "userId": "gold.empty",
+            "pendingMonths": [
+              "May 2025",
+              "Jun 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-unalloc",
+            "companyName": "Golden Unallocated Co",
+            "userId": "gold.unalloc",
+            "pendingMonths": [
+              "Apr 2025",
+              "May 2025",
+              "Jun 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-legacy",
+            "companyName": "Golden Legacy Traders",
+            "userId": "gold.legacy",
+            "pendingMonths": [
+              "Jun 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-pay",
+            "companyName": "Golden Payment Lines Co",
+            "userId": "gold.pay",
+            "pendingMonths": [
+              "Jun 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-mixed",
+            "companyName": "Golden Mixed Mode Co",
+            "userId": "gold.mixed",
+            "pendingMonths": [
+              "Jul 2025"
+            ]
+          }
+        ],
+        "upcoming": false
+      },
+      "analytics": {
+        "monthly": [
+          {
+            "key": 24303,
+            "label": "Apr 2025",
+            "short": "Apr",
+            "it": 0,
+            "gst": 450,
+            "total": 450
+          },
+          {
+            "key": 24304,
+            "label": "May 2025",
+            "short": "May",
+            "it": 0,
+            "gst": 250,
+            "total": 250
+          },
+          {
+            "key": 24305,
+            "label": "Jun 2025",
+            "short": "Jun",
+            "it": 500,
+            "gst": 230,
+            "total": 730
+          },
+          {
+            "key": 24306,
+            "label": "Jul 2025",
+            "short": "Jul",
+            "it": 250,
+            "gst": 100,
+            "total": 350
+          },
+          {
+            "key": 24307,
+            "label": "Aug 2025",
+            "short": "Aug",
+            "it": 400,
+            "gst": 0,
+            "total": 400
+          },
+          {
+            "key": 24308,
+            "label": "Sep 2025",
+            "short": "Sep",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24309,
+            "label": "Oct 2025",
+            "short": "Oct",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24310,
+            "label": "Nov 2025",
+            "short": "Nov",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24311,
+            "label": "Dec 2025",
+            "short": "Dec",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24312,
+            "label": "Jan 2026",
+            "short": "Jan",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24313,
+            "label": "Feb 2026",
+            "short": "Feb",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24314,
+            "label": "Mar 2026",
+            "short": "Mar",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          }
+        ],
+        "unplaced": {
+          "it": 0,
+          "gst": 0
+        },
+        "gstByFilingMonth": 350,
+        "fyRows": [
+          {
+            "fy": "FY 2024-25",
+            "itReceived": 800,
+            "gstReceived": 0,
+            "itOutstanding": 0,
+            "gstOutstanding": 0
+          },
+          {
+            "fy": "FY 2025-26",
+            "itReceived": 1150,
+            "gstReceived": 1030,
+            "itOutstanding": 1550,
+            "gstOutstanding": 1637
+          }
+        ]
+      },
+      "pending": {
+        "outstandingItems": [
+          {
+            "kind": "it",
+            "id": "cli-gold-001",
+            "name": "Golden Alpha",
+            "sub": "AY 2025-26",
+            "billed": 1000,
+            "received": 400,
+            "outstanding": 600,
+            "status": "partial"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-pay",
+            "name": "Golden Payment Lines Co",
+            "sub": "2 months",
+            "billed": 890,
+            "received": 350,
+            "outstanding": 540,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-legacy",
+            "name": "Golden Legacy Traders",
+            "sub": "2 months",
+            "billed": 830,
+            "received": 300,
+            "outstanding": 530,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "it",
+            "id": "cli-gold-002",
+            "name": "Golden Bravo (in progress)",
+            "sub": "AY 2025-26",
+            "billed": 500,
+            "received": 0,
+            "outstanding": 500,
+            "status": "unpaid"
+          },
+          {
+            "kind": "it",
+            "id": "cli-gold-005",
+            "name": "Golden Echo (stored balance missing)",
+            "sub": "AY 2025-26",
+            "billed": 700,
+            "received": 250,
+            "outstanding": 450,
+            "status": "partial"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-mixed",
+            "name": "Golden Mixed Mode Co",
+            "sub": "3 months",
+            "billed": 522,
+            "received": 130,
+            "outstanding": 392,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-unalloc",
+            "name": "Golden Unallocated Co",
+            "sub": "Jul 2025",
+            "billed": 275,
+            "received": 100,
+            "outstanding": 175,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          }
+        ],
+        "outstandingItCount": 3,
+        "outstandingGstCount": 4,
+        "reminders": [
+          {
+            "id": "gst-unallocated",
+            "tone": "blue",
+            "title": "GST receipts not allocated to a month",
+            "detail": "₹95 across 2 companies (not part of FY figures)",
+            "target": {
+              "type": "gst-module"
+            }
+          },
+          {
+            "id": "gst-over-receipt",
+            "tone": "orange",
+            "title": "GST months with received above billed",
+            "detail": "1 monthly filing has receipts above the month total",
+            "target": {
+              "type": "gst-module"
+            }
+          },
+          {
+            "id": "it-no-date",
+            "tone": "orange",
+            "title": "IT filings without a filing date",
+            "detail": "1 entry is saved but not marked as filed",
+            "target": {
+              "type": "it-module"
+            }
+          },
+          {
+            "id": "others-pending",
+            "tone": "blue",
+            "title": "Tax Audit / Others pending",
+            "detail": "₹250 pending across 1 job (tracked separately)",
+            "target": {
+              "type": "others"
+            }
+          }
+        ],
+        "alertCount": 14
+      },
+      "activities": [
+        {
+          "id": "itp-cli-gold-005-AY 2025-26",
+          "kind": "it-payment",
+          "title": "Payment received — AY 2025-26",
+          "detail": "Golden Echo (stored balance missing)",
+          "amount": 250,
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-005"
+          },
+          "ts": 1752301800000,
+          "date": "2025-07-12"
+        },
+        {
+          "id": "itf-cli-gold-005-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Echo (stored balance missing)",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-005"
+          },
+          "ts": 1752129000000,
+          "date": "2025-07-10"
+        },
+        {
+          "id": "gstp-gst-gold-unalloc-Jul 2025-gold-pay-u1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jul 2025",
+          "detail": "Golden Unallocated Co",
+          "amount": 100,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-unalloc",
+            "month": "Jul 2025"
+          },
+          "ts": 1751956200000,
+          "date": "2025-07-08"
+        },
+        {
+          "id": "oth-ow-gold-2",
+          "kind": "others-work",
+          "title": "Tax Audit / Others job",
+          "detail": "Shot",
+          "target": {
+            "type": "others"
+          },
+          "ts": 1751783400000,
+          "date": "2025-07-06"
+        },
+        {
+          "id": "oth-ow-gold-1",
+          "kind": "others-work",
+          "title": "Tax Audit / Others job",
+          "detail": "GST",
+          "target": {
+            "type": "others"
+          },
+          "ts": 1751697000000,
+          "date": "2025-07-05"
+        },
+        {
+          "id": "itf-cli-gold-001-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Alpha",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-001"
+          },
+          "ts": 1751351400000,
+          "date": "2025-07-01"
+        },
+        {
+          "id": "gstp-gst-gold-edge-Jun 2025-gold-pay-e1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jun 2025",
+          "detail": "Golden Edge Cases Co",
+          "amount": 150,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-edge",
+            "month": "Jun 2025"
+          },
+          "ts": 1751265000000,
+          "date": "2025-06-30"
+        },
+        {
+          "id": "itp-cli-gold-004-AY 2025-26",
+          "kind": "it-payment",
+          "title": "Payment received — AY 2025-26",
+          "detail": "Golden Delta (over-received)",
+          "amount": 500,
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-004"
+          },
+          "ts": 1750401000000,
+          "date": "2025-06-20"
+        },
+        {
+          "id": "itf-cli-gold-004-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Delta (over-received)",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-004"
+          },
+          "ts": 1749969000000,
+          "date": "2025-06-15"
+        },
+        {
+          "id": "gstp-gst-gold-mixed-Jun 2025-gold-pay-m1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jun 2025",
+          "detail": "Golden Mixed Mode Co",
+          "amount": 80,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-mixed",
+            "month": "Jun 2025"
+          },
+          "ts": 1749709800000,
+          "date": "2025-06-12"
+        },
+        {
+          "id": "gstp-gst-gold-pay-May 2025-gold-pay-b1",
+          "kind": "gst-payment",
+          "title": "GST payment received — May 2025",
+          "detail": "Golden Payment Lines Co",
+          "amount": 100,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-pay",
+            "month": "May 2025"
+          },
+          "ts": 1747722600000,
+          "date": "2025-05-20"
+        },
+        {
+          "id": "gstc-gst-gold-empty",
+          "kind": "gst-company",
+          "title": "New GST company added",
+          "detail": "Golden No Filings Co",
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-empty"
+          },
+          "ts": 1746403200000,
+          "date": "2025-05-05"
+        }
+      ]
+    },
+    "fyLast3": {
+      "scope": {
+        "kind": "fy",
+        "fy": "FY 2025-26"
+      },
+      "scopeLabel": "FY 2025-26",
+      "range": {
+        "startKey": 24304,
+        "endKey": 24306
+      },
+      "totals": {
+        "it": {
+          "billed": 2500,
+          "received": 1150,
+          "outstanding": 1550,
+          "entries": 4
+        },
+        "gst": {
+          "billed": 2637,
+          "received": 1030,
+          "outstanding": 1637,
+          "entries": 9,
+          "unallocated": 95,
+          "unallocatedExcluded": true
+        },
+        "combined": {
+          "billed": 5137,
+          "received": 2180,
+          "outstanding": 3187
+        },
+        "collectionPct": 42.43722016741289
+      },
+      "it": {
+        "totalClients": 5,
+        "withFilings": 4,
+        "completed": 3,
+        "inProgress": 1,
+        "pending": 1,
+        "progressPct": 60,
+        "yearRows": [
+          {
+            "ay": "AY 2025-26",
+            "fy": "FY 2025-26",
+            "entries": 4,
+            "completed": 3,
+            "billed": 2500,
+            "received": 1150,
+            "outstanding": 1550,
+            "collectionPct": 46
+          },
+          {
+            "ay": "AY 2024-25",
+            "fy": "FY 2024-25",
+            "entries": 1,
+            "completed": 1,
+            "billed": 800,
+            "received": 800,
+            "outstanding": 0,
+            "collectionPct": 100
+          }
+        ],
+        "pendingClients": [
+          {
+            "id": "cli-gold-003",
+            "name": "Golden Charlie (no filings)",
+            "pan": "ZZZPZ1003Z",
+            "phone": "9000010003",
+            "lastAy": ""
+          }
+        ],
+        "ayLabels": [
+          "AY 2025-26"
+        ],
+        "upcoming": false
+      },
+      "gst": {
+        "totalCompanies": 6,
+        "withFilings": 5,
+        "completed": 9,
+        "pending": 14,
+        "progressPct": 39.130434782608695,
+        "monthRows": [
+          {
+            "month": "Apr 2025",
+            "key": 24303,
+            "filed": 3,
+            "expected": 5,
+            "pending": 2,
+            "billed": 1225,
+            "received": 600,
+            "outstanding": 625,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "May 2025",
+            "key": 24304,
+            "filed": 3,
+            "expected": 6,
+            "pending": 3,
+            "billed": 792,
+            "received": 100,
+            "outstanding": 692,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Jun 2025",
+            "key": 24305,
+            "filed": 2,
+            "expected": 6,
+            "pending": 4,
+            "billed": 345,
+            "received": 230,
+            "outstanding": 145,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Jul 2025",
+            "key": 24306,
+            "filed": 1,
+            "expected": 6,
+            "pending": 5,
+            "billed": 275,
+            "received": 100,
+            "outstanding": 175,
+            "isCurrent": true,
+            "isFuture": false
+          },
+          {
+            "month": "Aug 2025",
+            "key": 24307,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Sep 2025",
+            "key": 24308,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Oct 2025",
+            "key": 24309,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Nov 2025",
+            "key": 24310,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Dec 2025",
+            "key": 24311,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Jan 2026",
+            "key": 24312,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Feb 2026",
+            "key": 24313,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Mar 2026",
+            "key": 24314,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          }
+        ],
+        "pendingCompanies": [
+          {
+            "id": "gst-gold-edge",
+            "companyName": "Golden Edge Cases Co",
+            "userId": "gold.edge",
+            "pendingMonths": [
+              "Apr 2025",
+              "May 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-empty",
+            "companyName": "Golden No Filings Co",
+            "userId": "gold.empty",
+            "pendingMonths": [
+              "May 2025",
+              "Jun 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-unalloc",
+            "companyName": "Golden Unallocated Co",
+            "userId": "gold.unalloc",
+            "pendingMonths": [
+              "Apr 2025",
+              "May 2025",
+              "Jun 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-legacy",
+            "companyName": "Golden Legacy Traders",
+            "userId": "gold.legacy",
+            "pendingMonths": [
+              "Jun 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-pay",
+            "companyName": "Golden Payment Lines Co",
+            "userId": "gold.pay",
+            "pendingMonths": [
+              "Jun 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-mixed",
+            "companyName": "Golden Mixed Mode Co",
+            "userId": "gold.mixed",
+            "pendingMonths": [
+              "Jul 2025"
+            ]
+          }
+        ],
+        "upcoming": false
+      },
+      "analytics": {
+        "monthly": [
+          {
+            "key": 24304,
+            "label": "May 2025",
+            "short": "May",
+            "it": 0,
+            "gst": 250,
+            "total": 250
+          },
+          {
+            "key": 24305,
+            "label": "Jun 2025",
+            "short": "Jun",
+            "it": 500,
+            "gst": 230,
+            "total": 730
+          },
+          {
+            "key": 24306,
+            "label": "Jul 2025",
+            "short": "Jul",
+            "it": 250,
+            "gst": 100,
+            "total": 350
+          }
+        ],
+        "unplaced": {
+          "it": 400,
+          "gst": 450
+        },
+        "gstByFilingMonth": 0,
+        "fyRows": [
+          {
+            "fy": "FY 2024-25",
+            "itReceived": 800,
+            "gstReceived": 0,
+            "itOutstanding": 0,
+            "gstOutstanding": 0
+          },
+          {
+            "fy": "FY 2025-26",
+            "itReceived": 1150,
+            "gstReceived": 1030,
+            "itOutstanding": 1550,
+            "gstOutstanding": 1637
+          }
+        ]
+      },
+      "pending": {
+        "outstandingItems": [
+          {
+            "kind": "it",
+            "id": "cli-gold-001",
+            "name": "Golden Alpha",
+            "sub": "AY 2025-26",
+            "billed": 1000,
+            "received": 400,
+            "outstanding": 600,
+            "status": "partial"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-pay",
+            "name": "Golden Payment Lines Co",
+            "sub": "2 months",
+            "billed": 890,
+            "received": 350,
+            "outstanding": 540,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-legacy",
+            "name": "Golden Legacy Traders",
+            "sub": "2 months",
+            "billed": 830,
+            "received": 300,
+            "outstanding": 530,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "it",
+            "id": "cli-gold-002",
+            "name": "Golden Bravo (in progress)",
+            "sub": "AY 2025-26",
+            "billed": 500,
+            "received": 0,
+            "outstanding": 500,
+            "status": "unpaid"
+          },
+          {
+            "kind": "it",
+            "id": "cli-gold-005",
+            "name": "Golden Echo (stored balance missing)",
+            "sub": "AY 2025-26",
+            "billed": 700,
+            "received": 250,
+            "outstanding": 450,
+            "status": "partial"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-mixed",
+            "name": "Golden Mixed Mode Co",
+            "sub": "3 months",
+            "billed": 522,
+            "received": 130,
+            "outstanding": 392,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-unalloc",
+            "name": "Golden Unallocated Co",
+            "sub": "Jul 2025",
+            "billed": 275,
+            "received": 100,
+            "outstanding": 175,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          }
+        ],
+        "outstandingItCount": 3,
+        "outstandingGstCount": 4,
+        "reminders": [
+          {
+            "id": "gst-unallocated",
+            "tone": "blue",
+            "title": "GST receipts not allocated to a month",
+            "detail": "₹95 across 2 companies (not part of FY figures)",
+            "target": {
+              "type": "gst-module"
+            }
+          },
+          {
+            "id": "gst-over-receipt",
+            "tone": "orange",
+            "title": "GST months with received above billed",
+            "detail": "1 monthly filing has receipts above the month total",
+            "target": {
+              "type": "gst-module"
+            }
+          },
+          {
+            "id": "it-no-date",
+            "tone": "orange",
+            "title": "IT filings without a filing date",
+            "detail": "1 entry is saved but not marked as filed",
+            "target": {
+              "type": "it-module"
+            }
+          },
+          {
+            "id": "others-pending",
+            "tone": "blue",
+            "title": "Tax Audit / Others pending",
+            "detail": "₹250 pending across 1 job (tracked separately)",
+            "target": {
+              "type": "others"
+            }
+          }
+        ],
+        "alertCount": 14
+      },
+      "activities": [
+        {
+          "id": "itp-cli-gold-005-AY 2025-26",
+          "kind": "it-payment",
+          "title": "Payment received — AY 2025-26",
+          "detail": "Golden Echo (stored balance missing)",
+          "amount": 250,
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-005"
+          },
+          "ts": 1752301800000,
+          "date": "2025-07-12"
+        },
+        {
+          "id": "itf-cli-gold-005-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Echo (stored balance missing)",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-005"
+          },
+          "ts": 1752129000000,
+          "date": "2025-07-10"
+        },
+        {
+          "id": "gstp-gst-gold-unalloc-Jul 2025-gold-pay-u1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jul 2025",
+          "detail": "Golden Unallocated Co",
+          "amount": 100,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-unalloc",
+            "month": "Jul 2025"
+          },
+          "ts": 1751956200000,
+          "date": "2025-07-08"
+        },
+        {
+          "id": "oth-ow-gold-2",
+          "kind": "others-work",
+          "title": "Tax Audit / Others job",
+          "detail": "Shot",
+          "target": {
+            "type": "others"
+          },
+          "ts": 1751783400000,
+          "date": "2025-07-06"
+        },
+        {
+          "id": "oth-ow-gold-1",
+          "kind": "others-work",
+          "title": "Tax Audit / Others job",
+          "detail": "GST",
+          "target": {
+            "type": "others"
+          },
+          "ts": 1751697000000,
+          "date": "2025-07-05"
+        },
+        {
+          "id": "itf-cli-gold-001-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Alpha",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-001"
+          },
+          "ts": 1751351400000,
+          "date": "2025-07-01"
+        },
+        {
+          "id": "gstp-gst-gold-edge-Jun 2025-gold-pay-e1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jun 2025",
+          "detail": "Golden Edge Cases Co",
+          "amount": 150,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-edge",
+            "month": "Jun 2025"
+          },
+          "ts": 1751265000000,
+          "date": "2025-06-30"
+        },
+        {
+          "id": "itp-cli-gold-004-AY 2025-26",
+          "kind": "it-payment",
+          "title": "Payment received — AY 2025-26",
+          "detail": "Golden Delta (over-received)",
+          "amount": 500,
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-004"
+          },
+          "ts": 1750401000000,
+          "date": "2025-06-20"
+        },
+        {
+          "id": "itf-cli-gold-004-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Delta (over-received)",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-004"
+          },
+          "ts": 1749969000000,
+          "date": "2025-06-15"
+        },
+        {
+          "id": "gstp-gst-gold-mixed-Jun 2025-gold-pay-m1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jun 2025",
+          "detail": "Golden Mixed Mode Co",
+          "amount": 80,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-mixed",
+            "month": "Jun 2025"
+          },
+          "ts": 1749709800000,
+          "date": "2025-06-12"
+        },
+        {
+          "id": "gstp-gst-gold-pay-May 2025-gold-pay-b1",
+          "kind": "gst-payment",
+          "title": "GST payment received — May 2025",
+          "detail": "Golden Payment Lines Co",
+          "amount": 100,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-pay",
+            "month": "May 2025"
+          },
+          "ts": 1747722600000,
+          "date": "2025-05-20"
+        },
+        {
+          "id": "gstc-gst-gold-empty",
+          "kind": "gst-company",
+          "title": "New GST company added",
+          "detail": "Golden No Filings Co",
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-empty"
+          },
+          "ts": 1746403200000,
+          "date": "2025-05-05"
+        }
+      ]
+    },
+    "fyLast6": {
+      "scope": {
+        "kind": "fy",
+        "fy": "FY 2025-26"
+      },
+      "scopeLabel": "FY 2025-26",
+      "range": {
+        "startKey": 24301,
+        "endKey": 24306
+      },
+      "totals": {
+        "it": {
+          "billed": 2500,
+          "received": 1150,
+          "outstanding": 1550,
+          "entries": 4
+        },
+        "gst": {
+          "billed": 2637,
+          "received": 1030,
+          "outstanding": 1637,
+          "entries": 9,
+          "unallocated": 95,
+          "unallocatedExcluded": true
+        },
+        "combined": {
+          "billed": 5137,
+          "received": 2180,
+          "outstanding": 3187
+        },
+        "collectionPct": 42.43722016741289
+      },
+      "it": {
+        "totalClients": 5,
+        "withFilings": 4,
+        "completed": 3,
+        "inProgress": 1,
+        "pending": 1,
+        "progressPct": 60,
+        "yearRows": [
+          {
+            "ay": "AY 2025-26",
+            "fy": "FY 2025-26",
+            "entries": 4,
+            "completed": 3,
+            "billed": 2500,
+            "received": 1150,
+            "outstanding": 1550,
+            "collectionPct": 46
+          },
+          {
+            "ay": "AY 2024-25",
+            "fy": "FY 2024-25",
+            "entries": 1,
+            "completed": 1,
+            "billed": 800,
+            "received": 800,
+            "outstanding": 0,
+            "collectionPct": 100
+          }
+        ],
+        "pendingClients": [
+          {
+            "id": "cli-gold-003",
+            "name": "Golden Charlie (no filings)",
+            "pan": "ZZZPZ1003Z",
+            "phone": "9000010003",
+            "lastAy": ""
+          }
+        ],
+        "ayLabels": [
+          "AY 2025-26"
+        ],
+        "upcoming": false
+      },
+      "gst": {
+        "totalCompanies": 6,
+        "withFilings": 5,
+        "completed": 9,
+        "pending": 14,
+        "progressPct": 39.130434782608695,
+        "monthRows": [
+          {
+            "month": "Apr 2025",
+            "key": 24303,
+            "filed": 3,
+            "expected": 5,
+            "pending": 2,
+            "billed": 1225,
+            "received": 600,
+            "outstanding": 625,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "May 2025",
+            "key": 24304,
+            "filed": 3,
+            "expected": 6,
+            "pending": 3,
+            "billed": 792,
+            "received": 100,
+            "outstanding": 692,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Jun 2025",
+            "key": 24305,
+            "filed": 2,
+            "expected": 6,
+            "pending": 4,
+            "billed": 345,
+            "received": 230,
+            "outstanding": 145,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Jul 2025",
+            "key": 24306,
+            "filed": 1,
+            "expected": 6,
+            "pending": 5,
+            "billed": 275,
+            "received": 100,
+            "outstanding": 175,
+            "isCurrent": true,
+            "isFuture": false
+          },
+          {
+            "month": "Aug 2025",
+            "key": 24307,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Sep 2025",
+            "key": 24308,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Oct 2025",
+            "key": 24309,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Nov 2025",
+            "key": 24310,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Dec 2025",
+            "key": 24311,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Jan 2026",
+            "key": 24312,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Feb 2026",
+            "key": 24313,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          },
+          {
+            "month": "Mar 2026",
+            "key": 24314,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": true
+          }
+        ],
+        "pendingCompanies": [
+          {
+            "id": "gst-gold-edge",
+            "companyName": "Golden Edge Cases Co",
+            "userId": "gold.edge",
+            "pendingMonths": [
+              "Apr 2025",
+              "May 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-empty",
+            "companyName": "Golden No Filings Co",
+            "userId": "gold.empty",
+            "pendingMonths": [
+              "May 2025",
+              "Jun 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-unalloc",
+            "companyName": "Golden Unallocated Co",
+            "userId": "gold.unalloc",
+            "pendingMonths": [
+              "Apr 2025",
+              "May 2025",
+              "Jun 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-legacy",
+            "companyName": "Golden Legacy Traders",
+            "userId": "gold.legacy",
+            "pendingMonths": [
+              "Jun 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-pay",
+            "companyName": "Golden Payment Lines Co",
+            "userId": "gold.pay",
+            "pendingMonths": [
+              "Jun 2025",
+              "Jul 2025"
+            ]
+          },
+          {
+            "id": "gst-gold-mixed",
+            "companyName": "Golden Mixed Mode Co",
+            "userId": "gold.mixed",
+            "pendingMonths": [
+              "Jul 2025"
+            ]
+          }
+        ],
+        "upcoming": false
+      },
+      "analytics": {
+        "monthly": [
+          {
+            "key": 24301,
+            "label": "Feb 2025",
+            "short": "Feb",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24302,
+            "label": "Mar 2025",
+            "short": "Mar",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24303,
+            "label": "Apr 2025",
+            "short": "Apr",
+            "it": 0,
+            "gst": 450,
+            "total": 450
+          },
+          {
+            "key": 24304,
+            "label": "May 2025",
+            "short": "May",
+            "it": 0,
+            "gst": 250,
+            "total": 250
+          },
+          {
+            "key": 24305,
+            "label": "Jun 2025",
+            "short": "Jun",
+            "it": 500,
+            "gst": 230,
+            "total": 730
+          },
+          {
+            "key": 24306,
+            "label": "Jul 2025",
+            "short": "Jul",
+            "it": 250,
+            "gst": 100,
+            "total": 350
+          }
+        ],
+        "unplaced": {
+          "it": 400,
+          "gst": 0
+        },
+        "gstByFilingMonth": 350,
+        "fyRows": [
+          {
+            "fy": "FY 2024-25",
+            "itReceived": 800,
+            "gstReceived": 0,
+            "itOutstanding": 0,
+            "gstOutstanding": 0
+          },
+          {
+            "fy": "FY 2025-26",
+            "itReceived": 1150,
+            "gstReceived": 1030,
+            "itOutstanding": 1550,
+            "gstOutstanding": 1637
+          }
+        ]
+      },
+      "pending": {
+        "outstandingItems": [
+          {
+            "kind": "it",
+            "id": "cli-gold-001",
+            "name": "Golden Alpha",
+            "sub": "AY 2025-26",
+            "billed": 1000,
+            "received": 400,
+            "outstanding": 600,
+            "status": "partial"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-pay",
+            "name": "Golden Payment Lines Co",
+            "sub": "2 months",
+            "billed": 890,
+            "received": 350,
+            "outstanding": 540,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-legacy",
+            "name": "Golden Legacy Traders",
+            "sub": "2 months",
+            "billed": 830,
+            "received": 300,
+            "outstanding": 530,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "it",
+            "id": "cli-gold-002",
+            "name": "Golden Bravo (in progress)",
+            "sub": "AY 2025-26",
+            "billed": 500,
+            "received": 0,
+            "outstanding": 500,
+            "status": "unpaid"
+          },
+          {
+            "kind": "it",
+            "id": "cli-gold-005",
+            "name": "Golden Echo (stored balance missing)",
+            "sub": "AY 2025-26",
+            "billed": 700,
+            "received": 250,
+            "outstanding": 450,
+            "status": "partial"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-mixed",
+            "name": "Golden Mixed Mode Co",
+            "sub": "3 months",
+            "billed": 522,
+            "received": 130,
+            "outstanding": 392,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-unalloc",
+            "name": "Golden Unallocated Co",
+            "sub": "Jul 2025",
+            "billed": 275,
+            "received": 100,
+            "outstanding": 175,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          }
+        ],
+        "outstandingItCount": 3,
+        "outstandingGstCount": 4,
+        "reminders": [
+          {
+            "id": "gst-unallocated",
+            "tone": "blue",
+            "title": "GST receipts not allocated to a month",
+            "detail": "₹95 across 2 companies (not part of FY figures)",
+            "target": {
+              "type": "gst-module"
+            }
+          },
+          {
+            "id": "gst-over-receipt",
+            "tone": "orange",
+            "title": "GST months with received above billed",
+            "detail": "1 monthly filing has receipts above the month total",
+            "target": {
+              "type": "gst-module"
+            }
+          },
+          {
+            "id": "it-no-date",
+            "tone": "orange",
+            "title": "IT filings without a filing date",
+            "detail": "1 entry is saved but not marked as filed",
+            "target": {
+              "type": "it-module"
+            }
+          },
+          {
+            "id": "others-pending",
+            "tone": "blue",
+            "title": "Tax Audit / Others pending",
+            "detail": "₹250 pending across 1 job (tracked separately)",
+            "target": {
+              "type": "others"
+            }
+          }
+        ],
+        "alertCount": 14
+      },
+      "activities": [
+        {
+          "id": "itp-cli-gold-005-AY 2025-26",
+          "kind": "it-payment",
+          "title": "Payment received — AY 2025-26",
+          "detail": "Golden Echo (stored balance missing)",
+          "amount": 250,
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-005"
+          },
+          "ts": 1752301800000,
+          "date": "2025-07-12"
+        },
+        {
+          "id": "itf-cli-gold-005-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Echo (stored balance missing)",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-005"
+          },
+          "ts": 1752129000000,
+          "date": "2025-07-10"
+        },
+        {
+          "id": "gstp-gst-gold-unalloc-Jul 2025-gold-pay-u1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jul 2025",
+          "detail": "Golden Unallocated Co",
+          "amount": 100,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-unalloc",
+            "month": "Jul 2025"
+          },
+          "ts": 1751956200000,
+          "date": "2025-07-08"
+        },
+        {
+          "id": "oth-ow-gold-2",
+          "kind": "others-work",
+          "title": "Tax Audit / Others job",
+          "detail": "Shot",
+          "target": {
+            "type": "others"
+          },
+          "ts": 1751783400000,
+          "date": "2025-07-06"
+        },
+        {
+          "id": "oth-ow-gold-1",
+          "kind": "others-work",
+          "title": "Tax Audit / Others job",
+          "detail": "GST",
+          "target": {
+            "type": "others"
+          },
+          "ts": 1751697000000,
+          "date": "2025-07-05"
+        },
+        {
+          "id": "itf-cli-gold-001-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Alpha",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-001"
+          },
+          "ts": 1751351400000,
+          "date": "2025-07-01"
+        },
+        {
+          "id": "gstp-gst-gold-edge-Jun 2025-gold-pay-e1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jun 2025",
+          "detail": "Golden Edge Cases Co",
+          "amount": 150,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-edge",
+            "month": "Jun 2025"
+          },
+          "ts": 1751265000000,
+          "date": "2025-06-30"
+        },
+        {
+          "id": "itp-cli-gold-004-AY 2025-26",
+          "kind": "it-payment",
+          "title": "Payment received — AY 2025-26",
+          "detail": "Golden Delta (over-received)",
+          "amount": 500,
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-004"
+          },
+          "ts": 1750401000000,
+          "date": "2025-06-20"
+        },
+        {
+          "id": "itf-cli-gold-004-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Delta (over-received)",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-004"
+          },
+          "ts": 1749969000000,
+          "date": "2025-06-15"
+        },
+        {
+          "id": "gstp-gst-gold-mixed-Jun 2025-gold-pay-m1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jun 2025",
+          "detail": "Golden Mixed Mode Co",
+          "amount": 80,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-mixed",
+            "month": "Jun 2025"
+          },
+          "ts": 1749709800000,
+          "date": "2025-06-12"
+        },
+        {
+          "id": "gstp-gst-gold-pay-May 2025-gold-pay-b1",
+          "kind": "gst-payment",
+          "title": "GST payment received — May 2025",
+          "detail": "Golden Payment Lines Co",
+          "amount": 100,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-pay",
+            "month": "May 2025"
+          },
+          "ts": 1747722600000,
+          "date": "2025-05-20"
+        },
+        {
+          "id": "gstc-gst-gold-empty",
+          "kind": "gst-company",
+          "title": "New GST company added",
+          "detail": "Golden No Filings Co",
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-empty"
+          },
+          "ts": 1746403200000,
+          "date": "2025-05-05"
+        }
+      ]
+    },
+    "all": {
+      "scope": {
+        "kind": "all"
+      },
+      "scopeLabel": "All years",
+      "range": {
+        "startKey": 24295,
+        "endKey": 24306
+      },
+      "totals": {
+        "it": {
+          "billed": 3300,
+          "received": 1950,
+          "outstanding": 1550,
+          "entries": 5
+        },
+        "gst": {
+          "billed": 2637,
+          "received": 1475,
+          "outstanding": 1192,
+          "entries": 9,
+          "unallocated": 95,
+          "unallocatedExcluded": false
+        },
+        "combined": {
+          "billed": 5937,
+          "received": 3425,
+          "outstanding": 2742
+        },
+        "collectionPct": 57.68906855314132
+      },
+      "it": {
+        "totalClients": 5,
+        "withFilings": 4,
+        "completed": 4,
+        "inProgress": 1,
+        "pending": 1,
+        "progressPct": 66.66666666666666,
+        "yearRows": [
+          {
+            "ay": "AY 2025-26",
+            "fy": "FY 2025-26",
+            "entries": 4,
+            "completed": 3,
+            "billed": 2500,
+            "received": 1150,
+            "outstanding": 1550,
+            "collectionPct": 46
+          },
+          {
+            "ay": "AY 2024-25",
+            "fy": "FY 2024-25",
+            "entries": 1,
+            "completed": 1,
+            "billed": 800,
+            "received": 800,
+            "outstanding": 0,
+            "collectionPct": 100
+          }
+        ],
+        "pendingClients": [
+          {
+            "id": "cli-gold-003",
+            "name": "Golden Charlie (no filings)",
+            "pan": "ZZZPZ1003Z",
+            "phone": "9000010003",
+            "lastAy": ""
+          }
+        ],
+        "ayLabels": [
+          "AY 2024-25",
+          "AY 2025-26"
+        ],
+        "upcoming": false
+      },
+      "gst": {
+        "totalCompanies": 6,
+        "withFilings": 5,
+        "completed": 9,
+        "pending": 1,
+        "progressPct": 90,
+        "monthRows": [
+          {
+            "month": "Aug 2024",
+            "key": 24295,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Sep 2024",
+            "key": 24296,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Oct 2024",
+            "key": 24297,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Nov 2024",
+            "key": 24298,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Dec 2024",
+            "key": 24299,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Jan 2025",
+            "key": 24300,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Feb 2025",
+            "key": 24301,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Mar 2025",
+            "key": 24302,
+            "filed": 0,
+            "expected": 0,
+            "pending": 0,
+            "billed": 0,
+            "received": 0,
+            "outstanding": 0,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Apr 2025",
+            "key": 24303,
+            "filed": 3,
+            "expected": 5,
+            "pending": 2,
+            "billed": 1225,
+            "received": 600,
+            "outstanding": 625,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "May 2025",
+            "key": 24304,
+            "filed": 3,
+            "expected": 6,
+            "pending": 3,
+            "billed": 792,
+            "received": 100,
+            "outstanding": 692,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Jun 2025",
+            "key": 24305,
+            "filed": 2,
+            "expected": 6,
+            "pending": 4,
+            "billed": 345,
+            "received": 230,
+            "outstanding": 145,
+            "isCurrent": false,
+            "isFuture": false
+          },
+          {
+            "month": "Jul 2025",
+            "key": 24306,
+            "filed": 1,
+            "expected": 6,
+            "pending": 5,
+            "billed": 275,
+            "received": 100,
+            "outstanding": 175,
+            "isCurrent": true,
+            "isFuture": false
+          }
+        ],
+        "pendingCompanies": [
+          {
+            "id": "gst-gold-empty",
+            "companyName": "Golden No Filings Co",
+            "userId": "gold.empty",
+            "pendingMonths": []
+          }
+        ],
+        "upcoming": false
+      },
+      "analytics": {
+        "monthly": [
+          {
+            "key": 24295,
+            "label": "Aug 2024",
+            "short": "Aug",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24296,
+            "label": "Sep 2024",
+            "short": "Sep",
+            "it": 800,
+            "gst": 0,
+            "total": 800
+          },
+          {
+            "key": 24297,
+            "label": "Oct 2024",
+            "short": "Oct",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24298,
+            "label": "Nov 2024",
+            "short": "Nov",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24299,
+            "label": "Dec 2024",
+            "short": "Dec",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24300,
+            "label": "Jan 2025",
+            "short": "Jan",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24301,
+            "label": "Feb 2025",
+            "short": "Feb",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24302,
+            "label": "Mar 2025",
+            "short": "Mar",
+            "it": 0,
+            "gst": 0,
+            "total": 0
+          },
+          {
+            "key": 24303,
+            "label": "Apr 2025",
+            "short": "Apr",
+            "it": 0,
+            "gst": 450,
+            "total": 450
+          },
+          {
+            "key": 24304,
+            "label": "May 2025",
+            "short": "May",
+            "it": 0,
+            "gst": 250,
+            "total": 250
+          },
+          {
+            "key": 24305,
+            "label": "Jun 2025",
+            "short": "Jun",
+            "it": 500,
+            "gst": 230,
+            "total": 730
+          },
+          {
+            "key": 24306,
+            "label": "Jul 2025",
+            "short": "Jul",
+            "it": 250,
+            "gst": 100,
+            "total": 350
+          }
+        ],
+        "unplaced": {
+          "it": 400,
+          "gst": 445
+        },
+        "gstByFilingMonth": 350,
+        "fyRows": [
+          {
+            "fy": "FY 2024-25",
+            "itReceived": 800,
+            "gstReceived": 0,
+            "itOutstanding": 0,
+            "gstOutstanding": 0
+          },
+          {
+            "fy": "FY 2025-26",
+            "itReceived": 1150,
+            "gstReceived": 1030,
+            "itOutstanding": 1550,
+            "gstOutstanding": 1637
+          }
+        ]
+      },
+      "pending": {
+        "outstandingItems": [
+          {
+            "kind": "it",
+            "id": "cli-gold-001",
+            "name": "Golden Alpha",
+            "sub": "AY 2025-26",
+            "billed": 1800,
+            "received": 1200,
+            "outstanding": 600,
+            "status": "partial"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-pay",
+            "name": "Golden Payment Lines Co",
+            "sub": "2 months",
+            "billed": 890,
+            "received": 350,
+            "outstanding": 540,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "it",
+            "id": "cli-gold-002",
+            "name": "Golden Bravo (in progress)",
+            "sub": "AY 2025-26",
+            "billed": 500,
+            "received": 0,
+            "outstanding": 500,
+            "status": "unpaid"
+          },
+          {
+            "kind": "it",
+            "id": "cli-gold-005",
+            "name": "Golden Echo (stored balance missing)",
+            "sub": "AY 2025-26",
+            "billed": 700,
+            "received": 250,
+            "outstanding": 450,
+            "status": "partial"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-mixed",
+            "name": "Golden Mixed Mode Co",
+            "sub": "3 months",
+            "billed": 522,
+            "received": 100,
+            "outstanding": 422,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-legacy",
+            "name": "Golden Legacy Traders",
+            "sub": "2 months",
+            "billed": 830,
+            "received": 700,
+            "outstanding": 130,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          },
+          {
+            "kind": "gst",
+            "id": "gst-gold-unalloc",
+            "name": "Golden Unallocated Co",
+            "sub": "Jul 2025",
+            "billed": 275,
+            "received": 175,
+            "outstanding": 100,
+            "status": "partial",
+            "fy": "FY 2025-26"
+          }
+        ],
+        "outstandingItCount": 3,
+        "outstandingGstCount": 4,
+        "reminders": [
+          {
+            "id": "gst-unallocated",
+            "tone": "blue",
+            "title": "GST receipts not allocated to a month",
+            "detail": "₹95 across 2 companies",
+            "target": {
+              "type": "gst-module"
+            }
+          },
+          {
+            "id": "gst-over-receipt",
+            "tone": "orange",
+            "title": "GST months with received above billed",
+            "detail": "1 monthly filing has receipts above the month total",
+            "target": {
+              "type": "gst-module"
+            }
+          },
+          {
+            "id": "it-no-date",
+            "tone": "orange",
+            "title": "IT filings without a filing date",
+            "detail": "1 entry is saved but not marked as filed",
+            "target": {
+              "type": "it-module"
+            }
+          },
+          {
+            "id": "others-pending",
+            "tone": "blue",
+            "title": "Tax Audit / Others pending",
+            "detail": "₹250 pending across 1 job (tracked separately)",
+            "target": {
+              "type": "others"
+            }
+          }
+        ],
+        "alertCount": 9
+      },
+      "activities": [
+        {
+          "id": "itp-cli-gold-005-AY 2025-26",
+          "kind": "it-payment",
+          "title": "Payment received — AY 2025-26",
+          "detail": "Golden Echo (stored balance missing)",
+          "amount": 250,
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-005"
+          },
+          "ts": 1752301800000,
+          "date": "2025-07-12"
+        },
+        {
+          "id": "itf-cli-gold-005-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Echo (stored balance missing)",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-005"
+          },
+          "ts": 1752129000000,
+          "date": "2025-07-10"
+        },
+        {
+          "id": "gstp-gst-gold-unalloc-Jul 2025-gold-pay-u1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jul 2025",
+          "detail": "Golden Unallocated Co",
+          "amount": 100,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-unalloc",
+            "month": "Jul 2025"
+          },
+          "ts": 1751956200000,
+          "date": "2025-07-08"
+        },
+        {
+          "id": "oth-ow-gold-2",
+          "kind": "others-work",
+          "title": "Tax Audit / Others job",
+          "detail": "Shot",
+          "target": {
+            "type": "others"
+          },
+          "ts": 1751783400000,
+          "date": "2025-07-06"
+        },
+        {
+          "id": "oth-ow-gold-1",
+          "kind": "others-work",
+          "title": "Tax Audit / Others job",
+          "detail": "GST",
+          "target": {
+            "type": "others"
+          },
+          "ts": 1751697000000,
+          "date": "2025-07-05"
+        },
+        {
+          "id": "itf-cli-gold-001-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Alpha",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-001"
+          },
+          "ts": 1751351400000,
+          "date": "2025-07-01"
+        },
+        {
+          "id": "gstp-gst-gold-edge-Jun 2025-gold-pay-e1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jun 2025",
+          "detail": "Golden Edge Cases Co",
+          "amount": 150,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-edge",
+            "month": "Jun 2025"
+          },
+          "ts": 1751265000000,
+          "date": "2025-06-30"
+        },
+        {
+          "id": "itp-cli-gold-004-AY 2025-26",
+          "kind": "it-payment",
+          "title": "Payment received — AY 2025-26",
+          "detail": "Golden Delta (over-received)",
+          "amount": 500,
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-004"
+          },
+          "ts": 1750401000000,
+          "date": "2025-06-20"
+        },
+        {
+          "id": "itf-cli-gold-004-AY 2025-26",
+          "kind": "it-filing",
+          "title": "IT filing — AY 2025-26",
+          "detail": "Golden Delta (over-received)",
+          "target": {
+            "type": "it-client",
+            "clientId": "cli-gold-004"
+          },
+          "ts": 1749969000000,
+          "date": "2025-06-15"
+        },
+        {
+          "id": "gstp-gst-gold-mixed-Jun 2025-gold-pay-m1",
+          "kind": "gst-payment",
+          "title": "GST payment received — Jun 2025",
+          "detail": "Golden Mixed Mode Co",
+          "amount": 80,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-mixed",
+            "month": "Jun 2025"
+          },
+          "ts": 1749709800000,
+          "date": "2025-06-12"
+        },
+        {
+          "id": "gstp-gst-gold-pay-May 2025-gold-pay-b1",
+          "kind": "gst-payment",
+          "title": "GST payment received — May 2025",
+          "detail": "Golden Payment Lines Co",
+          "amount": 100,
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-pay",
+            "month": "May 2025"
+          },
+          "ts": 1747722600000,
+          "date": "2025-05-20"
+        },
+        {
+          "id": "gstc-gst-gold-empty",
+          "kind": "gst-company",
+          "title": "New GST company added",
+          "detail": "Golden No Filings Co",
+          "target": {
+            "type": "gst-company",
+            "companyId": "gst-gold-empty"
+          },
+          "ts": 1746403200000,
+          "date": "2025-05-05"
+        }
+      ]
+    }
+  },
+  "csv": {
+    "itAllData": "Assessment Year,Sl No,Name,PAN,Password,Filing Date,Mobile (primary),Amount Billed,Received,Outstanding,Payment Mode,Payment Date,Receipt %,Reference No,Company Name,Amount Note\r\nAY 2024-25,1,Golden Alpha,ZZZPZ1001Z,,01-Sep-2024,9000010001,800,800,0,Cash,05-Sep-2024,100%,G-REF-1,,synthetic\r\nAY 2025-26,2,Golden Alpha,ZZZPZ1001Z,,01-Jul-2025,9000010099,1000,400,600,UPI,10-Aug-2025,40%,G-YR-REF,Golden Alpha Traders,synthetic\r\nAY 2025-26,3,Golden Bravo (in progress),ZZZPZ1002Z,,,9000010002,500,0,500,,,0%,,,\r\nAY 2025-26,4,Golden Delta (over-received),ZZZPZ1004Z,,15-Jun-2025,9000010001,300,500,0,Bank Transfer,20-Jun-2025,167%,G-REF-4,,\r\nAY 2025-26,5,Golden Echo (stored balance missing),ZZZPZ1005Z,,10-Jul-2025,9000010005,700,250,0,GPay,12-Jul-2025,36%,,,\r\n,6,Golden Charlie (no filings),ZZZPZ1003Z,,,9000010003,0,0,0,,,,,,",
+    "itSheet": ",,,,,,Filing Date\r\nName,PAN,Password,Phone,Reference Number,Remark,AY 2024-25,AY 2025-26,Total Received,Outstanding Total\r\nGolden Alpha,ZZZPZ1001Z,,9000010001,G-REF-1,synthetic,01-Sep-2024,01-Jul-2025,1200,600\r\n,,,,,,Fees 800,Fees 1000,,\r\n,,,,,,RE 800,RE 400,,\r\n,,,,,,Bal 0,Bal 600,,\r\n,,,,,,05-Sep-2024,10-Aug-2025,,\r\n,,,,,,Cash,UPI,,\r\nGolden Bravo (in progress),ZZZPZ1002Z,,9000010002,,,,,0,500\r\n,,,,,,,Fees 500,,\r\n,,,,,,,RE 0,,\r\n,,,,,,,Bal 500,,\r\n,,,,,,,,,\r\n,,,,,,,,,\r\nGolden Charlie (no filings),ZZZPZ1003Z,,9000010003,,,,,0,0\r\n,,,,,,,,,\r\n,,,,,,,,,\r\n,,,,,,,,,\r\n,,,,,,,,,\r\n,,,,,,,,,\r\nGolden Delta (over-received),ZZZPZ1004Z,,9000010001,G-REF-4,,,15-Jun-2025,500,0\r\n,,,,,,,Fees 300,,\r\n,,,,,,,RE 500,,\r\n,,,,,,,Bal 0,,\r\n,,,,,,,20-Jun-2025,,\r\n,,,,,,,Bank Transfer,,\r\nGolden Echo (stored balance missing),ZZZPZ1005Z,,9000010005,,,,10-Jul-2025,250,450\r\n,,,,,,,Fees 700,,\r\n,,,,,,,RE 250,,\r\n,,,,,,,Bal 0,,\r\n,,,,,,,12-Jul-2025,,\r\n,,,,,,,GPay,,",
+    "itYearSummary": "Salary / ITR Filing - Year-wise Summary (AY 2024-25 to AY 2025-26)\r\n\"All figures are live formulas from \"\"All Data\"\" and \"\"Client Summary\"\". Amounts in Rs.\"\r\n,,,,,,,,Clients by number of years filed,\r\nAssessment Year,Entries,Unique Clients,Amount Billed,Received,Outstanding,Collection %,,Times Filed (years),Clients\r\nAY 2024-25,1,1,800,800,0,100.0%,,1 year,3\r\nAY 2025-26,4,4,2500,1150,1550,46.0%,,2 years,1\r\nTOTAL (2024-2025),5,4,3300,1950,1550,59.1%,,Total,4\r\n\"\"\"Unique Clients\"\" in the total row counts each client PAN once across all years.\"",
+    "itClientSummary": "Client ID (PAN),Client Name (latest),Mobile (latest),AY 2024-25,AY 2025-26,Years Filed,First AY,Last AY,Total Entries,Total Billed,Total Received,Outstanding\r\nZZZPZ1001Z,Golden Alpha,9000010001,800,1000,2,AY 2024-25,AY 2025-26,2,1800,1200,600\r\nZZZPZ1002Z,Golden Bravo (in progress),9000010002,'-,500,1,AY 2025-26,AY 2025-26,1,500,0,500\r\nZZZPZ1003Z,Golden Charlie (no filings),9000010003,'-,'-,0,,,0,0,0,0\r\nZZZPZ1004Z,Golden Delta (over-received),9000010001,'-,300,1,AY 2025-26,AY 2025-26,1,300,500,0\r\nZZZPZ1005Z,Golden Echo (stored balance missing),9000010005,'-,700,1,AY 2025-26,AY 2025-26,1,700,250,450\r\nTotal (5),,,,,,,,5,3300,1950,1550",
+    "itMobileSummary": "Mobile Number,Clients (PANs) Linked,Names Linked,AY 2024-25,AY 2025-26,Years Filed,First AY,Last AY,Total Entries,Total Billed,Total Received,Outstanding,Note\r\n9000010001,2,\"Golden Alpha, Golden Delta (over-received)\",800,1300,2,AY 2024-25,AY 2025-26,3,2100,1700,600,synthetic\r\n9000010005,1,Golden Echo (stored balance missing),'-,700,1,AY 2025-26,AY 2025-26,1,700,250,450,\r\n9000010002,1,Golden Bravo (in progress),'-,500,1,AY 2025-26,AY 2025-26,1,500,0,500,\r\n9000010003,1,Golden Charlie (no filings),'-,'-,0,,,0,0,0,0,\r\nTotal (4),5,,,,,,,5,3300,1950,1550,",
+    "gstAllData": "Month,Sl No,Company Name,User ID,Password,Phone,Ref No,Remark,Fees,Interest,Tax,Total,Total Recd,Outstanding\r\nApr 2025,1,Golden Legacy Traders,gold.legacy,,9000020001,GL-1,legacy pool,400,20,80,500,700,130\r\nApr 2025,2,Golden Payment Lines Co,gold.pay,,9000020002,GP-1,,500,10,50,560,350,540\r\nApr 2025,3,Golden Mixed Mode Co,gold.mixed,,9000020003,GM-1,,150,0,15,165,100,422\r\nMay 2025,4,Golden Legacy Traders,gold.legacy,,9000020001,GL-1,legacy pool,300,0,30,330,700,130\r\nMay 2025,5,Golden Payment Lines Co,gold.pay,,9000020002,GP-1,,300,0,30,330,350,540\r\nMay 2025,6,Golden Mixed Mode Co,gold.mixed,,9000020003,GM-1,,120,0,12,132,100,422\r\nJun 2025,7,Golden Mixed Mode Co,gold.mixed,,9000020003,GM-1,,200,5,20,225,100,422\r\nJun 2025,8,Golden Edge Cases Co,gold.edge,,9000020005,GE-1,,100,0,0,120,150,0\r\nJul 2025,9,Golden Unallocated Co,gold.unalloc,,9000020004,GU-1,,250,0,25,275,175,100\r\n,10,Golden No Filings Co,gold.empty,,9000020006,,,0,0,0,0,0,0",
+    "gstSheet": ",,,,,,Monthly Filing\r\nCompany Name,User ID,Password,Phone,Ref No,Remark,Apr 2025,May 2025,Jun 2025,Jul 2025,Total Recd,Outstanding\r\nGolden Legacy Traders,gold.legacy,,9000020001,GL-1,legacy pool,Fees 400,Fees 300,,,700,130\r\n,,,,,,Inter 20,Inter 0,,,,\r\n,,,,,,Tax 80,Tax 30,,,,\r\n,,,,,,Total 500,Total 330,,,,\r\nGolden Payment Lines Co,gold.pay,,9000020002,GP-1,,Fees 500,Fees 300,,,350,540\r\n,,,,,,Inter 10,Inter 0,,,,\r\n,,,,,,Tax 50,Tax 30,,,,\r\n,,,,,,Total 560,Total 330,,,,\r\nGolden Mixed Mode Co,gold.mixed,,9000020003,GM-1,,Fees 150,Fees 120,Fees 200,,100,422\r\n,,,,,,Inter 0,Inter 0,Inter 5,,,\r\n,,,,,,Tax 15,Tax 12,Tax 20,,,\r\n,,,,,,Total 165,Total 132,Total 225,,,\r\nGolden Unallocated Co,gold.unalloc,,9000020004,GU-1,,,,,Fees 250,175,100\r\n,,,,,,,,,Inter 0,,\r\n,,,,,,,,,Tax 25,,\r\n,,,,,,,,,Total 275,,\r\nGolden Edge Cases Co,gold.edge,,9000020005,GE-1,,,,Fees 100,,150,0\r\n,,,,,,,,Inter 0,,,\r\n,,,,,,,,Tax 0,,,\r\n,,,,,,,,Total 120,,,\r\nGolden No Filings Co,gold.empty,,9000020006,,,,,,,0,0\r\n,,,,,,,,,,,\r\n,,,,,,,,,,,\r\n,,,,,,,,,,,",
+    "gstMonthSummary": "GST Monthly Filing Summary (Apr 2025 to Jul 2025)\r\nMonth,Companies,Fees,Interest,Tax,Total\r\nApr 2025,3,1050,30,145,1225\r\nMay 2025,3,720,0,72,792\r\nJun 2025,2,300,5,20,345\r\nJul 2025,1,250,0,25,275\r\nTOTAL,5,2320,35,262,2637\r\nTotal Recd,1030,,Outstanding,1637",
+    "gstClientSummary": "Company Name,User ID,Phone,Ref No,Remark,Apr 2025,May 2025,Jun 2025,Jul 2025,Total Fees,Total Interest,Total Tax,Total,Total Recd,Outstanding\r\nGolden Legacy Traders,gold.legacy,9000020001,GL-1,legacy pool,500,330,'-,'-,700,20,110,830,700,130\r\nGolden Payment Lines Co,gold.pay,9000020002,GP-1,,560,330,'-,'-,800,10,80,890,350,540\r\nGolden Mixed Mode Co,gold.mixed,9000020003,GM-1,,165,132,225,'-,470,5,47,522,100,422\r\nGolden Unallocated Co,gold.unalloc,9000020004,GU-1,,'-,'-,'-,275,250,0,25,275,175,100\r\nGolden Edge Cases Co,gold.edge,9000020005,GE-1,,'-,'-,120,'-,100,0,0,120,150,0\r\nGolden No Filings Co,gold.empty,9000020006,,,'-,'-,'-,'-,0,0,0,0,0,0"
+  },
+  "xlsx": {
+    "it": {
+      "Year Summary": [
+        [
+          "Salary / ITR Filing - Year-wise Summary (AY 2024-25 to AY 2025-26)"
+        ],
+        [
+          "All figures are live formulas on the \"All Data\" and \"Client Summary\" sheets. Amounts in Rs."
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "Clients by number of years filed"
+        ],
+        [
+          "Assessment Year",
+          "Entries",
+          "Unique Clients",
+          "Amount Billed",
+          "Received",
+          "Outstanding",
+          "Collection %",
+          "",
+          "Times Filed (years)",
+          "Clients"
+        ],
+        [
+          "AY 2024-25",
+          {
+            "formula": "COUNTIFS('All Data'!$A$2:$A$6,$A5)",
+            "result": 1
+          },
+          {
+            "formula": "SUMPRODUCT(('Client Summary'!$E$1:$F$1=$A5)*'Client Summary'!$E$2:$F$6)",
+            "result": 1
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$A$2:$A$6,$A5)",
+            "result": 800
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$A$2:$A$6,$A5)",
+            "result": 800
+          },
+          {
+            "formula": "D5-E5",
+            "result": null
+          },
+          {
+            "formula": "IF(D5=0,0,E5/D5)",
+            "result": 1
+          },
+          null,
+          1,
+          {
+            "formula": "COUNTIF('Client Summary'!$G$2:$G$6,I5)",
+            "result": 3
+          }
+        ],
+        [
+          "AY 2025-26",
+          {
+            "formula": "COUNTIFS('All Data'!$A$2:$A$6,$A6)",
+            "result": 4
+          },
+          {
+            "formula": "SUMPRODUCT(('Client Summary'!$E$1:$F$1=$A6)*'Client Summary'!$E$2:$F$6)",
+            "result": 4
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$A$2:$A$6,$A6)",
+            "result": 2500
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$A$2:$A$6,$A6)",
+            "result": 1150
+          },
+          {
+            "formula": "D6-E6",
+            "result": 1550
+          },
+          {
+            "formula": "IF(D6=0,0,E6/D6)",
+            "result": 0.46
+          },
+          null,
+          2,
+          {
+            "formula": "COUNTIF('Client Summary'!$G$2:$G$6,I6)",
+            "result": 1
+          }
+        ],
+        [
+          "TOTAL (2024-2025)",
+          {
+            "formula": "SUM(B5:B6)",
+            "result": 5
+          },
+          {
+            "formula": "COUNTIF('Client Summary'!$G$2:$G$6,\">0\")",
+            "result": 4
+          },
+          {
+            "formula": "SUM(D5:D6)",
+            "result": 3300
+          },
+          {
+            "formula": "SUM(E5:E6)",
+            "result": 1950
+          },
+          {
+            "formula": "SUM(F5:F6)",
+            "result": 1550
+          },
+          {
+            "formula": "IF(D7=0,0,E7/D7)",
+            "result": 0.5909090909090909
+          },
+          null,
+          "Total",
+          {
+            "formula": "SUM(J5:J6)",
+            "result": 4
+          }
+        ],
+        [
+          "\"Unique Clients\" in the total row counts each client once across all years."
+        ]
+      ],
+      "All Data": [
+        [
+          "Assessment Year",
+          "Sl No",
+          "Name",
+          "PAN",
+          "Mobile (primary)",
+          "Other Mobile(s)",
+          "Filing Date",
+          "Filing Note",
+          "Amount Billed",
+          "Received",
+          "Outstanding",
+          "Payment Mode",
+          "Payment Date",
+          "Client ID",
+          "Amount Note",
+          "First Mobile+Client (helper)",
+          "Reference No",
+          "Company Name"
+        ],
+        [
+          "AY 2024-25",
+          1,
+          "Golden Alpha",
+          "ZZZPZ1001Z",
+          9000010001,
+          "",
+          "2024-09-01T00:00:00.000Z",
+          "",
+          800,
+          800,
+          {
+            "formula": "I2-J2",
+            "result": null
+          },
+          "Cash",
+          "2024-09-05T00:00:00.000Z",
+          "ZZZPZ1001Z",
+          "",
+          {
+            "formula": "IF(AND(E2<>\"\",COUNTIFS($E$2:E2,E2,$N$2:N2,N2)=1),1,0)",
+            "result": 1
+          },
+          "G-REF-1",
+          ""
+        ],
+        [
+          "AY 2025-26",
+          1,
+          "Golden Alpha",
+          "ZZZPZ1001Z",
+          9000010001,
+          "",
+          "2025-07-01T00:00:00.000Z",
+          "",
+          1000,
+          400,
+          {
+            "formula": "I3-J3",
+            "result": 600
+          },
+          "UPI",
+          "2025-08-10T00:00:00.000Z",
+          "ZZZPZ1001Z",
+          "",
+          {
+            "formula": "IF(AND(E3<>\"\",COUNTIFS($E$2:E3,E3,$N$2:N3,N3)=1),1,0)",
+            "result": null
+          },
+          "G-YR-REF",
+          "Golden Alpha Traders"
+        ],
+        [
+          "AY 2025-26",
+          2,
+          "Golden Bravo (in progress)",
+          "ZZZPZ1002Z",
+          9000010002,
+          "",
+          "",
+          "",
+          500,
+          0,
+          {
+            "formula": "I4-J4",
+            "result": 500
+          },
+          "",
+          "",
+          "ZZZPZ1002Z",
+          "",
+          {
+            "formula": "IF(AND(E4<>\"\",COUNTIFS($E$2:E4,E4,$N$2:N4,N4)=1),1,0)",
+            "result": 1
+          },
+          "",
+          ""
+        ],
+        [
+          "AY 2025-26",
+          3,
+          "Golden Delta (over-received)",
+          "ZZZPZ1004Z",
+          9000010001,
+          "",
+          "2025-06-15T00:00:00.000Z",
+          "",
+          300,
+          500,
+          {
+            "formula": "I5-J5",
+            "result": -200
+          },
+          "Bank Transfer",
+          "2025-06-20T00:00:00.000Z",
+          "ZZZPZ1004Z",
+          "",
+          {
+            "formula": "IF(AND(E5<>\"\",COUNTIFS($E$2:E5,E5,$N$2:N5,N5)=1),1,0)",
+            "result": 1
+          },
+          "G-REF-4",
+          ""
+        ],
+        [
+          "AY 2025-26",
+          4,
+          "Golden Echo (stored balance missing)",
+          "ZZZPZ1005Z",
+          9000010005,
+          "",
+          "2025-07-10T00:00:00.000Z",
+          "",
+          700,
+          250,
+          {
+            "formula": "I6-J6",
+            "result": 450
+          },
+          "GPay",
+          "2025-07-12T00:00:00.000Z",
+          "ZZZPZ1005Z",
+          "",
+          {
+            "formula": "IF(AND(E6<>\"\",COUNTIFS($E$2:E6,E6,$N$2:N6,N6)=1),1,0)",
+            "result": 1
+          },
+          "",
+          ""
+        ]
+      ],
+      "Client Summary": [
+        [
+          "Client ID (PAN)",
+          "Client Name (latest)",
+          "Mobile (latest)",
+          "Other Mobile(s)",
+          "AY 2024-25",
+          "AY 2025-26",
+          "Years Filed",
+          "First AY",
+          "Last AY",
+          "Total Entries",
+          "Total Billed",
+          "Total Received",
+          "Outstanding",
+          "Name Variants (if differ)"
+        ],
+        [
+          "ZZZPZ1001Z",
+          "Golden Alpha",
+          9000010001,
+          "",
+          {
+            "formula": "IF(COUNTIFS('All Data'!$N$2:$N$6,$A2,'All Data'!$A$2:$A$6,E$1)>0,1,0)",
+            "result": 1
+          },
+          {
+            "formula": "IF(COUNTIFS('All Data'!$N$2:$N$6,$A2,'All Data'!$A$2:$A$6,F$1)>0,1,0)",
+            "result": 1
+          },
+          {
+            "formula": "SUM(E2:F2)",
+            "result": 2
+          },
+          {
+            "formula": "IFERROR(INDEX($E$1:$F$1,MATCH(1,E2:F2,0)),\"\")",
+            "result": "AY 2024-25"
+          },
+          {
+            "formula": "IF(G2=0,\"\",INDEX($E$1:$F$1,SUMPRODUCT(MAX(E2:F2*(COLUMN(E2:F2)-COLUMN($E2)+1)))))",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "COUNTIFS('All Data'!$N$2:$N$6,$A2)",
+            "result": 2
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$N$2:$N$6,$A2)",
+            "result": 1800
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$N$2:$N$6,$A2)",
+            "result": 1200
+          },
+          {
+            "formula": "K2-L2",
+            "result": 600
+          },
+          ""
+        ],
+        [
+          "ZZZPZ1002Z",
+          "Golden Bravo (in progress)",
+          9000010002,
+          "",
+          {
+            "formula": "IF(COUNTIFS('All Data'!$N$2:$N$6,$A3,'All Data'!$A$2:$A$6,E$1)>0,1,0)",
+            "result": null
+          },
+          {
+            "formula": "IF(COUNTIFS('All Data'!$N$2:$N$6,$A3,'All Data'!$A$2:$A$6,F$1)>0,1,0)",
+            "result": 1
+          },
+          {
+            "formula": "SUM(E3:F3)",
+            "result": 1
+          },
+          {
+            "formula": "IFERROR(INDEX($E$1:$F$1,MATCH(1,E3:F3,0)),\"\")",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "IF(G3=0,\"\",INDEX($E$1:$F$1,SUMPRODUCT(MAX(E3:F3*(COLUMN(E3:F3)-COLUMN($E3)+1)))))",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "COUNTIFS('All Data'!$N$2:$N$6,$A3)",
+            "result": 1
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$N$2:$N$6,$A3)",
+            "result": 500
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$N$2:$N$6,$A3)",
+            "result": null
+          },
+          {
+            "formula": "K3-L3",
+            "result": 500
+          },
+          ""
+        ],
+        [
+          "ZZZPZ1003Z",
+          "Golden Charlie (no filings)",
+          9000010003,
+          "",
+          {
+            "formula": "IF(COUNTIFS('All Data'!$N$2:$N$6,$A4,'All Data'!$A$2:$A$6,E$1)>0,1,0)",
+            "result": null
+          },
+          {
+            "formula": "IF(COUNTIFS('All Data'!$N$2:$N$6,$A4,'All Data'!$A$2:$A$6,F$1)>0,1,0)",
+            "result": null
+          },
+          {
+            "formula": "SUM(E4:F4)",
+            "result": null
+          },
+          {
+            "formula": "IFERROR(INDEX($E$1:$F$1,MATCH(1,E4:F4,0)),\"\")",
+            "result": null
+          },
+          {
+            "formula": "IF(G4=0,\"\",INDEX($E$1:$F$1,SUMPRODUCT(MAX(E4:F4*(COLUMN(E4:F4)-COLUMN($E4)+1)))))",
+            "result": null
+          },
+          {
+            "formula": "COUNTIFS('All Data'!$N$2:$N$6,$A4)",
+            "result": null
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$N$2:$N$6,$A4)",
+            "result": null
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$N$2:$N$6,$A4)",
+            "result": null
+          },
+          {
+            "formula": "K4-L4",
+            "result": null
+          },
+          ""
+        ],
+        [
+          "ZZZPZ1004Z",
+          "Golden Delta (over-received)",
+          9000010001,
+          "",
+          {
+            "formula": "IF(COUNTIFS('All Data'!$N$2:$N$6,$A5,'All Data'!$A$2:$A$6,E$1)>0,1,0)",
+            "result": null
+          },
+          {
+            "formula": "IF(COUNTIFS('All Data'!$N$2:$N$6,$A5,'All Data'!$A$2:$A$6,F$1)>0,1,0)",
+            "result": 1
+          },
+          {
+            "formula": "SUM(E5:F5)",
+            "result": 1
+          },
+          {
+            "formula": "IFERROR(INDEX($E$1:$F$1,MATCH(1,E5:F5,0)),\"\")",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "IF(G5=0,\"\",INDEX($E$1:$F$1,SUMPRODUCT(MAX(E5:F5*(COLUMN(E5:F5)-COLUMN($E5)+1)))))",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "COUNTIFS('All Data'!$N$2:$N$6,$A5)",
+            "result": 1
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$N$2:$N$6,$A5)",
+            "result": 300
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$N$2:$N$6,$A5)",
+            "result": 500
+          },
+          {
+            "formula": "K5-L5",
+            "result": null
+          },
+          ""
+        ],
+        [
+          "ZZZPZ1005Z",
+          "Golden Echo (stored balance missing)",
+          9000010005,
+          "",
+          {
+            "formula": "IF(COUNTIFS('All Data'!$N$2:$N$6,$A6,'All Data'!$A$2:$A$6,E$1)>0,1,0)",
+            "result": null
+          },
+          {
+            "formula": "IF(COUNTIFS('All Data'!$N$2:$N$6,$A6,'All Data'!$A$2:$A$6,F$1)>0,1,0)",
+            "result": 1
+          },
+          {
+            "formula": "SUM(E6:F6)",
+            "result": 1
+          },
+          {
+            "formula": "IFERROR(INDEX($E$1:$F$1,MATCH(1,E6:F6,0)),\"\")",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "IF(G6=0,\"\",INDEX($E$1:$F$1,SUMPRODUCT(MAX(E6:F6*(COLUMN(E6:F6)-COLUMN($E6)+1)))))",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "COUNTIFS('All Data'!$N$2:$N$6,$A6)",
+            "result": 1
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$N$2:$N$6,$A6)",
+            "result": 700
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$N$2:$N$6,$A6)",
+            "result": 250
+          },
+          {
+            "formula": "K6-L6",
+            "result": 450
+          },
+          ""
+        ]
+      ],
+      "Mobile Summary": [
+        [
+          "Mobile Number",
+          "Clients (PANs) Linked",
+          "Names Linked",
+          "AY 2024-25",
+          "AY 2025-26",
+          "Years Filed",
+          "First AY",
+          "Last AY",
+          "Total Entries",
+          "Total Billed",
+          "Total Received",
+          "Outstanding",
+          "Note"
+        ],
+        [
+          9000010001,
+          2,
+          "Golden Alpha | Golden Delta (over-received)",
+          {
+            "formula": "IF(COUNTIFS('All Data'!$E$2:$E$6,$A2,'All Data'!$A$2:$A$6,D$1)>0,1,0)",
+            "result": 1
+          },
+          {
+            "formula": "IF(COUNTIFS('All Data'!$E$2:$E$6,$A2,'All Data'!$A$2:$A$6,E$1)>0,1,0)",
+            "result": 1
+          },
+          {
+            "formula": "SUM(D2:E2)",
+            "result": 2
+          },
+          {
+            "formula": "IFERROR(INDEX($D$1:$E$1,MATCH(1,D2:E2,0)),\"\")",
+            "result": "AY 2024-25"
+          },
+          {
+            "formula": "IF(F2=0,\"\",INDEX($D$1:$E$1,SUMPRODUCT(MAX(D2:E2*(COLUMN(D2:E2)-COLUMN($D2)+1)))))",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "COUNTIFS('All Data'!$E$2:$E$6,$A2)",
+            "result": 3
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$E$2:$E$6,$A2)",
+            "result": 2100
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$E$2:$E$6,$A2)",
+            "result": 1700
+          },
+          {
+            "formula": "J2-K2",
+            "result": 600
+          },
+          {
+            "formula": "IF(B2>1,\"Shared by \"&B2&\" different PANs - check\",\"\")",
+            "result": "Shared by 2 different PANs - check"
+          }
+        ],
+        [
+          9000010002,
+          1,
+          "Golden Bravo (in progress)",
+          {
+            "formula": "IF(COUNTIFS('All Data'!$E$2:$E$6,$A3,'All Data'!$A$2:$A$6,D$1)>0,1,0)",
+            "result": null
+          },
+          {
+            "formula": "IF(COUNTIFS('All Data'!$E$2:$E$6,$A3,'All Data'!$A$2:$A$6,E$1)>0,1,0)",
+            "result": 1
+          },
+          {
+            "formula": "SUM(D3:E3)",
+            "result": 1
+          },
+          {
+            "formula": "IFERROR(INDEX($D$1:$E$1,MATCH(1,D3:E3,0)),\"\")",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "IF(F3=0,\"\",INDEX($D$1:$E$1,SUMPRODUCT(MAX(D3:E3*(COLUMN(D3:E3)-COLUMN($D3)+1)))))",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "COUNTIFS('All Data'!$E$2:$E$6,$A3)",
+            "result": 1
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$E$2:$E$6,$A3)",
+            "result": 500
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$E$2:$E$6,$A3)",
+            "result": null
+          },
+          {
+            "formula": "J3-K3",
+            "result": 500
+          },
+          {
+            "formula": "IF(B3>1,\"Shared by \"&B3&\" different PANs - check\",\"\")",
+            "result": null
+          }
+        ],
+        [
+          9000010003,
+          1,
+          "Golden Charlie (no filings)",
+          {
+            "formula": "IF(COUNTIFS('All Data'!$E$2:$E$6,$A4,'All Data'!$A$2:$A$6,D$1)>0,1,0)",
+            "result": null
+          },
+          {
+            "formula": "IF(COUNTIFS('All Data'!$E$2:$E$6,$A4,'All Data'!$A$2:$A$6,E$1)>0,1,0)",
+            "result": null
+          },
+          {
+            "formula": "SUM(D4:E4)",
+            "result": null
+          },
+          {
+            "formula": "IFERROR(INDEX($D$1:$E$1,MATCH(1,D4:E4,0)),\"\")",
+            "result": null
+          },
+          {
+            "formula": "IF(F4=0,\"\",INDEX($D$1:$E$1,SUMPRODUCT(MAX(D4:E4*(COLUMN(D4:E4)-COLUMN($D4)+1)))))",
+            "result": null
+          },
+          {
+            "formula": "COUNTIFS('All Data'!$E$2:$E$6,$A4)",
+            "result": null
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$E$2:$E$6,$A4)",
+            "result": null
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$E$2:$E$6,$A4)",
+            "result": null
+          },
+          {
+            "formula": "J4-K4",
+            "result": null
+          },
+          {
+            "formula": "IF(B4>1,\"Shared by \"&B4&\" different PANs - check\",\"\")",
+            "result": null
+          }
+        ],
+        [
+          9000010005,
+          1,
+          "Golden Echo (stored balance missing)",
+          {
+            "formula": "IF(COUNTIFS('All Data'!$E$2:$E$6,$A5,'All Data'!$A$2:$A$6,D$1)>0,1,0)",
+            "result": null
+          },
+          {
+            "formula": "IF(COUNTIFS('All Data'!$E$2:$E$6,$A5,'All Data'!$A$2:$A$6,E$1)>0,1,0)",
+            "result": 1
+          },
+          {
+            "formula": "SUM(D5:E5)",
+            "result": 1
+          },
+          {
+            "formula": "IFERROR(INDEX($D$1:$E$1,MATCH(1,D5:E5,0)),\"\")",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "IF(F5=0,\"\",INDEX($D$1:$E$1,SUMPRODUCT(MAX(D5:E5*(COLUMN(D5:E5)-COLUMN($D5)+1)))))",
+            "result": "AY 2025-26"
+          },
+          {
+            "formula": "COUNTIFS('All Data'!$E$2:$E$6,$A5)",
+            "result": 1
+          },
+          {
+            "formula": "SUMIFS('All Data'!$I$2:$I$6,'All Data'!$E$2:$E$6,$A5)",
+            "result": 700
+          },
+          {
+            "formula": "SUMIFS('All Data'!$J$2:$J$6,'All Data'!$E$2:$E$6,$A5)",
+            "result": 250
+          },
+          {
+            "formula": "J5-K5",
+            "result": 450
+          },
+          {
+            "formula": "IF(B5>1,\"Shared by \"&B5&\" different PANs - check\",\"\")",
+            "result": null
+          }
+        ]
+      ],
+      "Review Needed": [
+        [
+          "Items to check - data quality notes from merging the sheets"
+        ],
+        [
+          "1. Mobile column holds something that is not a valid 10-digit number (mobile left blank for these entries)"
+        ],
+        [
+          "AY",
+          "Name",
+          "PAN",
+          "Value in Mobile column"
+        ],
+        [
+          "None"
+        ],
+        [
+          "2. Mobile numbers shared by more than one PAN (1 numbers) - top 25 shown; see \"Mobile Summary\" note column for all"
+        ],
+        [
+          "Mobile",
+          "No. of PANs",
+          "Names"
+        ],
+        [
+          "9000010001",
+          2,
+          "Golden Alpha | Golden Delta (over-received)"
+        ],
+        [
+          "3. Same PAN appears with different names (0 PANs) - possible typo in PAN or name; top 25 shown, all listed in Client Summary last column"
+        ],
+        [
+          "PAN",
+          "Name variants (count incl. main name)",
+          "Names"
+        ],
+        [
+          "None"
+        ],
+        [
+          "4. Same client has more than one entry in the same assessment year (0 cases) - counted as ONE year filed but all amounts are added"
+        ],
+        [
+          "Client ID",
+          "AY",
+          "Entries"
+        ],
+        [
+          "None",
+          "",
+          ""
+        ],
+        [
+          "5. Entries with no valid PAN (kept; grouped by mobile or name)"
+        ],
+        [
+          "AY",
+          "Name",
+          "Mobile",
+          "Received"
+        ],
+        [
+          "None"
+        ]
+      ]
+    },
+    "gst": {
+      "Month Summary": [
+        [
+          "GST Monthly Filing Summary (Apr 2025 to Jul 2025)"
+        ],
+        [
+          "Month",
+          "Companies",
+          "Fees",
+          "Interest",
+          "Tax",
+          "Total"
+        ],
+        [
+          "Apr 2025",
+          3,
+          1050,
+          30,
+          145,
+          1225
+        ],
+        [
+          "May 2025",
+          3,
+          720,
+          0,
+          72,
+          792
+        ],
+        [
+          "Jun 2025",
+          2,
+          300,
+          5,
+          20,
+          345
+        ],
+        [
+          "Jul 2025",
+          1,
+          250,
+          0,
+          25,
+          275
+        ],
+        [
+          "TOTAL",
+          5,
+          2320,
+          35,
+          262,
+          2637
+        ],
+        [
+          "Total Recd",
+          1030,
+          "Outstanding",
+          1637
+        ]
+      ],
+      "All Data": [
+        [
+          "Month",
+          "Sl No",
+          "Company Name",
+          "User ID",
+          "Password",
+          "Phone",
+          "Ref No",
+          "Remark",
+          "Fees",
+          "Interest",
+          "Tax",
+          "Total",
+          "Month Recd",
+          "Company Unallocated Recd",
+          "Month Outstanding"
+        ],
+        [
+          "Apr 2025",
+          1,
+          "Golden Legacy Traders",
+          "gold.legacy",
+          "",
+          9000020001,
+          "GL-1",
+          "legacy pool",
+          400,
+          20,
+          80,
+          {
+            "formula": "I2+J2+K2",
+            "result": 500
+          },
+          300,
+          0,
+          200
+        ],
+        [
+          "Apr 2025",
+          2,
+          "Golden Payment Lines Co",
+          "gold.pay",
+          "",
+          9000020002,
+          "GP-1",
+          "",
+          500,
+          10,
+          50,
+          {
+            "formula": "I3+J3+K3",
+            "result": 560
+          },
+          250,
+          0,
+          310
+        ],
+        [
+          "Apr 2025",
+          3,
+          "Golden Mixed Mode Co",
+          "gold.mixed",
+          "",
+          9000020003,
+          "GM-1",
+          "",
+          150,
+          0,
+          15,
+          {
+            "formula": "I4+J4+K4",
+            "result": 165
+          },
+          50,
+          20,
+          115
+        ],
+        [
+          "May 2025",
+          4,
+          "Golden Legacy Traders",
+          "gold.legacy",
+          "",
+          9000020001,
+          "GL-1",
+          "legacy pool",
+          300,
+          0,
+          30,
+          {
+            "formula": "I5+J5+K5",
+            "result": 330
+          },
+          0,
+          0,
+          330
+        ],
+        [
+          "May 2025",
+          5,
+          "Golden Payment Lines Co",
+          "gold.pay",
+          "",
+          9000020002,
+          "GP-1",
+          "",
+          300,
+          0,
+          30,
+          {
+            "formula": "I6+J6+K6",
+            "result": 330
+          },
+          100,
+          0,
+          230
+        ],
+        [
+          "May 2025",
+          6,
+          "Golden Mixed Mode Co",
+          "gold.mixed",
+          "",
+          9000020003,
+          "GM-1",
+          "",
+          120,
+          0,
+          12,
+          {
+            "formula": "I7+J7+K7",
+            "result": 132
+          },
+          0,
+          20,
+          132
+        ],
+        [
+          "Jun 2025",
+          7,
+          "Golden Mixed Mode Co",
+          "gold.mixed",
+          "",
+          9000020003,
+          "GM-1",
+          "",
+          200,
+          5,
+          20,
+          {
+            "formula": "I8+J8+K8",
+            "result": 225
+          },
+          80,
+          20,
+          145
+        ],
+        [
+          "Jun 2025",
+          8,
+          "Golden Edge Cases Co",
+          "gold.edge",
+          "",
+          9000020005,
+          "GE-1",
+          "",
+          100,
+          0,
+          0,
+          {
+            "formula": "I9+J9+K9",
+            "result": 120
+          },
+          150,
+          0,
+          0
+        ],
+        [
+          "Jul 2025",
+          9,
+          "Golden Unallocated Co",
+          "gold.unalloc",
+          "",
+          9000020004,
+          "GU-1",
+          "",
+          250,
+          0,
+          25,
+          {
+            "formula": "I10+J10+K10",
+            "result": 275
+          },
+          100,
+          75,
+          175
+        ],
+        [
+          "",
+          10,
+          "Golden No Filings Co",
+          "gold.empty",
+          "",
+          9000020006,
+          "",
+          "",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "Sheet View": [
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Monthly Filing"
+        ],
+        [
+          "Company Name",
+          "User ID",
+          "Password",
+          "Phone",
+          "Ref No",
+          "Remark",
+          "Apr 2025",
+          "May 2025",
+          "Jun 2025",
+          "Jul 2025",
+          "Total Recd",
+          "Unallocated Recd",
+          "Outstanding"
+        ],
+        [
+          "Golden Legacy Traders",
+          "gold.legacy",
+          "",
+          "9000020001",
+          "GL-1",
+          "legacy pool",
+          "Fees 400",
+          "Fees 300",
+          "",
+          "",
+          700,
+          0,
+          130
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Inter 20",
+          "Inter 0",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Tax 80",
+          "Tax 30",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Total 500",
+          "Total 330",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Recd 300",
+          "Recd 0",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Out 200",
+          "Out 330",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Golden Payment Lines Co",
+          "gold.pay",
+          "",
+          "9000020002",
+          "GP-1",
+          "",
+          "Fees 500",
+          "Fees 300",
+          "",
+          "",
+          350,
+          0,
+          540
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Inter 10",
+          "Inter 0",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Tax 50",
+          "Tax 30",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Total 560",
+          "Total 330",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Recd 250",
+          "Recd 100",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Out 310",
+          "Out 230",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Golden Mixed Mode Co",
+          "gold.mixed",
+          "",
+          "9000020003",
+          "GM-1",
+          "",
+          "Fees 150",
+          "Fees 120",
+          "Fees 200",
+          "",
+          100,
+          20,
+          422
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Inter 0",
+          "Inter 0",
+          "Inter 5",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Tax 15",
+          "Tax 12",
+          "Tax 20",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Total 165",
+          "Total 132",
+          "Total 225",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Recd 50",
+          "Recd 0",
+          "Recd 80",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Out 115",
+          "Out 132",
+          "Out 145",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Golden Unallocated Co",
+          "gold.unalloc",
+          "",
+          "9000020004",
+          "GU-1",
+          "",
+          "",
+          "",
+          "",
+          "Fees 250",
+          175,
+          75,
+          100
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Inter 0",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Tax 25",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Total 275",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Recd 100",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Out 175",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Golden Edge Cases Co",
+          "gold.edge",
+          "",
+          "9000020005",
+          "GE-1",
+          "",
+          "",
+          "",
+          "Fees 100",
+          "",
+          150,
+          0,
+          0
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Inter 0",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Tax 0",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Total 120",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Recd 150",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "Out 0",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Golden No Filings Co",
+          "gold.empty",
+          "",
+          "9000020006",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          0,
+          0,
+          0
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "Company Summary": [
+        [
+          "Company Name",
+          "User ID",
+          "Phone",
+          "Ref No",
+          "Remark",
+          "Apr 2025",
+          "May 2025",
+          "Jun 2025",
+          "Jul 2025",
+          "Total Fees",
+          "Total Interest",
+          "Total Tax",
+          "Total",
+          "Total Recd",
+          "Unallocated Recd",
+          "Outstanding"
+        ],
+        [
+          "Golden Legacy Traders",
+          "gold.legacy",
+          9000020001,
+          "GL-1",
+          "legacy pool",
+          500,
+          330,
+          "-",
+          "-",
+          700,
+          20,
+          110,
+          830,
+          700,
+          0,
+          130
+        ],
+        [
+          "Golden Payment Lines Co",
+          "gold.pay",
+          9000020002,
+          "GP-1",
+          "",
+          560,
+          330,
+          "-",
+          "-",
+          800,
+          10,
+          80,
+          890,
+          350,
+          0,
+          540
+        ],
+        [
+          "Golden Mixed Mode Co",
+          "gold.mixed",
+          9000020003,
+          "GM-1",
+          "",
+          165,
+          132,
+          225,
+          "-",
+          470,
+          5,
+          47,
+          522,
+          100,
+          20,
+          422
+        ],
+        [
+          "Golden Unallocated Co",
+          "gold.unalloc",
+          9000020004,
+          "GU-1",
+          "",
+          "-",
+          "-",
+          "-",
+          275,
+          250,
+          0,
+          25,
+          275,
+          175,
+          75,
+          100
+        ],
+        [
+          "Golden Edge Cases Co",
+          "gold.edge",
+          9000020005,
+          "GE-1",
+          "",
+          "-",
+          "-",
+          120,
+          "-",
+          100,
+          0,
+          0,
+          120,
+          150,
+          0,
+          0
+        ],
+        [
+          "Golden No Filings Co",
+          "gold.empty",
+          9000020006,
+          "",
+          "",
+          "-",
+          "-",
+          "-",
+          "-",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  "importReconciliation": {
+    "it": {
+      "finance": {
+        "itFees": 1750,
+        "itReceived": 750,
+        "itCalculatedOutstanding": 1000,
+        "itImportedOutstanding": 1599,
+        "itBalanceDiscrepancies": 1,
+        "gstFees": 0,
+        "gstInterest": 0,
+        "gstTax": 0,
+        "gstCalculatedTotal": 0,
+        "gstTotalDiscrepancies": 0
+      },
+      "diff": {
+        "newClients": 1,
+        "existingClients": 2,
+        "filingsToAdd": 1,
+        "filingsToUpdate": 2,
+        "filingsToSkip": 0,
+        "invalidRecords": 0
+      },
+      "issueCodes": [
+        "balance_mismatch"
+      ]
+    },
+    "gst": {
+      "finance": {
+        "itFees": 0,
+        "itReceived": 0,
+        "itCalculatedOutstanding": 0,
+        "itImportedOutstanding": null,
+        "itBalanceDiscrepancies": 0,
+        "gstFees": 800,
+        "gstInterest": 25,
+        "gstTax": 120,
+        "gstCalculatedTotal": 945,
+        "gstTotalDiscrepancies": 1
+      },
+      "diff": {
+        "newClients": 1,
+        "existingClients": 1,
+        "filingsToAdd": 1,
+        "filingsToUpdate": 2,
+        "filingsToSkip": 0,
+        "invalidRecords": 0
+      },
+      "issueCodes": [
+        "gst_total_mismatch"
+      ]
+    }
+  }
+}

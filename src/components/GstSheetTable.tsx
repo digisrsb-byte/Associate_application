@@ -237,7 +237,7 @@ export function GstSheetTable({
         onClick={() => setMonthMenuOpen((open) => !open)}
         aria-expanded={monthMenuOpen}
         aria-haspopup="listbox"
-        className={`inline-flex items-center gap-1.5 pl-4 pr-3 py-2 rounded-full bg-[var(--navy-900)] text-white text-xs font-bold font-mono min-h-8 cursor-pointer shadow-sm ${focusRing}`}
+        className={`inline-flex items-center gap-1.5 pl-4 pr-3 py-2 rounded-full bg-[var(--primary)] text-white text-xs font-bold font-mono min-h-8 cursor-pointer shadow-sm ${focusRing}`}
       >
         <span>
           {showAllMonths ? 'All months' : shortMonthLabel(activeMonth) || '—'}
@@ -277,7 +277,7 @@ export function GstSheetTable({
                   onClick={() => onMonthSelect(month)}
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs font-bold font-mono cursor-pointer ${focusRing} ${
                     selected
-                      ? 'bg-[var(--navy-900)] text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'text-[var(--ink)] hover:bg-[var(--frost-100)]'
                   }`}
                 >
@@ -357,7 +357,7 @@ export function GstSheetTable({
         <button
           type="button"
           onClick={onAddCompanyClick}
-          className={`mt-5 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl cursor-pointer min-h-8 ${focusRing}`}
+          className={`mt-5 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl cursor-pointer min-h-8 ${focusRing}`}
         >
           <Plus className="w-4 h-4" />
           <span>Add GST Company</span>
@@ -383,7 +383,7 @@ export function GstSheetTable({
       <button
         type="submit"
         disabled={savingMonth}
-        className={`px-3 py-1.5 text-xs font-bold bg-[var(--navy-900)] text-white rounded-lg hover:bg-[var(--navy-700)] cursor-pointer min-h-8 ${focusRing}`}
+        className={`px-3 py-1.5 text-xs font-bold bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] cursor-pointer min-h-8 ${focusRing}`}
       >
         Add
       </button>
@@ -446,15 +446,15 @@ export function GstSheetTable({
                     key={month}
                     className={`px-2.5 py-2 font-medium border-r min-w-[152px] whitespace-nowrap ${
                       isCurrentCol && !showAllMonths
-                        ? 'bg-[var(--navy-900)] text-white border-[var(--gold)]'
-                        : 'bg-[var(--navy-700)] text-[var(--sidebar-text)] border-white/15'
+                        ? 'bg-[var(--primary)] text-white border-[var(--gold)]'
+                        : 'bg-[var(--primary-hover)] text-[var(--sidebar-text)] border-white/15'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[11px]">{month}</span>
                       {isCurrentCol && (
                         <span
-                          className="px-1.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide bg-[var(--navy-900)] text-white"
+                          className="px-1.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide bg-[var(--primary)] text-white"
                         >
                           CURRENT
                         </span>
@@ -583,7 +583,7 @@ export function GstSheetTable({
                               </span>
                             </div>
                             {gstFilingHasOverReceipt(f) && (
-                              <div className="text-[10px] text-amber-800 pt-0.5">
+                              <div className="text-[10px] text-[var(--warning-text)] pt-0.5">
                                 Recd exceeds Total
                               </div>
                             )}

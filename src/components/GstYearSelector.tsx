@@ -37,10 +37,10 @@ export function GstYearSelector({
           <ChevronLeft className="w-4 h-4" />
         </button>
 
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--navy-900)] text-white shadow-sm">
+        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--primary)] text-white shadow-sm">
           <span className="font-mono text-xs font-bold whitespace-nowrap">{selectedYear}</span>
           {isCurrent && (
-            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-[var(--navy-900)] text-white">
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-[var(--primary)] text-white">
               Current
             </span>
           )}

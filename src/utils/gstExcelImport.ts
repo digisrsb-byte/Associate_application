@@ -1,6 +1,9 @@
 import ExcelJS from 'exceljs';
 import type { GstClientRecord, GstMonthlyFiling } from '../types/ledger.ts';
 import { computeGstFilingTotal, sortGstMonths } from './ledgerUtils.ts';
+import { isBlankAmountCell } from '../import/excelCells.ts';
+import { readAmountCell, unwrapAmountSource } from '../import/amounts.ts';
+import { parseGstMonth } from '../import/periods.ts';
 
 export type GstDetectedSheets = {
   name: string;
@@ -13,6 +16,11 @@ export type GstImportIssue = {
   message: string;
 };
 
+export type GstImportFiling = GstMonthlyFiling & {
+  /** Charge fields that were blank / absent in the source row (typed 0 is not blank). */
+  blankFields?: Array<'fees' | 'interest' | 'tax'>;
+};
+
 export type GstImportPreview = {
   companies: {
     userId: string;
@@ -22,7 +30,7 @@ export type GstImportPreview = {
     referenceNumber: string;
     remark: string;
     totalReceived: number;
-    filings: Record<string, GstMonthlyFiling>;
+    filings: Record<string, GstImportFiling>;
   }[];
   issues: GstImportIssue[];
   months: string[];
@@ -49,11 +57,19 @@ function cellText(value: ExcelJS.CellValue): string {
   return String(v).trim();
 }
 
-function cellNumber(value: ExcelJS.CellValue): number {
-  const v = unwrapCell(value);
-  if (typeof v === 'number' && Number.isFinite(v)) return Math.max(0, v);
-  const n = Number(String(v ?? '').replace(/,/g, ''));
-  return Number.isFinite(n) ? Math.max(0, n) : 0;
+/**
+ * Amount of one cell. Understands "Rs. 1,00,000", "₹50,000", "1,00,000/-" and keeps paise.
+ * An unreadable cell is reported through `onInvalid` and counted as 0 ONLY for this
+ * legacy preview — the import review pipeline (src/import) never does that.
+ */
+function cellNumber(
+  value: ExcelJS.CellValue,
+  onInvalid?: (raw: string, reason: string) => void
+): number {
+  const cell = readAmountCell(unwrapAmountSource(value));
+  if (cell.kind === 'value') return cell.value;
+  if (cell.kind === 'invalid') onInvalid?.(cell.raw, cell.reason);
+  return 0;
 }
 
 function findSheet(
@@ -138,7 +154,18 @@ export function parseGstAllData(
   const cPhone = col(headers, 'phone', 'mobile');
   const cRef = col(headers, 'ref no', 'reference no', 'reference number');
   const cRemark = col(headers, 'remark');
-  const cFees = col(headers, 'fees');
+  const cFees = col(
+    headers,
+    'fees',
+    'fee',
+    'total fees',
+    'professional fees',
+    'professional fee',
+    'amount billed',
+    'service fees',
+    'billed amount',
+    'amount'
+  );
   const cInterest = col(headers, 'interest');
   const cTax = col(headers, 'tax');
   const cTotal = col(headers, 'total');
@@ -146,7 +173,9 @@ export function parseGstAllData(
     headers,
     'total recd',
     'company total recd',
-    'total received'
+    'total received',
+    'received',
+    'amount received'
   );
 
   if (!cName || !cUser) {
@@ -213,16 +242,54 @@ export function parseGstAllData(
       }
     }
 
-    const month = cMonth ? cellText(row.getCell(cMonth).value) : '';
-    if (!month) return;
+    const monthCell = cMonth ? unwrapCell(row.getCell(cMonth).value) : '';
+    if (monthCell === '' || monthCell == null) return;
+    const mp = parseGstMonth(monthCell);
+    if (!mp.ok) {
+      issues.push({
+        sheet: 'All Data',
+        row: rowNumber,
+        message: `Month not recognised (${mp.reason}) — row skipped`,
+      });
+      return;
+    }
+    const month = mp.value;
     monthsSet.add(month);
 
-    const fees = cFees ? cellNumber(row.getCell(cFees).value) : 0;
-    const interest = cInterest ? cellNumber(row.getCell(cInterest).value) : 0;
-    const tax = cTax ? cellNumber(row.getCell(cTax).value) : 0;
-    const totalRaw = cTotal ? cellNumber(row.getCell(cTotal).value) : 0;
-    const total =
-      totalRaw > 0 ? totalRaw : computeGstFilingTotal(fees, interest, tax);
+    const bad = (heading: string) => (raw: string, reason: string) =>
+      issues.push({
+        sheet: 'All Data',
+        row: rowNumber,
+        message: `Invalid amount "${raw}" in ${heading} (${reason}) - not imported as a number`,
+      });
+    let fees = cFees ? cellNumber(row.getCell(cFees).value, bad('Fees')) : 0;
+    const interest = cInterest
+      ? cellNumber(row.getCell(cInterest).value, bad('Interest'))
+      : 0;
+    const tax = cTax ? cellNumber(row.getCell(cTax).value, bad('Tax')) : 0;
+    // Which charge cells were actually blank / absent (a typed 0 is not blank).
+    const blankFields: GstImportFiling['blankFields'] = [];
+    if (!cFees || isBlankAmountCell(unwrapCell(row.getCell(cFees).value))) {
+      blankFields.push('fees');
+    }
+    if (
+      !cInterest ||
+      isBlankAmountCell(unwrapCell(row.getCell(cInterest).value))
+    ) {
+      blankFields.push('interest');
+    }
+    if (!cTax || isBlankAmountCell(unwrapCell(row.getCell(cTax).value))) {
+      blankFields.push('tax');
+    }
+    const totalRaw = cTotal ? cellNumber(row.getCell(cTotal).value, bad('Total')) : 0;
+    // A Total with no Fees / Interest / Tax breakdown is kept (under Fees): the app
+    // always stores fees + interest + tax as the billed amount.
+    if (fees + interest + tax === 0 && totalRaw > 0) {
+      fees = totalRaw;
+      const i = blankFields.indexOf('fees');
+      if (i >= 0) blankFields.splice(i, 1);
+    }
+    const total = computeGstFilingTotal(fees, interest, tax);
 
     acc.filings[month] = {
       month,
@@ -230,6 +297,7 @@ export function parseGstAllData(
       interest,
       tax,
       total,
+      blankFields,
     };
   });
 

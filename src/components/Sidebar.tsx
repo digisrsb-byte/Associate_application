@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Briefcase,
+  Building2,
   ChevronDown,
   Download,
+  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
   Phone,
   Plus,
+  SlidersHorizontal,
   Table2,
   Upload,
   Users,
@@ -21,7 +24,8 @@ export type SheetTab =
   | 'all-data'
   | 'client-summary'
   | 'mobile-summary'
-  | 'others-work';
+  | 'others-work'
+  | 'custom-fields';
 
 interface SidebarProps {
   mainSection: MainSection;
@@ -63,14 +67,21 @@ export function Sidebar({
 }: SidebarProps) {
   const isDashboard = activeTab === 'year-summary';
   const isOthersWork = activeTab === 'others-work';
+  const isCustomFields = activeTab === 'custom-fields';
   const [openSection, setOpenSection] = useState<MainSection | null>(
-    isDashboard || isOthersWork ? null : mainSection
+    isDashboard || isOthersWork || isCustomFields ? null : mainSection
   );
 
   useEffect(() => {
-    if (activeTab === 'year-summary' || activeTab === 'others-work') return;
+    if (activeTab === 'year-summary' || activeTab === 'others-work' || activeTab === 'custom-fields') return;
     setOpenSection(mainSection);
   }, [mainSection, activeTab]);
+
+  const goCustomFields = () => {
+    onTabChange('custom-fields');
+    setOpenSection(null);
+    onCloseMobile();
+  };
 
   const goDashboard = () => {
     onTabChange('year-summary');
@@ -111,6 +122,7 @@ export function Sidebar({
     const isActive =
       !isDashboard &&
       !isOthersWork &&
+      !isCustomFields &&
       item.section === mainSection &&
       activeTab === item.id;
 
@@ -119,15 +131,16 @@ export function Sidebar({
         key={`${item.section}-${item.id}`}
         type="button"
         onClick={() => goSectionTab(item.section, item.id)}
-        className={`w-full flex items-center gap-3 px-4 py-2.5 min-h-[40px] text-xs font-semibold tracking-wide transition-all duration-200 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)] ${
+        aria-current={isActive ? 'page' : undefined}
+        className={`w-full flex items-center gap-2 px-2.5 py-2.5 min-h-[44px] text-[12.5px] font-semibold tracking-normal transition-colors duration-200 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)] ${
           isActive
-            ? 'bg-[var(--acc)] text-white shadow-card'
-            : 'text-[var(--side-mut)] hover:bg-[var(--side-act)] hover:text-[var(--side-ink)] hover:translate-x-1'
+            ? 'bg-[var(--nav-active)] text-white shadow-[inset_3px_0_0_var(--teal-disabled)]'
+            : 'text-[var(--side-ink)] hover:bg-white/10'
         }`}
       >
         <Icon
           className={`w-4 h-4 shrink-0 ${
-            isActive ? 'text-white' : 'text-[var(--side-mut)]'
+            isActive ? 'text-white' : 'text-white/90'
           }`}
         />
         <span className="whitespace-nowrap truncate">{item.label}</span>
@@ -141,7 +154,8 @@ export function Sidebar({
     items: NavItem[]
   ) => {
     const isOpen = openSection === section;
-    const sectionActive = !isDashboard && !isOthersWork && mainSection === section;
+    const sectionActive = !isDashboard && !isOthersWork && !isCustomFields && mainSection === section;
+    const SectionIcon = section === 'it' ? FileText : Building2;
 
     return (
       <div className="space-y-1">
@@ -149,13 +163,21 @@ export function Sidebar({
           type="button"
           onClick={() => toggleSection(section)}
           aria-expanded={isOpen}
-          className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 min-h-[40px] text-xs font-bold tracking-[0.12em] uppercase rounded-[14px] cursor-pointer transition-all duration-200 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)] ${
+          className={`w-full flex items-center justify-between gap-2 px-3.5 py-3 min-h-[44px] text-[13px] font-bold tracking-[0.1em] uppercase rounded-[14px] cursor-pointer transition-colors duration-200 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)] ${
             isOpen || sectionActive
-              ? 'bg-[var(--side-act)] text-[var(--side-ink)]'
-              : 'text-[var(--side-mut)] hover:bg-[var(--side-act)] hover:text-[var(--side-ink)]'
+              ? 'bg-white/10 text-[var(--side-ink)]'
+              : 'text-[var(--side-mut)] hover:bg-white/10 hover:text-[var(--side-ink)]'
           }`}
         >
-          <span>{label}</span>
+          <span className="inline-flex items-center gap-2.5 min-w-0">
+            <SectionIcon
+              className={`w-[18px] h-[18px] shrink-0 ${
+                sectionActive ? 'text-[var(--teal-disabled)]' : 'text-[var(--side-mut)]'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="truncate">{label}</span>
+          </span>
           <ChevronDown
             className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
               isOpen ? 'rotate-180' : ''
@@ -164,7 +186,7 @@ export function Sidebar({
         </button>
 
         {isOpen && (
-          <div className="space-y-1 pl-1 animate-in">
+          <div className="space-y-1 pl-2 ml-4 border-l border-[var(--sline)] animate-in">
             {items.map(renderNavButton)}
           </div>
         )}
@@ -195,15 +217,16 @@ export function Sidebar({
           <button
             type="button"
             onClick={goDashboard}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-3 min-h-[44px] text-[13px] font-extrabold tracking-[0.1em] transition-all duration-200 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)] ${
+            aria-current={isDashboard ? 'page' : undefined}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-3 min-h-[44px] text-[13px] font-bold tracking-[0.1em] transition-colors duration-200 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)] ${
               isDashboard
-                ? 'bg-[var(--acc)] text-white shadow-card'
-                : 'text-[var(--side-mut)] hover:bg-[var(--side-act)] hover:text-[var(--side-ink)] hover:translate-x-1'
+                ? 'bg-[var(--nav-active)] text-white shadow-[inset_3px_0_0_var(--teal-disabled)]'
+                : 'text-[var(--side-ink)] hover:bg-white/10'
             }`}
           >
             <LayoutDashboard
               className={`w-[18px] h-[18px] shrink-0 ${
-                isDashboard ? 'text-white' : 'text-[var(--side-mut)]'
+                isDashboard ? 'text-white' : 'text-white/90'
               }`}
             />
             <span className="whitespace-nowrap truncate">DASHBOARD</span>
@@ -216,18 +239,38 @@ export function Sidebar({
             type="button"
             onClick={goOthersWork}
             title="Tax Audit, DSC, notices, and other jobs"
-            className={`w-full flex items-center gap-2.5 px-3.5 py-3 min-h-[44px] text-[13px] font-extrabold tracking-[0.1em] transition-all duration-200 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)] ${
+            aria-current={isOthersWork ? 'page' : undefined}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-3 min-h-[44px] text-[13px] font-bold tracking-[0.06em] transition-colors duration-200 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)] ${
               isOthersWork
-                ? 'bg-[var(--acc)] text-white shadow-card'
-                : 'text-[var(--side-mut)] hover:bg-[var(--side-act)] hover:text-[var(--side-ink)] hover:translate-x-1'
+                ? 'bg-[var(--nav-active)] text-white shadow-[inset_3px_0_0_var(--teal-disabled)]'
+                : 'text-[var(--side-ink)] hover:bg-white/10'
             }`}
           >
             <Briefcase
               className={`w-[18px] h-[18px] shrink-0 ${
-                isOthersWork ? 'text-white' : 'text-[var(--side-mut)]'
+                isOthersWork ? 'text-white' : 'text-white/90'
               }`}
             />
             <span className="whitespace-nowrap truncate">TAX AUDIT / OTHERS</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={goCustomFields}
+            title="Add your own information fields to IT, GST and Others Work records"
+            aria-current={isCustomFields ? 'page' : undefined}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-3 min-h-[44px] text-[13px] font-bold tracking-[0.06em] transition-colors duration-200 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)] ${
+              isCustomFields
+                ? 'bg-[var(--nav-active)] text-white shadow-[inset_3px_0_0_var(--teal-disabled)]'
+                : 'text-[var(--side-ink)] hover:bg-white/10'
+            }`}
+          >
+            <SlidersHorizontal
+              className={`w-[18px] h-[18px] shrink-0 ${
+                isCustomFields ? 'text-white' : 'text-white/90'
+              }`}
+            />
+            <span className="whitespace-nowrap truncate">CUSTOM FIELDS</span>
           </button>
         </nav>
       </div>
@@ -241,7 +284,7 @@ export function Sidebar({
           }}
           whileHover={{ y: -3 }}
           whileTap={{ scale: 0.96 }}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] text-[13.5px] font-extrabold text-[var(--ink)] bg-[var(--gold)] hover:brightness-95 rounded-[13px] shadow-sm cursor-pointer whitespace-nowrap focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)]"
+          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] text-[13.5px] font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-[13px] shadow-sm cursor-pointer whitespace-nowrap focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)]"
         >
           <Plus className="w-4 h-4 shrink-0" />
           <span className="truncate">{addLabel}</span>
@@ -259,9 +302,9 @@ export function Sidebar({
                 ? 'Import or export the GST Filing Master Report workbook'
                 : 'Import or export the Filing Master Report workbook'
             }
-            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 min-h-[42px] text-[13.5px] font-bold text-[var(--side-ink)] bg-[var(--side-act)] hover:brightness-95 rounded-[13px] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)]"
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 min-h-[42px] text-[13.5px] font-bold text-[var(--side-ink)] bg-[var(--side-act)] hover:brightness-95 rounded-[13px] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)]"
           >
-            <Upload className="w-3.5 h-3.5 text-[var(--acc)] shrink-0" />
+            <Upload className="w-3.5 h-3.5 text-[var(--teal-disabled)] shrink-0" />
             <span className="truncate">Import / Export</span>
           </button>
         )}
@@ -270,9 +313,9 @@ export function Sidebar({
           type="button"
           onClick={onExportCsv}
           title="Download current view in Excel CSV format"
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 min-h-[42px] text-[13.5px] font-bold text-[var(--side-ink)] bg-[var(--side-act)] hover:brightness-95 rounded-[13px] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)]"
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 min-h-[42px] text-[13.5px] font-bold text-[var(--side-ink)] bg-[var(--side-act)] hover:brightness-95 rounded-[13px] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)]"
         >
-          <Download className="w-3.5 h-3.5 text-[var(--acc)] shrink-0" />
+          <Download className="w-3.5 h-3.5 text-[var(--teal-disabled)] shrink-0" />
           <span className="truncate">{exportLabel}</span>
         </button>
 
@@ -292,9 +335,9 @@ export function Sidebar({
                 onLogout();
                 onCloseMobile();
               }}
-              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 min-h-[42px] text-[13.5px] font-bold text-[var(--side-ink)] bg-[var(--side-act)] hover:brightness-95 rounded-[13px] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-500)]"
+              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 min-h-[42px] text-[13.5px] font-bold text-[var(--side-ink)] bg-[var(--side-act)] hover:brightness-95 rounded-[13px] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)]"
             >
-              <LogOut className="w-3.5 h-3.5 text-[var(--acc)] shrink-0" />
+              <LogOut className="w-3.5 h-3.5 text-[var(--teal-disabled)] shrink-0" />
               <span className="truncate">Log out</span>
             </button>
           </div>
@@ -352,7 +395,9 @@ export function MobileHeader({
       ? 'Overall'
       : activeTab === 'others-work'
         ? 'Tax Audit / Others'
-        : mainSection === 'it'
+        : activeTab === 'custom-fields'
+          ? 'Custom Fields'
+          : mainSection === 'it'
           ? 'IT Filling'
           : 'GST Filing';
 
@@ -387,7 +432,7 @@ export function MobileHeader({
       <button
         type="button"
         onClick={onAddClient}
-        className="inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[var(--gold)] hover:brightness-95 text-[var(--ink)] rounded-full cursor-pointer whitespace-nowrap"
+        className="inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-full cursor-pointer whitespace-nowrap"
       >
         <Plus className="w-4 h-4 shrink-0" />
         <span className="max-w-[7.5rem] truncate">{addLabel}</span>

@@ -126,7 +126,7 @@ export function TopSummaryCards({
       <motion.div
         variants={cardPop}
         whileHover={{ y: -4, transition: { type: 'spring', stiffness: 380, damping: 24 } }}
-        className="relative overflow-hidden rounded-2xl bg-grad-soft text-[var(--ink)] p-3.5 shadow-card flex flex-col justify-between gap-3 ring-1 ring-[var(--navy-900)]/10"
+        className="relative overflow-hidden rounded-2xl bg-grad-soft text-[var(--ink)] p-3.5 shadow-card flex flex-col justify-between gap-3 ring-1 ring-[var(--primary)]/10"
       >
         <svg
           aria-hidden="true"
@@ -136,14 +136,14 @@ export function TopSummaryCards({
           <path
             d="M0 64 Q 50 22, 110 52 T 220 20"
             fill="none"
-            stroke="var(--navy-900)"
+            stroke="var(--primary)"
             strokeWidth="3"
             strokeLinecap="round"
           />
           <path
             d="M0 80 Q 60 44, 125 66 T 220 42"
             fill="none"
-            stroke="var(--navy-700)"
+            stroke="var(--primary-hover)"
             strokeWidth="2"
             strokeLinecap="round"
           />
@@ -151,10 +151,10 @@ export function TopSummaryCards({
 
         <div className="relative flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--navy-900)]/70">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--primary)]/70">
               Outstanding due
             </p>
-            <p className="mt-1 font-mono text-xl sm:text-[22px] font-bold tracking-tight tabular-nums text-[var(--navy-900)]">
+            <p className="mt-1 font-mono text-xl sm:text-[22px] font-bold tracking-tight tabular-nums text-[var(--primary)]">
               {formatCurrency(outstandingTotal)}
             </p>
           </div>
@@ -164,7 +164,7 @@ export function TopSummaryCards({
         </div>
 
         <div className="relative space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-medium text-[var(--navy-900)]/70 tabular-nums">
+          <div className="flex items-center justify-between text-[11px] font-medium text-[var(--primary)]/70 tabular-nums">
             <span>{outstandingPct.toFixed(1)}% of billed</span>
             <span>
               {typeof pendingPaymentsCount === 'number'
@@ -178,7 +178,7 @@ export function TopSummaryCards({
           </div>
           <div className="h-1.5 w-full rounded-full bg-[var(--navy-900)]/15 overflow-hidden">
             <motion.div
-              className="h-full rounded-full bg-[var(--navy-900)]"
+              className="h-full rounded-full bg-[var(--primary)]"
               initial={{ width: 0 }}
               animate={{ width: `${outstandingPct}%` }}
               transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
@@ -202,13 +202,13 @@ export function TopSummaryCards({
               <p className="font-mono text-xl sm:text-[22px] font-bold tracking-tight tabular-nums text-[var(--ink)]">
                 {totalClients}
               </p>
-              <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[var(--navy-900)] bg-[var(--blue-15)] px-2 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[var(--primary)] bg-[var(--blue-15)] px-2 py-0.5 rounded-full">
                 <ArrowUpRight className="w-3 h-3" />
                 {totalEntries} {totalEntries === 1 ? 'filing' : 'filings'}
               </span>
             </div>
           </div>
-          <div className="p-2 rounded-lg bg-[var(--frost-100)] text-[var(--navy-900)] shrink-0">
+          <div className="p-2 rounded-lg bg-[var(--frost-100)] text-[var(--primary)] shrink-0">
             <Users className="w-3.5 h-3.5" />
           </div>
         </div>

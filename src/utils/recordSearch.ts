@@ -19,12 +19,18 @@ function haystackMatch(haystack: string, q: string, qCompact: string): boolean {
 
 /**
  * Search IT clients by existing fields: name, PAN, phone, ref, remark,
- * and filing period keys / filing dates.
+ * filing period keys / filing dates, and yearly Mob No / Rference / Company Name.
  */
-export function matchesItClientSearch(client: ClientRecord, rawQuery: string): boolean {
+export function matchesItClientSearch(
+  client: ClientRecord,
+  rawQuery: string,
+  /** Optional extra match (e.g. custom-field values); receives the lower-case query. */
+  extraMatch?: (client: ClientRecord, normalizedQuery: string) => boolean
+): boolean {
   const q = normalizeQuery(rawQuery);
   if (!q) return true;
   const qCompact = compact(q);
+  if (extraMatch?.(client, q)) return true;
 
   if (
     haystackMatch(client.name || '', q, qCompact) ||
@@ -44,6 +50,10 @@ export function matchesItClientSearch(client: ClientRecord, rawQuery: string): b
     if (haystackMatch(filing.filingDate || '', q, qCompact)) return true;
     if (haystackMatch(filing.paymentReceiveDate || '', q, qCompact)) return true;
     if (haystackMatch(filing.paymentType || '', q, qCompact)) return true;
+    // Yearly Mob No / Rference / Company Name columns.
+    if (haystackMatch(filing.mobile || '', q, qCompact)) return true;
+    if (haystackMatch(filing.reference || '', q, qCompact)) return true;
+    if (haystackMatch(filing.companyName || '', q, qCompact)) return true;
   }
   return false;
 }
@@ -54,11 +64,14 @@ export function matchesItClientSearch(client: ClientRecord, rawQuery: string): b
  */
 export function matchesGstCompanySearch(
   company: GstClientRecord,
-  rawQuery: string
+  rawQuery: string,
+  /** Optional extra match (e.g. custom-field values); receives the lower-case query. */
+  extraMatch?: (company: GstClientRecord, normalizedQuery: string) => boolean
 ): boolean {
   const q = normalizeQuery(rawQuery);
   if (!q) return true;
   const qCompact = compact(q);
+  if (extraMatch?.(company, q)) return true;
 
   if (
     haystackMatch(company.companyName || '', q, qCompact) ||

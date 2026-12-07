@@ -1,0 +1,136 @@
+/*
+ * Business Overview dashboard — scoped design tokens.
+ * Everything lives under .biz-dash so no other screen's theme is affected.
+ * These are aliases of the central palette in src/index.css (single source of truth):
+ * navy for text, teal for actions / accents, slate for neutral and pending states.
+ * No colour is defined here — only references to approved palette variables.
+ */
+.biz-dash {
+  --d-navy: var(--navy-900);
+  --d-navy-600: var(--navy-800);
+  --d-navy-50: var(--slate-100);
+  --d-ink: var(--navy-900);
+  --d-text2: var(--slate-500);
+  --d-muted: var(--slate-500);
+  --d-line: var(--slate-200);
+  --d-surface: var(--white);
+  --d-bg: var(--slate-50);
+  --d-hover: var(--slate-100);
+
+  /* Accent (links, active tab, GST series) = teal. */
+  --d-blue: var(--teal-700);
+  --d-blue-50: var(--slate-100);
+  --d-info: var(--teal-700);
+  --d-info-50: var(--slate-100);
+  --d-green: var(--success-text);
+  --d-green-50: var(--success-bg);
+  /* "Pending" is a neutral slate; only genuinely unpaid / urgent items use the alert red. */
+  --d-orange: var(--slate-500);
+  --d-orange-50: var(--slate-100);
+  --d-red: var(--danger);
+  --d-red-50: var(--slate-100);
+
+  /* chart series */
+  --d-series-it: var(--navy-800);
+  --d-series-gst: var(--teal-700);
+
+  /* depth: navy at low opacity only */
+  --d-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 20px -12px rgb(15 23 42 / 0.16);
+  --d-shadow-pop: 0 2px 6px rgb(15 23 42 / 0.08), 0 14px 28px -14px rgb(15 23 42 / 0.28);
+  --d-radius: 16px;
+
+  /* motion */
+  --d-dur: 160ms;
+  --d-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  color: var(--d-ink);
+  background: var(--d-bg);
+}
+
+/* IT / GST Filing Overview: no alert red inside these two cards (zero-filed months read as neutral slate). */
+.biz-dash .d-filing-card {
+  --d-red: var(--slate-500);
+}
+
+/* ---- Shared, consistent interaction timing for every control on the dashboard ---- */
+.biz-dash button,
+.biz-dash select,
+.biz-dash input,
+.biz-dash a {
+  transition:
+    background-color var(--d-dur) var(--d-ease),
+    color var(--d-dur) var(--d-ease),
+    border-color var(--d-dur) var(--d-ease),
+    box-shadow var(--d-dur) var(--d-ease),
+    opacity var(--d-dur) var(--d-ease);
+}
+
+/* Hover: bordered controls firm up their border a touch. */
+.biz-dash select:hover:not(:disabled),
+.biz-dash header button:hover:not(:disabled),
+.biz-dash input:hover:not(:disabled) {
+  border-color: var(--slate-400);
+}
+
+/* Press feedback: a faint navy veil, no movement, no layout change. */
+.biz-dash button:active:not(:disabled) {
+  box-shadow: inset 0 0 0 999px rgb(15 23 42 / 0.05);
+}
+
+.biz-dash .d-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+}
+
+.biz-dash button:focus-visible,
+.biz-dash select:focus-visible,
+.biz-dash input:focus-visible,
+.biz-dash a:focus-visible {
+  outline: 2px solid var(--d-blue);
+  outline-offset: 2px;
+}
+
+/* Progress segments ease to their width instead of snapping (e.g. when the year changes). */
+.biz-dash [role='img'] > span {
+  transition: width 300ms var(--d-ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .biz-dash .d-rise {
+    animation: d-rise 0.28s ease-out both;
+  }
+  /* Opacity-only: revealed content never shifts surrounding layout. */
+  .biz-dash .d-fade {
+    animation: d-fade var(--d-dur) ease-out both;
+  }
+  @keyframes d-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes d-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .biz-dash *,
+  .biz-dash *::before,
+  .biz-dash *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

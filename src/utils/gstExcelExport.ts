@@ -2,6 +2,11 @@ import ExcelJS from 'exceljs';
 import type { GstClientRecord, LedgerState } from '../types/ledger.ts';
 import { orderedWorkbookToBlob } from './excelWorkbookOrder.ts';
 import {
+  customExportCells,
+  customExportColumns,
+  type CustomFieldSource,
+} from '../customFields/clientHelpers.ts';
+import {
   computeGstClientTotals,
   computeGstFilingOutstanding,
   computeGstFilingReceived,
@@ -33,6 +38,17 @@ const BODY_FONT: Partial<ExcelJS.Font> = { name: 'Arial', size: 10 };
 const AMOUNT_FMT =
   '[>=10000000]##\\,##\\,##\\,##0;[>=100000]##\\,##\\,##0;##,##0';
 const MOBILE_FMT = '0';
+
+function colLetterOf(n: number): string {
+  let s = '';
+  let x = n;
+  while (x > 0) {
+    const m = (x - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    x = Math.floor((x - 1) / 26);
+  }
+  return s;
+}
 
 export type GstExportSheetFlags = {
   monthSummary: boolean;
@@ -86,12 +102,13 @@ function formula(cell: ExcelJS.Cell, f: string, result: number | string) {
 function writeGstAllData(
   wb: ExcelJS.Workbook,
   clients: GstClientRecord[],
-  months: string[]
+  months: string[],
+  custom?: CustomFieldSource
 ): number {
   const sheet = wb.addWorksheet('All Data');
   // Month Recd / Month Outstanding are per filing; Company Unallocated is company-level
   // (not assigned to the month). Company Total Recd lives on Company Summary.
-  const headers = [
+  const standardHeaders = [
     'Month',
     'Sl No',
     'Company Name',
@@ -108,7 +125,22 @@ function writeGstAllData(
     'Company Unallocated Recd',
     'Month Outstanding',
   ];
-  const widths = [12, 8, 32, 18, 14, 14, 14, 24, 12, 12, 12, 12, 14, 18, 16];
+  // Active custom fields follow every standard column (informational; no formulas reference them).
+  const customCols = customExportColumns(custom, ['gst_company', 'gst_filing'], standardHeaders);
+  const headers = [...standardHeaders, ...customCols.map((c) => c.header)];
+  const widths = [12, 8, 32, 18, 14, 14, 14, 24, 12, 12, 12, 12, 14, 18, 16, ...customCols.map(() => 20)];
+  const writeCustomCells = (
+    row: ExcelJS.Row,
+    refs: Parameters<typeof customExportCells>[2]
+  ) => {
+    customExportCells(custom, customCols, refs).forEach((v, i) => {
+      const cell = row.getCell(16 + i);
+      cell.value = v;
+      if (typeof v === 'number') {
+        cell.numFmt = customCols[i].def.fieldType === 'number' ? '0' : '#,##0.00##';
+      }
+    });
+  };
   sheet.addRow(headers);
   styleHeaderRow(sheet.getRow(1));
   widths.forEach((w, i) => {
@@ -151,6 +183,10 @@ function writeGstAllData(
       setAmount(row.getCell(13), monthRecd);
       setAmount(row.getCell(14), totals.unallocatedReceived);
       setAmount(row.getCell(15), monthOutstanding);
+      writeCustomCells(row, {
+        gst_company: { parentKey: client.id },
+        gst_filing: { parentKey: client.id, periodLabel: month },
+      });
       row.font = BODY_FONT;
       rowCount += 1;
     }
@@ -175,12 +211,13 @@ function writeGstAllData(
     setAmount(row.getCell(13), 0);
     setAmount(row.getCell(14), totals.unallocatedReceived);
     setAmount(row.getCell(15), totals.outstandingTotal);
+    writeCustomCells(row, { gst_company: { parentKey: client.id } });
     row.font = BODY_FONT;
     rowCount += 1;
   }
 
   const lastRow = Math.max(2, rowCount + 1);
-  sheet.autoFilter = { from: 'A1', to: `O${lastRow}` };
+  sheet.autoFilter = { from: 'A1', to: `${colLetterOf(headers.length)}${lastRow}` };
   sheet.views = [{ state: 'frozen', xSplit: 3, ySplit: 1 }];
   applyBodyFont(sheet);
   return rowCount;
@@ -484,7 +521,9 @@ function resolveFlags(flags: GstExportSheetFlags): GstExportSheetFlags {
 
 export async function buildGstWorkbookBlob(
   ledger: LedgerState,
-  sheets: GstExportSheetFlags
+  sheets: GstExportSheetFlags,
+  /** Optional: appends active custom fields to the All Data sheet only. */
+  custom?: CustomFieldSource
 ): Promise<Blob> {
   const flags = resolveFlags(sheets);
   const months = sortGstMonths(ledger.gstMonths);
@@ -494,7 +533,7 @@ export async function buildGstWorkbookBlob(
   content.calcProperties.fullCalcOnLoad = true;
 
   if (flags.monthSummary) writeGstMonthSummary(content, clients, months);
-  if (flags.allData) writeGstAllData(content, clients, months);
+  if (flags.allData) writeGstAllData(content, clients, months, custom);
   if (flags.sheetView) writeGstSheetView(content, clients, months);
   if (flags.companySummary) writeGstCompanySummary(content, clients, months);
   writeGstNotes(content);

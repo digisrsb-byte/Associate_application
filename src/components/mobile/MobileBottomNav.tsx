@@ -26,7 +26,7 @@ function resolveActive(
 ): MobileNavTab {
   if (moreOpen) return 'more';
   if (activeTab === 'year-summary') return 'dashboard';
-  if (activeTab === 'others-work') return 'more';
+  if (activeTab === 'others-work' || activeTab === 'custom-fields') return 'more';
   if (mainSection === 'gst') return 'gst';
   return 'it';
 }
@@ -76,7 +76,7 @@ export function MobileBottomNav({
                 aria-current={isActive ? 'page' : undefined}
                 className={`w-full min-h-[56px] flex flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 cursor-pointer transition-colors ${
                   isActive
-                    ? 'text-[var(--navy-900)]'
+                    ? 'text-[var(--primary)]'
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >

@@ -1,0 +1,338 @@
+{
+  "assessmentYears": ["AY 2024-25", "AY 2025-26"],
+  "gstMonths": ["Apr 2025", "May 2025", "Jun 2025", "Jul 2025"],
+  "clients": [
+    {
+      "id": "cli-gold-001",
+      "name": "Golden Alpha",
+      "pan": "ZZZPZ1001Z",
+      "phone": "9000010001",
+      "referenceNumber": "G-REF-1",
+      "remark": "synthetic",
+      "createdAt": "2025-04-10T08:00:00.000Z",
+      "updatedAt": "2025-04-11T08:00:00.000Z",
+      "filings": {
+        "AY 2024-25": {
+          "assessmentYear": "AY 2024-25",
+          "filingDate": "2024-09-01",
+          "fees": 800,
+          "received": 800,
+          "balance": 0,
+          "paymentType": "Cash",
+          "paymentReceiveDate": "2024-09-05"
+        },
+        "AY 2025-26": {
+          "assessmentYear": "AY 2025-26",
+          "filingDate": "2025-07-01",
+          "fees": 1000,
+          "received": 400,
+          "balance": 600,
+          "paymentType": "UPI",
+          "paymentReceiveDate": "2025-08-10",
+          "mobile": "9000010099",
+          "reference": "G-YR-REF",
+          "companyName": "Golden Alpha Traders"
+        }
+      }
+    },
+    {
+      "id": "cli-gold-002",
+      "name": "Golden Bravo (in progress)",
+      "pan": "ZZZPZ1002Z",
+      "phone": "9000010002",
+      "referenceNumber": "",
+      "createdAt": "2025-04-12T08:00:00.000Z",
+      "updatedAt": "2025-04-12T08:00:00.000Z",
+      "filings": {
+        "AY 2025-26": {
+          "assessmentYear": "AY 2025-26",
+          "filingDate": "",
+          "fees": 500,
+          "received": 0,
+          "balance": 500,
+          "paymentType": "",
+          "paymentReceiveDate": ""
+        }
+      }
+    },
+    {
+      "id": "cli-gold-003",
+      "name": "Golden Charlie (no filings)",
+      "pan": "ZZZPZ1003Z",
+      "phone": "9000010003",
+      "referenceNumber": "",
+      "createdAt": "2025-05-01T08:00:00.000Z",
+      "updatedAt": "2025-05-01T08:00:00.000Z",
+      "filings": {}
+    },
+    {
+      "id": "cli-gold-004",
+      "name": "Golden Delta (over-received)",
+      "pan": "ZZZPZ1004Z",
+      "phone": "9000010001",
+      "referenceNumber": "G-REF-4",
+      "createdAt": "2025-04-15T08:00:00.000Z",
+      "updatedAt": "2025-04-15T08:00:00.000Z",
+      "filings": {
+        "AY 2025-26": {
+          "assessmentYear": "AY 2025-26",
+          "filingDate": "2025-06-15",
+          "fees": 300,
+          "received": 500,
+          "balance": 0,
+          "paymentType": "Bank Transfer",
+          "paymentReceiveDate": "2025-06-20"
+        }
+      }
+    },
+    {
+      "id": "cli-gold-005",
+      "name": "Golden Echo (stored balance missing)",
+      "pan": "ZZZPZ1005Z",
+      "phone": "9000010005",
+      "referenceNumber": "",
+      "createdAt": "2025-04-20T08:00:00.000Z",
+      "updatedAt": "2025-04-20T08:00:00.000Z",
+      "filings": {
+        "AY 2025-26": {
+          "assessmentYear": "AY 2025-26",
+          "filingDate": "2025-07-10",
+          "fees": 700,
+          "received": 250,
+          "paymentType": "GPay",
+          "paymentReceiveDate": "2025-07-12"
+        }
+      }
+    }
+  ],
+  "gstClients": [
+    {
+      "id": "gst-gold-legacy",
+      "companyName": "Golden Legacy Traders",
+      "userId": "gold.legacy",
+      "phone": "9000020001",
+      "referenceNumber": "GL-1",
+      "remark": "legacy pool",
+      "totalReceived": 700,
+      "createdAt": "2025-04-02T00:00:00.000Z",
+      "updatedAt": "2025-04-03T00:00:00.000Z",
+      "filings": {
+        "Apr 2025": {
+          "month": "Apr 2025",
+          "fees": 400,
+          "interest": 20,
+          "tax": 80,
+          "total": 500,
+          "received": 300
+        },
+        "May 2025": {
+          "month": "May 2025",
+          "fees": 300,
+          "interest": 0,
+          "tax": 30,
+          "total": 330
+        }
+      }
+    },
+    {
+      "id": "gst-gold-pay",
+      "companyName": "Golden Payment Lines Co",
+      "userId": "gold.pay",
+      "phone": "9000020002",
+      "referenceNumber": "GP-1",
+      "totalReceived": 350,
+      "createdAt": "2025-04-02T00:00:00.000Z",
+      "updatedAt": "2025-04-03T00:00:00.000Z",
+      "filings": {
+        "Apr 2025": {
+          "month": "Apr 2025",
+          "fees": 500,
+          "interest": 10,
+          "tax": 50,
+          "total": 560,
+          "received": 250,
+          "payments": [
+            {
+              "id": "gold-pay-a1",
+              "amount": 100,
+              "paymentDate": "2025-04-25",
+              "paymentMode": "UPI",
+              "reference": "GOLD-UTR-100",
+              "idempotencyKey": "gold-idem-a1",
+              "createdAt": "2025-04-25T10:00:00.000Z"
+            },
+            {
+              "id": "gold-pay-a2",
+              "amount": 150,
+              "paymentDate": "2025-05-02",
+              "paymentMode": "Cash",
+              "idempotencyKey": "gold-idem-a2",
+              "createdAt": "2025-05-02T11:00:00.000Z",
+              "updatedAt": "2025-05-02T12:00:00.000Z"
+            }
+          ]
+        },
+        "May 2025": {
+          "month": "May 2025",
+          "fees": 300,
+          "interest": 0,
+          "tax": 30,
+          "total": 330,
+          "received": 100,
+          "payments": [
+            {
+              "id": "gold-pay-b1",
+              "amount": 100,
+              "paymentDate": "2025-05-20",
+              "paymentMode": "Bank Transfer",
+              "createdAt": "2025-05-20T09:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gst-gold-mixed",
+      "companyName": "Golden Mixed Mode Co",
+      "userId": "gold.mixed",
+      "phone": "9000020003",
+      "referenceNumber": "GM-1",
+      "totalReceived": 100,
+      "unallocatedReceived": 20,
+      "createdAt": "2025-04-02T00:00:00.000Z",
+      "updatedAt": "2025-04-03T00:00:00.000Z",
+      "filings": {
+        "Apr 2025": {
+          "month": "Apr 2025",
+          "fees": 150,
+          "interest": 0,
+          "tax": 15,
+          "total": 165,
+          "received": 50
+        },
+        "May 2025": {
+          "month": "May 2025",
+          "fees": 120,
+          "interest": 0,
+          "tax": 12,
+          "total": 132,
+          "payments": [],
+          "received": 0
+        },
+        "Jun 2025": {
+          "month": "Jun 2025",
+          "fees": 200,
+          "interest": 5,
+          "tax": 20,
+          "total": 225,
+          "received": 80,
+          "payments": [
+            {
+              "id": "gold-pay-m1",
+              "amount": 80,
+              "paymentDate": "2025-06-12",
+              "paymentMode": "GPay",
+              "createdAt": "2025-06-12T08:30:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gst-gold-unalloc",
+      "companyName": "Golden Unallocated Co",
+      "userId": "gold.unalloc",
+      "phone": "9000020004",
+      "referenceNumber": "GU-1",
+      "totalReceived": 175,
+      "unallocatedReceived": 75,
+      "createdAt": "2025-04-02T00:00:00.000Z",
+      "updatedAt": "2025-04-03T00:00:00.000Z",
+      "filings": {
+        "Jul 2025": {
+          "month": "Jul 2025",
+          "fees": 250,
+          "interest": 0,
+          "tax": 25,
+          "total": 275,
+          "received": 100,
+          "payments": [
+            {
+              "id": "gold-pay-u1",
+              "amount": 100,
+              "paymentDate": "2025-07-08",
+              "paymentMode": "UPI",
+              "createdAt": "2025-07-08T14:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gst-gold-edge",
+      "companyName": "Golden Edge Cases Co",
+      "userId": "gold.edge",
+      "phone": "9000020005",
+      "referenceNumber": "GE-1",
+      "totalReceived": 150,
+      "createdAt": "2025-04-02T00:00:00.000Z",
+      "updatedAt": "2025-04-03T00:00:00.000Z",
+      "filings": {
+        "Jun 2025": {
+          "month": "Jun 2025",
+          "fees": 100,
+          "interest": 0,
+          "tax": 0,
+          "total": 120,
+          "payments": [
+            {
+              "id": "gold-pay-e1",
+              "amount": 150,
+              "paymentDate": "2025-06-30",
+              "paymentMode": "Cash",
+              "createdAt": "2025-06-30T10:00:00.000Z"
+            }
+          ],
+          "received": 150
+        }
+      }
+    },
+    {
+      "id": "gst-gold-empty",
+      "companyName": "Golden No Filings Co",
+      "userId": "gold.empty",
+      "phone": "9000020006",
+      "referenceNumber": "",
+      "totalReceived": 0,
+      "createdAt": "2025-05-05T00:00:00.000Z",
+      "updatedAt": "2025-05-05T00:00:00.000Z",
+      "filings": {}
+    }
+  ],
+  "othersWorks": [
+    {
+      "id": "ow-gold-1",
+      "particular": "GST",
+      "phone": "9000030001",
+      "email": "golden1@example.invalid",
+      "date": "2025-07-05",
+      "time": "10:30",
+      "paymentPaid": 500,
+      "pending": 250,
+      "createdAt": "2025-07-05T05:00:00.000Z",
+      "updatedAt": "2025-07-05T05:00:00.000Z"
+    },
+    {
+      "id": "ow-gold-2",
+      "particular": "Shot",
+      "phone": "",
+      "email": "",
+      "date": "2025-07-06",
+      "time": "",
+      "paymentPaid": 0,
+      "pending": 0,
+      "createdAt": "2025-07-06T05:00:00.000Z",
+      "updatedAt": "2025-07-06T05:00:00.000Z"
+    }
+  ]
+}

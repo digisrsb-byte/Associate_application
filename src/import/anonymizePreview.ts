@@ -4,7 +4,7 @@ import type {
   ValidatedItPayload,
 } from './validateImport.ts';
 
-function fp(value: string): string {
+export function fp(value: string): string {
   return crypto
     .createHash('sha256')
     .update(String(value).trim().toUpperCase())
@@ -12,7 +12,7 @@ function fp(value: string): string {
     .slice(0, 12);
 }
 
-function maskName(name: string): string {
+export function maskName(name: string): string {
   const t = name.trim();
   if (!t) return '—';
   if (t.length <= 2) return '*'.repeat(t.length);

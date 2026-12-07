@@ -1,6 +1,8 @@
+import { readAmountCell } from '../import/amounts.ts';
 import ExcelJS from 'exceljs';
 import type { LedgerState } from '../types/ledger.ts';
 import { validatePanValue } from './fieldValidation.ts';
+import { isBlankAmountCell } from '../import/excelCells.ts';
 import { sortAssessmentYears } from './ledgerUtils.ts';
 import {
   computeClientSummaries,
@@ -31,6 +33,15 @@ export type ImportFiling = {
   received: number;
   paymentType: string;
   paymentReceiveDate: string;
+  /** Yearly Rference (optional; "Reference No" column). */
+  reference?: string;
+  /** Yearly Company Name (optional; "Company Name" column). */
+  companyName?: string;
+  /**
+   * Amount fields that were blank / absent in the source row(s). On update the
+   * server keeps the saved value for these; a typed 0 is not blank.
+   */
+  blankFields?: Array<'fees' | 'received' | 'paymentType'>;
 };
 
 export type ImportClient = {
@@ -143,13 +154,14 @@ function isValidMobile(digits: string): boolean {
   return /^[6-9]\d{9}$/.test(digits);
 }
 
+/**
+ * LEGACY parser (no longer reachable from the UI — imports go through the review
+ * pipeline in src/import). Keeps paise and understands "Rs. 1,00,000" / "1,00,000/-".
+ * Unreadable text still reads as 0 here; the review pipeline blocks it instead.
+ */
 function parseAmount(raw: unknown): number {
-  if (raw == null || raw === '') return 0;
-  if (typeof raw === 'number' && Number.isFinite(raw)) return Math.max(0, Math.round(raw));
-  const s = String(raw).replace(/[₹,\s]/g, '').trim();
-  if (!s) return 0;
-  const n = Number(s);
-  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+  const cell = readAmountCell(raw);
+  return cell.kind === 'value' ? cell.value : 0;
 }
 
 const MONTHS: Record<string, number> = {
@@ -348,9 +360,16 @@ type RawAllDataRow = {
   filingDate: string;
   fees: number;
   received: number;
+  /** Amount Billed / Received cell was empty (or not a number) — not a typed 0. */
+  feesBlank: boolean;
+  receivedBlank: boolean;
+  /** Payment Mode cell empty / absent / a date — `paymentType` below is then only a derived default. */
+  paymentTypeBlank: boolean;
   paymentType: string;
   paymentReceiveDate: string;
   feesAssumedFromReceived: boolean;
+  reference: string;
+  companyName: string;
 };
 
 function parseAllDataSheet(
@@ -374,6 +393,8 @@ function parseAllDataSheet(
   const payModeCol = colBy(headers, 'Payment Mode');
   const payDateCol = colBy(headers, 'Payment Date');
   const slCol = colBy(headers, 'Sl No');
+  const referenceCol = colBy(headers, 'Reference No', 'Rference', 'Reference');
+  const companyCol = colBy(headers, 'Company Name');
 
   const rows: RawAllDataRow[] = [];
   let rowsRead = 0;
@@ -515,9 +536,16 @@ function parseAllDataSheet(
       filingDate: filingParsed.iso,
       fees,
       received,
+      feesBlank: isBlankAmountCell(billedCell),
+      receivedBlank: isBlankAmountCell(receivedCell),
+      paymentTypeBlank:
+        String(payModeRaw ?? '').trim() === '' ||
+        payNorm.paymentDateFromMode !== undefined,
       paymentType: payNorm.mode,
       paymentReceiveDate: payDateParsed.iso,
       feesAssumedFromReceived,
+      reference: referenceCol ? cellText(row.getCell(referenceCol).value).trim() : '',
+      companyName: companyCol ? cellText(row.getCell(companyCol).value).trim() : '',
     });
   });
 
@@ -628,11 +656,16 @@ function buildClientsFromAllData(
       {
         fees: number;
         received: number;
+        feesBlank: boolean;
+        receivedBlank: boolean;
+        paymentTypeBlank: boolean;
         filingDate: string;
         paymentReceiveDate: string;
         paymentType: string;
         payDateKey: string;
         rows: number;
+        reference: string;
+        companyName: string;
       }
     >;
   };
@@ -666,13 +699,20 @@ function buildClientsFromAllData(
       acc.filings.set(r.ay, {
         fees: r.fees,
         received: r.received,
+        feesBlank: r.feesBlank,
+        receivedBlank: r.receivedBlank,
+        paymentTypeBlank: r.paymentTypeBlank,
         filingDate: r.filingDate,
         paymentReceiveDate: r.paymentReceiveDate,
         paymentType: r.paymentType,
         payDateKey: r.paymentReceiveDate,
         rows: 1,
+        reference: r.reference,
+        companyName: r.companyName,
       });
     } else {
+      if (!existing.reference && r.reference) existing.reference = r.reference;
+      if (!existing.companyName && r.companyName) existing.companyName = r.companyName;
       duplicateClientYearRows += 1;
       issues.push({
         level: 'warn',
@@ -683,6 +723,10 @@ function buildClientsFromAllData(
       });
       existing.fees += r.fees;
       existing.received += r.received;
+      // Merged duplicate rows: blank only if EVERY contributing row was blank.
+      existing.feesBlank = existing.feesBlank && r.feesBlank;
+      existing.receivedBlank = existing.receivedBlank && r.receivedBlank;
+      existing.paymentTypeBlank = existing.paymentTypeBlank && r.paymentTypeBlank;
       existing.rows += 1;
       if (r.filingDate && (!existing.filingDate || r.filingDate > existing.filingDate)) {
         existing.filingDate = r.filingDate;
@@ -740,6 +784,13 @@ function buildClientsFromAllData(
         received: f.received,
         paymentType: f.paymentType,
         paymentReceiveDate: f.paymentReceiveDate,
+        blankFields: [
+          ...(f.feesBlank ? (['fees'] as const) : []),
+          ...(f.receivedBlank ? (['received'] as const) : []),
+          ...(f.paymentTypeBlank ? (['paymentType'] as const) : []),
+        ],
+        ...(f.reference ? { reference: f.reference } : {}),
+        ...(f.companyName ? { companyName: f.companyName } : {}),
       };
     }
 

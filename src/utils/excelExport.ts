@@ -8,6 +8,11 @@ import {
 import { sortAssessmentYears } from './ledgerUtils.ts';
 import { orderedWorkbookToBlob } from './excelWorkbookOrder.ts';
 import {
+  customExportCells,
+  customExportColumns,
+  type CustomFieldSource,
+} from '../customFields/clientHelpers.ts';
+import {
   computeClientSummaries,
   computeMobileSummaries,
   computeYearSummary,
@@ -140,6 +145,12 @@ type AllDataRow = {
   received: number;
   paymentType: string;
   paymentReceiveDate: string;
+  /** Yearly Rference (falls back to the client reference like the table). */
+  reference: string;
+  /** Yearly Company Name. */
+  companyName: string;
+  /** Owning client (custom-field lookup only). */
+  clientId: string;
 };
 
 function buildAllDataRows(clients: ClientRecord[], years: string[]): AllDataRow[] {
@@ -163,6 +174,9 @@ function buildAllDataRows(clients: ClientRecord[], years: string[]): AllDataRow[
         received: Number(f.received) || 0,
         paymentType: f.paymentType || '',
         paymentReceiveDate: f.paymentReceiveDate || '',
+        reference: f.reference || c.referenceNumber || '',
+        companyName: f.companyName || '',
+        clientId: c.id,
       });
     }
   }
@@ -172,10 +186,11 @@ function buildAllDataRows(clients: ClientRecord[], years: string[]): AllDataRow[
 function writeAllData(
   wb: ExcelJS.Workbook,
   clients: ClientRecord[],
-  years: string[]
+  years: string[],
+  custom?: CustomFieldSource
 ): number {
   const sheet = wb.addWorksheet('All Data');
-  const headers = [
+  const standardHeaders = [
     'Assessment Year',
     'Sl No',
     'Name',
@@ -192,8 +207,17 @@ function writeAllData(
     'Client ID',
     'Amount Note',
     'First Mobile+Client (helper)',
+    // Appended after the helper so existing formula column letters stay valid.
+    'Reference No',
+    'Company Name',
   ];
-  const widths = [13, 8, 32, 13, 14, 20, 12, 14, 13, 13, 13, 14, 12, 18, 40, 14];
+  // Active custom fields follow every standard column (informational; no formulas reference them).
+  const customCols = customExportColumns(custom, ['it_client', 'it_filing'], standardHeaders);
+  const headers = [...standardHeaders, ...customCols.map((c) => c.header)];
+  const widths = [
+    13, 8, 32, 13, 14, 20, 12, 14, 13, 13, 13, 14, 12, 18, 40, 14, 18, 30,
+    ...customCols.map(() => 20),
+  ];
   sheet.addRow(headers);
   styleHeaderRow(sheet.getRow(1), 32);
   widths.forEach((w, i) => {
@@ -233,11 +257,24 @@ function writeAllData(
       `IF(AND(E${rowNum}<>"",COUNTIFS($E$2:E${rowNum},E${rowNum},$N$2:N${rowNum},N${rowNum})=1),1,0)`,
       firstFlag
     );
+    row.getCell(17).value = r.reference;
+    row.getCell(18).value = r.companyName;
+    customExportCells(custom, customCols, {
+      it_client: { parentKey: r.clientId },
+      it_filing: { parentKey: r.clientId, periodLabel: r.ay },
+    }).forEach((v, i) => {
+      const def = customCols[i].def;
+      const cell = row.getCell(19 + i);
+      cell.value = v;
+      if (typeof v === 'number') {
+        cell.numFmt = def.fieldType === 'number' ? '0' : '#,##0.00##';
+      }
+    });
     row.font = BODY_FONT;
   });
 
   const lastRow = Math.max(2, data.length + 1);
-  sheet.autoFilter = { from: 'A1', to: `P${lastRow}` };
+  sheet.autoFilter = { from: 'A1', to: `${colLetter(headers.length)}${lastRow}` };
   sheet.views = [{ state: 'frozen', xSplit: 3, ySplit: 1 }];
   applyBodyFont(sheet);
   return data.length;
@@ -850,7 +887,9 @@ function resolveSheetFlags(flags: ExportSheetFlags): ExportSheetFlags {
 
 export async function buildWorkbookBlob(
   ledger: LedgerState,
-  sheets: ExportSheetFlags
+  sheets: ExportSheetFlags,
+  /** Optional: appends active custom fields to the All Data sheet only. */
+  custom?: CustomFieldSource
 ): Promise<{ blob: Blob; forcedSheets: string[] }> {
   const flags = resolveSheetFlags(sheets);
   const forcedSheets: string[] = [];
@@ -880,7 +919,7 @@ export async function buildWorkbookBlob(
   };
 
   if (needAllData) {
-    adCount = writeAllData(content, clients, years);
+    adCount = writeAllData(content, clients, years, custom);
   }
   if (needClient) {
     cMeta = writeClientSummary(content, clients, years, adCount + 1);

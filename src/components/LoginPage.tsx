@@ -274,7 +274,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
         {/* Quiet brand wash — existing tokens only, no busy decoration */}
         <div className="pointer-events-none absolute inset-0" aria-hidden>
           <div className="absolute inset-0 bg-[var(--bg)]" />
-          <div className="absolute inset-x-0 top-0 h-[42%] bg-gradient-to-b from-[var(--navy-900)] to-[var(--navy-900)]/0 opacity-[0.08]" />
+          <div className="absolute inset-x-0 top-0 h-[42%] bg-gradient-to-b from-[var(--primary)] to-[var(--primary)]/0 opacity-[0.08]" />
         </div>
 
         <div className="relative z-10 flex min-h-dvh w-full items-center justify-center px-4 py-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:px-6">
@@ -287,7 +287,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
           >
             <form
               onSubmit={onSubmit}
-              className="rounded-2xl border border-[var(--line)] bg-[var(--card)] px-5 py-7 shadow-[0_12px_40px_rgba(20,30,60,0.08)] sm:px-8 sm:py-8"
+              className="rounded-2xl border border-[var(--line)] bg-[var(--card)] px-5 py-7 shadow-[0_12px_40px_rgb(15_23_42/0.08)] sm:px-8 sm:py-8"
             >
               {/* 1–2. Logo + ASSOCIATE wordmark */}
               <div className="flex flex-col items-center text-center">
@@ -298,7 +298,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <p className="mt-3 font-display text-xl font-extrabold tracking-[0.18em] uppercase text-[var(--navy-900)]">
+                <p className="mt-3 font-display text-xl font-extrabold tracking-[0.18em] uppercase text-[var(--primary)]">
                   Associate
                 </p>
                 <p className="mt-1 text-[11px] font-medium text-[var(--muted)] tracking-wide">
@@ -378,7 +378,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                       <button
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xs font-bold uppercase tracking-wide text-[var(--navy-900)] hover:bg-[var(--frost-100)] cursor-pointer"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xs font-bold uppercase tracking-wide text-[var(--primary)] hover:bg-[var(--frost-100)] cursor-pointer"
                       >
                         {showPassword ? 'Hide' : 'Show'}
                       </button>
@@ -438,7 +438,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                         <button
                           type="button"
                           onClick={() => setShowNewPassword((v) => !v)}
-                          className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xs font-bold uppercase tracking-wide text-[var(--navy-900)] hover:bg-[var(--frost-100)] cursor-pointer"
+                          className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xs font-bold uppercase tracking-wide text-[var(--primary)] hover:bg-[var(--frost-100)] cursor-pointer"
                         >
                           {showNewPassword ? 'Hide' : 'Show'}
                         </button>
@@ -471,7 +471,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     initial={{ opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
-                    className="mt-3.5 rounded-xl border border-red-200 bg-[var(--danger-15)] px-3 py-2.5 text-sm text-red-700"
+                    className="mt-3.5 rounded-xl border border-[var(--error-text)]/25 bg-[var(--danger-15)] px-3 py-2.5 text-sm text-[var(--error-text)]"
                   >
                     {error}
                   </motion.div>
@@ -483,7 +483,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     initial={{ opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
-                    className="mt-3.5 rounded-xl border border-emerald-200 bg-[var(--success-15)] px-3 py-2.5 text-sm text-emerald-800"
+                    className="mt-3.5 rounded-xl border border-[var(--success-text)]/25 bg-[var(--success-15)] px-3 py-2.5 text-sm text-[var(--success-text)]"
                   >
                     {success}
                   </motion.div>
@@ -494,7 +494,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-5 w-full min-h-11 rounded-xl bg-[var(--navy-900)] px-4 py-3 text-[15px] font-bold text-white shadow-sm hover:bg-[var(--navy-700)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
+                className="mt-5 w-full min-h-11 rounded-xl bg-[var(--primary)] px-4 py-3 text-[15px] font-bold text-white shadow-sm hover:bg-[var(--primary-hover)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
               >
                 {mode === 'login'
                   ? submitting
@@ -521,14 +521,14 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(e) => setRememberMe(e.target.checked)}
-                      className="h-4 w-4 cursor-pointer accent-[var(--navy-900)]"
+                      className="h-4 w-4 cursor-pointer accent-[var(--primary)]"
                     />
                     Remember Me
                   </label>
                   <button
                     type="button"
                     onClick={() => switchMode('forgot')}
-                    className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-[var(--navy-900)] hover:underline underline-offset-2 cursor-pointer"
+                    className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-[var(--primary)] hover:underline underline-offset-2 cursor-pointer"
                   >
                     Forgot Password?
                   </button>
@@ -543,7 +543,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                   <button
                     type="button"
                     onClick={() => switchMode('login')}
-                    className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--navy-900)] hover:underline underline-offset-2 cursor-pointer"
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline underline-offset-2 cursor-pointer"
                   >
                     ← Back to sign in
                   </button>
@@ -551,7 +551,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     <button
                       type="button"
                       onClick={() => switchMode('reset')}
-                      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--navy-900)] hover:underline underline-offset-2 cursor-pointer"
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline underline-offset-2 cursor-pointer"
                     >
                       I already have a token →
                     </button>
@@ -560,7 +560,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     <button
                       type="button"
                       onClick={() => switchMode('forgot')}
-                      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--navy-900)] hover:underline underline-offset-2 cursor-pointer"
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline underline-offset-2 cursor-pointer"
                     >
                       Request a new token
                     </button>
@@ -595,7 +595,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
           transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }}
         />
         <motion.div
-          className="absolute bottom-[-20%] left-[25%] h-[48vmax] w-[48vmax] rounded-full bg-[var(--navy-700)]/50 blur-3xl"
+          className="absolute bottom-[-20%] left-[25%] h-[48vmax] w-[48vmax] rounded-full bg-[var(--primary-hover)]/50 blur-3xl"
           animate={{ x: [0, 30, -40, 0], y: [0, -35, 15, 0] }}
           transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
         />
@@ -631,7 +631,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
             transition={{ duration: 0.5 }}
           >
             <motion.div
-              className="relative h-14 w-14 overflow-hidden rounded-2xl border border-white/25 shadow-card bg-[var(--navy-700)]"
+              className="relative h-14 w-14 overflow-hidden rounded-2xl border border-white/25 shadow-card bg-[var(--primary-hover)]"
               whileHover={{ scale: 1.06, rotate: -3 }}
               transition={{ type: 'spring', stiffness: 320, damping: 18 }}
             >
@@ -741,7 +741,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
             initial={{ opacity: 0, y: 48, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ delay: 0.15, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-[540px] lg:max-w-[580px] rounded-[32px] border border-white/70 bg-white px-7 py-10 shadow-[0_30px_80px_rgba(20,30,80,0.35)] sm:px-10 sm:py-12 lg:min-h-[560px] lg:flex lg:flex-col lg:justify-center"
+            className="relative z-10 w-full max-w-[540px] lg:max-w-[580px] rounded-[32px] border border-white/70 bg-white px-7 py-10 shadow-[0_30px_80px_rgb(15_23_42/0.35)] sm:px-10 sm:py-12 lg:min-h-[560px] lg:flex lg:flex-col lg:justify-center"
           >
             <div className="mb-8">
               <h2 className="font-display text-4xl sm:text-[2.75rem] font-extrabold tracking-tight text-[var(--ink)]">
@@ -829,7 +829,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-extrabold uppercase tracking-wider text-[var(--navy-900)] transition-colors hover:text-[var(--gold)] cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-extrabold uppercase tracking-wider text-[var(--primary)] transition-colors hover:text-[var(--primary-hover)] cursor-pointer"
                     >
                       {showPassword ? 'Hide' : 'Show'}
                     </button>
@@ -895,7 +895,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                       <button
                         type="button"
                         onClick={() => setShowNewPassword((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-extrabold uppercase tracking-wider text-[var(--navy-900)] transition-colors hover:text-[var(--gold)] cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-extrabold uppercase tracking-wider text-[var(--primary)] transition-colors hover:text-[var(--primary-hover)] cursor-pointer"
                       >
                         {showNewPassword ? 'Hide' : 'Show'}
                       </button>
@@ -929,14 +929,14 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-5 w-5 cursor-pointer accent-[var(--navy-900)]"
+                    className="h-5 w-5 cursor-pointer accent-[var(--primary)]"
                   />
                   Remember me
                 </label>
                 <button
                   type="button"
                   onClick={() => switchMode('forgot')}
-                  className="text-sm font-semibold text-[var(--navy-900)] hover:text-[var(--navy-700)] cursor-pointer underline-offset-2 hover:underline"
+                  className="text-sm font-semibold text-[var(--primary)] hover:text-[var(--primary-hover)] cursor-pointer underline-offset-2 hover:underline"
                 >
                   Forgot password?
                 </button>
@@ -951,7 +951,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="text-sm font-semibold text-[var(--navy-900)] hover:text-[var(--navy-700)] cursor-pointer underline-offset-2 hover:underline"
+                  className="text-sm font-semibold text-[var(--primary)] hover:text-[var(--primary-hover)] cursor-pointer underline-offset-2 hover:underline"
                 >
                   ← Back to sign in
                 </button>
@@ -959,7 +959,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                   <button
                     type="button"
                     onClick={() => switchMode('reset')}
-                    className="text-sm font-semibold text-[var(--navy-900)] hover:text-[var(--navy-700)] cursor-pointer underline-offset-2 hover:underline"
+                    className="text-sm font-semibold text-[var(--primary)] hover:text-[var(--primary-hover)] cursor-pointer underline-offset-2 hover:underline"
                   >
                     I already have a token →
                   </button>
@@ -968,7 +968,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                   <button
                     type="button"
                     onClick={() => switchMode('forgot')}
-                    className="text-sm font-semibold text-[var(--navy-900)] hover:text-[var(--navy-700)] cursor-pointer underline-offset-2 hover:underline"
+                    className="text-sm font-semibold text-[var(--primary)] hover:text-[var(--primary-hover)] cursor-pointer underline-offset-2 hover:underline"
                   >
                     Request a new token
                   </button>
@@ -984,7 +984,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                   initial={{ opacity: 0, y: -8, height: 0 }}
                   animate={{ opacity: 1, y: 0, height: 'auto' }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="mt-5 overflow-hidden rounded-2xl border border-red-200 bg-[var(--danger-15)] px-3 py-2.5 text-sm text-red-700"
+                  className="mt-5 overflow-hidden rounded-2xl border border-[var(--error-text)]/25 bg-[var(--danger-15)] px-3 py-2.5 text-sm text-[var(--error-text)]"
                 >
                   {error}
                 </motion.div>
@@ -996,7 +996,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                   initial={{ opacity: 0, y: -8, height: 0 }}
                   animate={{ opacity: 1, y: 0, height: 'auto' }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="mt-5 overflow-hidden rounded-2xl border border-emerald-200 bg-[var(--success-15)] px-3 py-2.5 text-sm text-emerald-800"
+                  className="mt-5 overflow-hidden rounded-2xl border border-[var(--success-text)]/25 bg-[var(--success-15)] px-3 py-2.5 text-sm text-[var(--success-text)]"
                 >
                   {success}
                 </motion.div>
@@ -1008,7 +1008,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
               disabled={submitting}
               whileHover={{ scale: submitting ? 1 : 1.02, y: submitting ? 0 : -1 }}
               whileTap={{ scale: submitting ? 1 : 0.98 }}
-              className="relative mt-8 w-full min-h-[60px] overflow-hidden rounded-2xl bg-grad-navy px-4 py-5 text-lg font-extrabold tracking-wide text-white shadow-card cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              className="relative mt-8 w-full min-h-[60px] overflow-hidden rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:bg-[var(--primary-disabled)] px-4 py-5 text-lg font-bold tracking-wide text-white shadow-card cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               <motion.span
                 className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent"

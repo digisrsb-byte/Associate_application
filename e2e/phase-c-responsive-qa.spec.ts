@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { test, expect, type Page } from '@playwright/test';
-import { expectLoginPage, loginAsE2eAdmin } from './helpers/auth';
+import { expectDashboardShell, expectLoginPage, loginAsE2eAdmin } from './helpers/auth';
 import { goItAllData } from './helpers/nav';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -104,7 +104,7 @@ test.describe('Phase C responsive QA (actual browser)', () => {
     await setViewport(page, 390);
     await loginAsE2eAdmin(page);
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
-    await expect(page.getByText(/Business snapshot/i)).toBeVisible();
+    await expectDashboardShell(page);
     await shot(page, 'dashboard-390');
 
     const overflowDash = await pageOverflowX(page);
@@ -152,7 +152,7 @@ test.describe('Phase C responsive QA (actual browser)', () => {
     await setViewport(page, 1280, 900);
     await loginAsE2eAdmin(page);
     await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
-    await expect(page.getByText(/money picture/i)).toBeVisible();
+    await expectDashboardShell(page);
     await expect(page.getByRole('button', { name: /Log out/i })).toBeVisible();
     await shot(page, 'dashboard-1280');
     expect(await pageOverflowX(page), 'desktop dashboard overflow').toBeLessThanOrEqual(
@@ -185,7 +185,7 @@ test.describe('Phase C responsive QA (actual browser)', () => {
     await setViewport(page, 1024, 900);
     // Tailwind lg = 1024px min-width → desktop shell
     await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
-    await expect(page.getByText(/money picture/i)).toBeVisible();
+    await expectDashboardShell(page);
     await shot(page, 'dashboard-1024');
     expect(await pageOverflowX(page)).toBeLessThanOrEqual(1);
   });

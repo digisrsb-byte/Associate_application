@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import { suggestColumnMapping, validateMapping } from '../../src/import/columnMapping.ts';
 import { parseItSheetWithMapping } from '../../src/import/itMappedParse.ts';
 import { parseGstSheetWithMapping } from '../../src/import/gstMappedParse.ts';
+import { emptyAudit } from '../../src/import/reconcile.ts';
 import {
   canCommit,
   validateGstImport,
@@ -197,16 +198,37 @@ describe('Phase 6 import engine', () => {
     sug.mapping.pan = 'PAN';
     sug.mapping.name = 'Client Name';
     sug.mapping.fees = 'Fees';
-    const parsed = parseItSheetWithMapping(wb, 'All Data', sug.mapping);
-    const validated = validateItImport(
-      parsed,
+    // A malformed PAN is never dropped silently: it must be resolved explicitly.
+    const unresolved = validateItImport(
+      parseItSheetWithMapping(wb, 'All Data', sug.mapping),
       emptyLedger(),
       { mode: 'merge', onConflict: 'update' },
       headings,
       sug.mapping
     );
+    expect(unresolved.validClientCount).toBe(2);
+    expect(canCommit('it', unresolved)).toBe(false);
+    expect(unresolved.reconciliation.blockers.map((b) => b.code)).toContain('invalid_pan');
+
+    // Chosen: leave the bad-PAN row out.
+    const resolution = { invalidPan: 'exclude' as const };
+    const parsed = parseItSheetWithMapping(wb, 'All Data', sug.mapping, undefined, resolution);
+    const validated = validateItImport(
+      parsed,
+      emptyLedger(),
+      { mode: 'merge', onConflict: 'update' },
+      headings,
+      sug.mapping,
+      resolution
+    );
     expect(validated.diff.invalidRecords).toBeGreaterThanOrEqual(1);
     expect(validated.validClientCount).toBe(1);
+    // The excluded row's money is accounted for, not lost silently.
+    const fees = validated.reconciliation.fields.find((f) => f.key === 'fees')!;
+    expect(fees.source).toBe(30);
+    expect(fees.rejected).toBe(10);
+    expect(fees.parsed).toBe(20);
+    expect(fees.unexplained).toBe(0);
   });
 
   it('detects outstanding balance discrepancies', async () => {
@@ -282,6 +304,53 @@ describe('Phase 6 import engine', () => {
     });
     expect(r2.filingsSkipped).toBe(1);
     expect(ledger.clients).toHaveLength(1);
+  });
+
+  it('keeps yearly Company Name / Mobile / Reference on import and never blanks them on update', () => {
+    const ledger = emptyLedger();
+    const base = {
+      assessmentYear: 'AY 2024-25',
+      filingDate: '2024-07-01',
+      fees: 100,
+      received: 50,
+      outstanding: 50,
+      paymentType: 'UPI',
+      paymentReceiveDate: '',
+      sourceRow: 2,
+    };
+    const mk = (extra: Record<string, string>) => [
+      {
+        pan: 'AAAPA1234A',
+        name: 'Synth',
+        phone: '',
+        otherMobiles: '',
+        nameVariants: '',
+        filings: { 'AY 2024-25': { ...base, ...extra } },
+      },
+    ];
+    applyItImportToLedger(
+      ledger,
+      mk({ companyName: 'Acme Pvt Ltd', mobile: '9876543210', reference: 'R-7' }),
+      { mode: 'merge', onConflict: 'update' }
+    );
+    const first = ledger.clients[0].filings['AY 2024-25'];
+    expect(first.companyName).toBe('Acme Pvt Ltd');
+    expect(first.mobile).toBe('9876543210');
+    expect(first.reference).toBe('R-7');
+
+    // Re-import of the same row with blank optional columns must not erase them.
+    applyItImportToLedger(ledger, mk({}), { mode: 'merge', onConflict: 'update' });
+    const again = ledger.clients[0].filings['AY 2024-25'];
+    expect(again.companyName).toBe('Acme Pvt Ltd');
+    expect(again.mobile).toBe('9876543210');
+    expect(again.reference).toBe('R-7');
+
+    // A new non-blank value does replace the old one.
+    applyItImportToLedger(ledger, mk({ companyName: 'Beta LLP' }), {
+      mode: 'merge',
+      onConflict: 'update',
+    });
+    expect(ledger.clients[0].filings['AY 2024-25'].companyName).toBe('Beta LLP');
   });
 
   it('parses GST workbook without exposing password in validate payload companies', async () => {
@@ -415,6 +484,12 @@ describe('Phase 6 import engine', () => {
       'Payment Date',
     ];
     const itSug = suggestColumnMapping('it', itHeadings);
+    // The user's explicit choices: drop the bad-PAN row, keep the later of the
+    // two rows for the same client + year.
+    const itResolution = {
+      invalidPan: 'exclude' as const,
+      duplicates: { instalments: 'latest' as const, differing: 'latest' as const },
+    };
     const badIt = parseItSheetWithMapping(
       await itWorkbook({
         rows: [
@@ -424,7 +499,9 @@ describe('Phase 6 import engine', () => {
         ],
       }),
       'All Data',
-      itSug.mapping
+      itSug.mapping,
+      undefined,
+      itResolution
     );
     const seeded = emptyLedger();
     seeded.clients.push({
@@ -454,7 +531,8 @@ describe('Phase 6 import engine', () => {
       seeded,
       { mode: 'merge', onConflict: 'skip' },
       itHeadings,
-      itSug.mapping
+      itSug.mapping,
+      itResolution
     );
     expect(itVal.diff.invalidRecords).toBeGreaterThanOrEqual(1);
     expect(itVal.finance.itBalanceDiscrepancies).toBeGreaterThanOrEqual(1);
@@ -507,8 +585,16 @@ describe('Phase 6 import engine', () => {
     });
     const gstSug2 = suggestColumnMapping('gst', gstHeadings);
     const gstMap = { ...gstSug2.mapping, gstin: 'GSTIN' };
-    const gstParsed = parseGstSheetWithMapping(gstWb, 'All Data', gstMap);
+    const gstResolution = { acknowledged: ['no_identity', 'gst_total_mismatch'] };
+    const gstParsed = parseGstSheetWithMapping(
+      gstWb,
+      'All Data',
+      gstMap,
+      undefined,
+      gstResolution
+    );
     gstParsed.companies.push({
+      gstin: '',
       userId: '',
       companyName: '',
       phone: '',
@@ -533,12 +619,27 @@ describe('Phase 6 import engine', () => {
       createdAt: '',
       updatedAt: '',
     });
+    // Acknowledgements are bound to the blocker's values: take the tokens from a first review.
+    const gstFirst = validateGstImport(
+      gstParsed,
+      gstLedger,
+      { mode: 'merge', onConflict: 'update' },
+      gstHeadings,
+      gstMap,
+      {}
+    );
+    const gstBound = {
+      acknowledged: gstFirst.reconciliation.blockers
+        .filter((b) => b.ackToken && gstResolution.acknowledged.includes(b.code))
+        .map((b) => b.ackToken!),
+    };
     const gstValUpdate = validateGstImport(
       gstParsed,
       gstLedger,
       { mode: 'merge', onConflict: 'update' },
       gstHeadings,
-      gstMap
+      gstMap,
+      gstBound
     );
     expect(gstValUpdate.diff.invalidRecords).toBeGreaterThanOrEqual(1);
     expect(gstValUpdate.finance.gstTotalDiscrepancies).toBeGreaterThanOrEqual(1);
@@ -568,6 +669,7 @@ describe('Phase 6 import engine', () => {
         rowsRead: 0,
         rowsSkipped: 0,
         duplicateFilingRows: 0,
+        audit: emptyAudit(),
       },
       emptyLedger(),
       { mode: 'merge', onConflict: 'update' },
@@ -664,8 +766,9 @@ describe('Phase 6 import engine', () => {
     });
     const parsed = parseGstSheetWithMapping(wb, 'All Data', mapping);
     expect(parsed.rowsSkipped).toBeGreaterThanOrEqual(2);
-    expect(parsed.issues.some((i) => i.code === 'missing_user_id')).toBe(true);
-    expect(parsed.issues.some((i) => i.code === 'invalid_month')).toBe(true);
+    // Rows that cannot be filed are reported (never silently dropped).
+    expect(parsed.issues.some((i) => i.code === 'no_identity')).toBe(true);
+    expect(parsed.issues.some((i) => i.code === 'unrecognised_period')).toBe(true);
     expect(parsed.duplicateFilingRows).toBe(1);
     expect(parsed.companies).toHaveLength(1);
     const c = parsed.companies[0];
@@ -835,7 +938,9 @@ describe('Phase 6 import engine', () => {
           },
         },
       ],
-      { mode: 'replace', onConflict: 'update' }
+      { mode: 'replace', onConflict: 'update' },
+      // A different saved total (5) is replaced only on an explicit choice.
+      { receivedChoice: 'file' }
     );
     expect(replaced.clientsUpdated).toBe(1);
     expect(replaced.filingsUpdated).toBe(1);

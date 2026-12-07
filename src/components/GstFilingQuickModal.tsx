@@ -21,6 +21,11 @@ import {
 } from '../utils/gstCopy.ts';
 import { ConfirmDangerButton } from './mobile/ConfirmDangerButton.tsx';
 import { LimeSelect } from './LimeSelect.tsx';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
+import {
+  CustomFieldsFormSection,
+  useCustomFieldsForm,
+} from './customFields/CustomFieldsFormSection.tsx';
 
 interface GstFilingQuickModalProps {
   target: {
@@ -31,7 +36,11 @@ interface GstFilingQuickModalProps {
     focus?: 'charges' | 'payment';
   } | null;
   onClose: () => void;
-  onSave: (companyId: string, filing: GstMonthlyFiling) => Promise<void>;
+  onSave: (
+    companyId: string,
+    filing: GstMonthlyFiling,
+    customValues?: Record<string, unknown>
+  ) => Promise<void>;
   onDelete: (companyId: string, month: string) => Promise<void>;
   onRecordPayment?: (
     companyId: string,
@@ -81,6 +90,13 @@ export function GstFilingQuickModal({
   onDeletePayment,
 }: GstFilingQuickModalProps) {
   const uid = useId();
+  const customFields = useCustomFields();
+  // Monthly custom fields belong to THIS month only.
+  const cfForm = useCustomFieldsForm(
+    'gst_filing',
+    target ? `${target.company.id}|${target.month}` : '',
+    target ? customFields.valuesFor('gst_filing', target.company.id, target.month) : undefined
+  );
   const feesInputRef = useRef<HTMLInputElement>(null);
   const payAmountInputRef = useRef<HTMLInputElement>(null);
   const paymentSectionRef = useRef<HTMLElement>(null);
@@ -188,18 +204,28 @@ export function GstFilingQuickModal({
   const quickPayMode = target.focus === 'payment';
 
   const handleSaveFiling = async () => {
+    const customPayload = cfForm.validate();
+    if (!customPayload) {
+      setSuccess(null);
+      setError('Please correct the highlighted custom fields.');
+      return;
+    }
     setSaving(true);
     setError(null);
     setSuccess(null);
     const wasNew = !liveFiling;
     try {
-      await onSave(target.company.id, {
-        month: target.month,
-        fees: numFees,
-        interest: numInterest,
-        tax: numTax,
-        total,
-      });
+      await onSave(
+        target.company.id,
+        {
+          month: target.month,
+          fees: numFees,
+          interest: numInterest,
+          tax: numTax,
+          total,
+        },
+        customPayload.values
+      );
       // Keep modal open so a new month can receive its first payment without reopen.
       setSuccess(
         wasNew
@@ -394,7 +420,7 @@ export function GstFilingQuickModal({
         <div className="flex flex-col flex-1 min-h-0">
           <div className="p-5 overflow-y-auto flex-1 overscroll-contain flex flex-col gap-5">
             {error && (
-              <div className="px-3 py-2 text-xs text-red-800 bg-[var(--danger-15)] border border-red-200 rounded-lg order-first">
+              <div className="px-3 py-2 text-xs text-[var(--error-text)] bg-[var(--danger-15)] border border-[var(--error-text)]/25 rounded-lg order-first">
                 {error}
               </div>
             )}
@@ -487,6 +513,18 @@ export function GstFilingQuickModal({
               </div>
             </section>
 
+            {cfForm.hasFields ? (
+              <div className={quickPayMode ? 'order-3' : 'order-1'}>
+                <CustomFieldsFormSection
+                  controller={cfForm}
+                  idPrefix={`${uid}-cf`}
+                  title="Custom fields"
+                  note={`Saved for ${target.month} only — saved with Save Filing. Other months keep their own values.`}
+                  disabled={saving}
+                />
+              </div>
+            ) : null}
+
             {/* Section 2 — Payment Details (first when opened via Pay) */}
             <section
               ref={paymentSectionRef}
@@ -507,7 +545,7 @@ export function GstFilingQuickModal({
                 <div
                   className={`rounded-2xl border px-4 py-3.5 ${
                     outstanding > 0
-                      ? 'border-[var(--navy-900)]/20 bg-[var(--frost-100)]'
+                      ? 'border-[var(--primary)]/20 bg-[var(--frost-100)]'
                       : 'border-[var(--success)]/40 bg-[var(--success-15)]'
                   }`}
                 >
@@ -517,7 +555,7 @@ export function GstFilingQuickModal({
                   <p
                     className={`mt-1 font-mono text-2xl font-bold tabular-nums ${
                       outstanding > 0
-                        ? 'text-[var(--navy-900)]'
+                        ? 'text-[var(--primary)]'
                         : 'text-[var(--success)]'
                     }`}
                     aria-live="polite"
@@ -588,7 +626,7 @@ export function GstFilingQuickModal({
               </div>
 
               {overReceipt && (
-                <div className="px-3 py-2 text-xs text-amber-950 bg-amber-50 border border-amber-200 rounded-lg">
+                <div className="px-3 py-2 text-xs text-[var(--warning-text)] bg-[var(--warning-bg)] border border-[var(--warning-text)]/25 rounded-lg">
                   Warning: Received (₹{formatPlainNumber(received)}) exceeds Total
                   (₹{formatPlainNumber(total)}) for this month. Outstanding is ₹0.
                   Payments were not changed.
@@ -609,7 +647,7 @@ export function GstFilingQuickModal({
                 <form
                   className={`space-y-3 rounded-xl border p-3.5 ${
                     quickPayMode
-                      ? 'border-[var(--navy-900)]/25 bg-[var(--card)] shadow-sm'
+                      ? 'border-[var(--primary)]/25 bg-[var(--card)] shadow-sm'
                       : 'border-[var(--line)]'
                   }`}
                   onSubmit={(e) => {
@@ -642,7 +680,7 @@ export function GstFilingQuickModal({
                             setError(null);
                             payAmountInputRef.current?.focus();
                           }}
-                          className="text-[11px] font-bold text-[var(--navy-900)] hover:underline cursor-pointer"
+                          className="text-[11px] font-bold text-[var(--primary)] hover:underline cursor-pointer"
                         >
                           Use outstanding ₹{formatPlainNumber(outstanding)}
                         </button>
@@ -749,7 +787,7 @@ export function GstFilingQuickModal({
                         saving ||
                         (!editingPaymentId && outstanding <= 0)
                       }
-                      className="flex-1 min-h-12 px-4 text-sm font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl cursor-pointer disabled:opacity-60"
+                      className="flex-1 min-h-12 px-4 text-sm font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl cursor-pointer disabled:opacity-60"
                     >
                       {editingPaymentId
                         ? 'Update Payment'
@@ -819,7 +857,7 @@ export function GstFilingQuickModal({
                                   onClick={() =>
                                     setConfirmDeletePaymentId(p.id)
                                   }
-                                  className="p-2 text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
+                                  className="p-2 text-[var(--muted)] hover:text-[var(--danger-text)] cursor-pointer"
                                   aria-label="Delete payment"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -830,7 +868,7 @@ export function GstFilingQuickModal({
                           {onDeletePayment &&
                           confirmDeletePaymentId === p.id ? (
                             <div className="flex flex-col gap-2">
-                              <p className="text-[11px] leading-snug text-[var(--danger)] font-medium">
+                              <p className="text-[11px] leading-snug text-[var(--danger-text)] font-medium">
                                 {gstPaymentDeleteWarning(
                                   `₹${formatPlainNumber(p.amount)}`,
                                   p.paymentDate || ''
@@ -843,7 +881,7 @@ export function GstFilingQuickModal({
                                   onClick={() =>
                                     void handleDeletePayment(p.id)
                                   }
-                                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-red-700 px-3 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+                                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[var(--danger)] hover:bg-[var(--error-text)] px-3 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
                                 >
                                   {saving ? 'Removing…' : 'Confirm remove'}
                                 </button>
@@ -897,7 +935,7 @@ export function GstFilingQuickModal({
                 onClick={() => {
                   void handleSaveFiling();
                 }}
-                className="flex-1 sm:flex-none min-h-11 px-5 py-2 text-sm sm:text-xs font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl cursor-pointer disabled:opacity-60"
+                className="flex-1 sm:flex-none min-h-11 px-5 py-2 text-sm sm:text-xs font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl cursor-pointer disabled:opacity-60"
               >
                 {saving ? 'Saving...' : 'Save Filing'}
               </button>

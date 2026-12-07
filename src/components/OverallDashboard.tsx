@@ -69,9 +69,9 @@ function roundedTopRect(
   return `M${x} ${y + h}V${y + rr}Q${x} ${y} ${x + rr} ${y}H${x + w - rr}Q${x + w} ${y} ${x + w} ${y + rr}V${y + h}Z`;
 }
 
-const BILLING_RECEIVED = 'var(--navy-900)';
+const BILLING_RECEIVED = 'var(--primary)';
 const BILLING_OUTSTANDING = 'var(--ice)';
-const GST_TREND = '#2a78d6';
+const GST_TREND = 'var(--navy-800)';
 const GST_MONTH_NAMES = [
   'Jan',
   'Feb',
@@ -561,7 +561,7 @@ export function OverallDashboard({
             whileHover={{ y: -3, rotate: -1.2 }}
             whileTap={{ scale: 0.93 }}
             transition={springSoft}
-            className="px-4 py-2.5 rounded-full text-[13.5px] font-bold bg-[var(--gold)] text-[var(--ink)] border border-transparent cursor-pointer"
+            className="px-4 py-2.5 rounded-full text-[13.5px] font-bold bg-[var(--primary)] text-white border border-transparent cursor-pointer"
           >
             + GST company
           </motion.button>
@@ -654,7 +654,7 @@ export function OverallDashboard({
           <p className="text-[28px] font-extrabold tracking-[-0.02em] tabular-nums leading-tight mt-0.5 text-[var(--acc)]">
             {kpi.visible ? <CountUp value={totalOutstanding} /> : '₹0'}
           </p>
-          <div className="h-[7px] rounded-[9px] bg-[rgba(127,150,210,.25)] overflow-hidden my-2">
+          <div className="h-[7px] rounded-[9px] bg-[var(--frost-100)] overflow-hidden my-2">
             <i
               className="block h-full rounded-[9px] transition-[width] duration-[1400ms] ease-out"
               style={{
@@ -985,7 +985,7 @@ export function OverallDashboard({
                 <span className="text-[var(--ink)] leading-tight">{b.label}</span>
                 <span className="h-1.5 rounded-full bg-[var(--card)] overflow-hidden">
                   <i
-                    className="block h-full rounded-full bg-[var(--navy-900)] transition-[width] duration-700 ease-out"
+                    className="block h-full rounded-full bg-[var(--primary)] transition-[width] duration-700 ease-out"
                     style={{
                       width: itBlock.visible ? `${b.pct}%` : '0%',
                     }}
@@ -1097,7 +1097,7 @@ export function OverallDashboard({
                       <tr
                         className={`cursor-pointer transition-colors ${
                           open
-                            ? 'bg-[var(--sky-200)] ring-2 ring-inset ring-[var(--navy-900)]/35'
+                            ? 'bg-[var(--sky-200)] ring-2 ring-inset ring-[var(--primary)]/35'
                             : 'hover:bg-[var(--frost-100)]'
                         } ${row.entries === 0 ? 'text-[var(--muted)]' : 'text-[var(--ink)]'}`}
                         onClick={() =>
@@ -1133,7 +1133,7 @@ export function OverallDashboard({
                           <span className="inline-flex items-center gap-2.5 justify-end">
                             <u className="block w-[70px] h-2 rounded-full bg-[var(--frost-100)] overflow-hidden no-underline">
                               <i
-                                className="block h-full rounded-full bg-[var(--navy-900)] transition-[width] duration-700"
+                                className="block h-full rounded-full bg-[var(--primary)] transition-[width] duration-700"
                                 style={{
                                   width: `${Math.min(100, row.collectionPct)}%`,
                                 }}
@@ -1564,7 +1564,7 @@ export function OverallDashboard({
                 <span className="text-[var(--ink)] leading-tight">{b.label}</span>
                 <span className="h-1.5 rounded-full bg-[var(--card)] overflow-hidden">
                   <i
-                    className="block h-full rounded-full bg-[var(--navy-900)] transition-[width] duration-700 ease-out"
+                    className="block h-full rounded-full bg-[var(--primary)] transition-[width] duration-700 ease-out"
                     style={{
                       width: gstBlock.visible ? `${b.pct}%` : '0%',
                     }}

@@ -94,7 +94,7 @@ export function TopPeriodNavigator({
       aria-pressed={showAll}
       className={`${TABLE_PILL_BTN} ${TABLE_FOCUS_RING} ${
         showAll
-          ? 'bg-[var(--navy-900)] text-white border-[var(--navy-900)] hover:bg-[var(--navy-700)]'
+          ? 'bg-[var(--primary)] text-white border-[var(--primary)] hover:bg-[var(--primary-hover)]'
           : ''
       }`}
     >

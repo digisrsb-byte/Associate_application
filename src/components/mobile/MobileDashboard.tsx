@@ -143,7 +143,7 @@ export function MobileDashboard({
             <p
               className={`mt-1 font-display text-2xl font-bold tabular-nums tracking-tight ${
                 totalOutstanding > 0
-                  ? 'text-[var(--navy-900)]'
+                  ? 'text-[var(--primary)]'
                   : 'text-[var(--success)]'
               }`}
             >
@@ -168,7 +168,7 @@ export function MobileDashboard({
           </div>
           <div className="h-2 rounded-full bg-[var(--frost-100)] overflow-hidden">
             <div
-              className="h-full rounded-full bg-[var(--navy-900)] transition-[width] duration-500"
+              className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-500"
               style={{ width: `${collectionPct}%` }}
             />
           </div>
@@ -193,7 +193,7 @@ export function MobileDashboard({
           <button
             type="button"
             onClick={onOpenItAllData}
-            className="inline-flex min-h-9 items-center gap-1 text-[11px] font-bold text-[var(--navy-900)] cursor-pointer"
+            className="inline-flex min-h-9 items-center gap-1 text-[11px] font-bold text-[var(--primary)] cursor-pointer"
           >
             Open <ArrowRight className="w-3.5 h-3.5" />
           </button>
@@ -215,7 +215,7 @@ export function MobileDashboard({
                     ₹{formatPlainNumber(row.received)}
                   </p>
                   {row.outstanding > 0 ? (
-                    <p className="text-[11px] font-semibold text-[var(--navy-900)] tabular-nums mt-0.5">
+                    <p className="text-[11px] font-semibold text-[var(--primary)] tabular-nums mt-0.5">
                       Due ₹{formatPlainNumber(row.outstanding)}
                     </p>
                   ) : (
@@ -236,7 +236,7 @@ export function MobileDashboard({
           <button
             type="button"
             onClick={onOpenGstAllData}
-            className="inline-flex min-h-9 items-center gap-1 text-[11px] font-bold text-[var(--navy-900)] cursor-pointer"
+            className="inline-flex min-h-9 items-center gap-1 text-[11px] font-bold text-[var(--primary)] cursor-pointer"
           >
             Open <ArrowRight className="w-3.5 h-3.5" />
           </button>
@@ -270,7 +270,7 @@ export function MobileDashboard({
             <button
               type="button"
               onClick={onOpenOthersWork}
-              className="inline-flex min-h-9 items-center gap-1 text-[11px] font-bold text-[var(--navy-900)] cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1 text-[11px] font-bold text-[var(--primary)] cursor-pointer"
             >
               Open <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -329,7 +329,7 @@ function KpiTile({
     <button
       type="button"
       onClick={onClick}
-      className="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3.5 text-left shadow-sm cursor-pointer hover:border-[var(--navy-900)]/30 min-h-[88px]"
+      className="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3.5 text-left shadow-sm cursor-pointer hover:border-[var(--primary)]/30 min-h-[88px]"
     >
       <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--muted)]">
         {label}
@@ -376,7 +376,7 @@ function ActionButton({
       onClick={onClick}
       className={`min-h-11 inline-flex items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold cursor-pointer ${
         primary
-          ? 'bg-[var(--navy-900)] text-white'
+          ? 'bg-[var(--primary)] text-white'
           : 'bg-[var(--card)] text-[var(--ink)] border border-[var(--line)]'
       }`}
     >

@@ -50,8 +50,10 @@ export function resolveItAllDataClients(args: {
   allClients: ClientRecord[];
   searchQuery: string;
   selectedClientId: string | null;
+  /** Optional extra search match (custom-field values). */
+  extraMatch?: (client: ClientRecord, normalizedQuery: string) => boolean;
 }): ClientRecord[] {
-  const { allClients, searchQuery, selectedClientId } = args;
+  const { allClients, searchQuery, selectedClientId, extraMatch } = args;
 
   if (selectedClientId) {
     const selected = allClients.find((c) => c.id === selectedClientId);
@@ -60,7 +62,7 @@ export function resolveItAllDataClients(args: {
 
   const q = searchQuery.trim();
   if (!q) return allClients;
-  return allClients.filter((c) => matchesItClientSearch(c, q));
+  return allClients.filter((c) => matchesItClientSearch(c, q, extraMatch));
 }
 
 /**
@@ -69,11 +71,12 @@ export function resolveItAllDataClients(args: {
  */
 export function resolvePanSearchSelection(
   allClients: ClientRecord[],
-  searchQuery: string
+  searchQuery: string,
+  extraMatch?: (client: ClientRecord, normalizedQuery: string) => boolean
 ): ItAllDataClientSelection | null {
   const q = searchQuery.trim();
   if (!q) return null;
-  const matches = allClients.filter((c) => matchesItClientSearch(c, q));
+  const matches = allClients.filter((c) => matchesItClientSearch(c, q, extraMatch));
   if (matches.length !== 1) return null;
   return selectItAllDataClient(matches[0], 'pan-search');
 }

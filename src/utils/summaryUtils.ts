@@ -1,4 +1,5 @@
 import type { ClientRecord, GstClientRecord } from '../types/ledger.ts';
+import { canonicalGstMonthKey, findFilingByMonth } from '../import/periods.ts';
 import {
   computeBalance,
   computeGstClientTotals,
@@ -380,7 +381,9 @@ export function computeGstMonthSummary(
   clients: GstClientRecord[],
   months: string[]
 ): GstMonthSummaryResult {
-  const sortedMonths = sortGstMonths(months);
+  // One row per month: two spellings of the same month in the list ("Apr 2024" / "April 2024")
+  // must not produce two rows that each count the same filings.
+  const sortedMonths = sortGstMonths([...new Set(months.map((m) => canonicalGstMonthKey(m)))]);
   const rows: GstMonthSummaryRow[] = [];
   const overallUniqueCompanies = new Set<string>();
 
@@ -398,7 +401,8 @@ export function computeGstMonthSummary(
     let billedSum = 0;
 
     for (const client of clients) {
-      const f = client.filings?.[month];
+      // The canonical key wins; a filing saved under an older spelling is still found.
+      const f = findFilingByMonth(client.filings, month);
       if (!f) continue;
 
       totalEntries += 1;

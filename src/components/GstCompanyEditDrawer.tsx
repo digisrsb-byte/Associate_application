@@ -16,6 +16,13 @@ import { FIELD_LIMITS, validateRequiredPhone } from '../utils/fieldValidation.ts
 import { DrawerShell } from './shared/DrawerShell.tsx';
 import { LabeledField } from './shared/LabeledField.tsx';
 import { PasswordField } from './shared/PasswordField.tsx';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
+import {
+  CustomFieldsFormSection,
+  useCustomFieldsForm,
+} from './customFields/CustomFieldsFormSection.tsx';
+import { CustomFieldsDetails } from './customFields/CustomFieldsDetails.tsx';
+import type { CustomSaveRequest } from '../customFields/clientHelpers.ts';
 import {
   DRAWER_MONO_INPUT_CLASS,
   DRAWER_TEXT_INPUT_CLASS,
@@ -37,6 +44,7 @@ interface GstCompanyEditDrawerProps {
     phone: string;
     referenceNumber: string;
     remark: string;
+    customSaves?: CustomSaveRequest[];
   }) => Promise<void>;
   onEditFiling?: (company: GstClientRecord, month: string, filing: GstMonthlyFiling) => void;
 }
@@ -91,6 +99,13 @@ export function GstCompanyEditDrawer({
     [company]
   );
 
+  const customFields = useCustomFields();
+  const cfCompany = useCustomFieldsForm(
+    'gst_company',
+    company && mode ? `${company.id}|${mode}` : '',
+    company ? customFields.valuesFor('gst_company', company.id) : undefined
+  );
+
   if (!open || !company || !mode) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -123,6 +138,12 @@ export function GstCompanyEditDrawer({
       return;
     }
 
+    const customPayload = cfCompany.validate();
+    if (!customPayload) {
+      setError('Please correct the highlighted custom fields.');
+      return;
+    }
+
     setSaving(true);
     setError(null);
     try {
@@ -134,6 +155,7 @@ export function GstCompanyEditDrawer({
         phone: phoneCheck.value,
         referenceNumber: cleanRef.slice(0, FIELD_LIMITS.referenceNumber),
         remark: cleanRemark.slice(0, FIELD_LIMITS.remark),
+        customSaves: [{ entityType: 'gst_company', values: customPayload.values }],
       });
       onClose();
     } catch (err) {
@@ -158,7 +180,7 @@ export function GstCompanyEditDrawer({
           type="submit"
           form="gst-company-edit-form"
           disabled={saving}
-          className={`px-4 py-2 text-xs font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl cursor-pointer disabled:opacity-60 ${FOCUS_RING}`}
+          className={`px-4 py-2 text-xs font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl cursor-pointer disabled:opacity-60 ${FOCUS_RING}`}
         >
           {saving ? 'Saving…' : 'Save Changes'}
         </button>
@@ -296,8 +318,16 @@ export function GstCompanyEditDrawer({
             )}
           </section>
 
+          <CustomFieldsFormSection
+            controller={cfCompany}
+            idPrefix={`${uid}-cf-company`}
+            title="Company custom fields"
+            note="Stay with this company across all months. Monthly fields are edited per month."
+            disabled={saving}
+          />
+
           {error && (
-            <p className="text-xs font-semibold text-[var(--danger)] bg-[var(--danger-15)] border border-[var(--danger)] rounded-xl px-3 py-2">
+            <p className="text-xs font-semibold text-[var(--danger-text)] bg-[var(--danger-15)] border border-[var(--danger)] rounded-xl px-3 py-2">
               {error}
             </p>
           )}
@@ -325,6 +355,14 @@ export function GstCompanyEditDrawer({
               </p>
             )}
           </div>
+
+          <CustomFieldsDetails
+            entityType="gst_company"
+            parentKey={company.id}
+            title="Company custom fields"
+            showArchived
+            className="rounded-2xl border border-[var(--line)] bg-[var(--card)] px-3.5 py-3"
+          />
 
           {historyMonths.length === 0 ? (
             <p className="text-sm text-[var(--muted)] py-8 text-center">
@@ -370,6 +408,14 @@ export function GstCompanyEditDrawer({
                         {payCount} payment{payCount === 1 ? '' : 's'}
                       </span>
                     </div>
+                    <CustomFieldsDetails
+                      entityType="gst_filing"
+                      parentKey={company.id}
+                      periodLabel={month}
+                      title={`Custom fields · ${month}`}
+                      showArchived
+                      className="mt-2 pt-2 border-t border-[var(--line)]/70"
+                    />
                     {onEditFiling && (
                       <button
                         type="button"

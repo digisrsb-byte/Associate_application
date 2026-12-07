@@ -15,8 +15,13 @@ import {
 import { CompanyRowMenu } from '../CompanyRowMenu.tsx';
 import { PaymentStatusBadge } from '../PaymentStatusBadge.tsx';
 import { classifyGstFilingsStatus } from '../../utils/paymentStatusUi.ts';
+import type { CustomFieldDefinition } from '../../customFields/types.ts';
+import { useCustomFields } from '../customFields/CustomFieldsContext.tsx';
+import { CustomValueChips } from '../customFields/CustomValueChips.tsx';
 
 export interface GstCompanyMobileListProps {
+  /** Visible company-level custom columns chosen in the table toolbar. */
+  customColumns?: CustomFieldDefinition[];
   companies: GstClientRecord[];
   availableMonths: string[];
   showAllMonths: boolean;
@@ -36,7 +41,9 @@ export function GstCompanyMobileList({
   onViewHistory,
   onDeleteCompany,
   onOpenMonthlyFiling,
+  customColumns = [],
 }: GstCompanyMobileListProps) {
+  const customFields = useCustomFields();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const copyValue = async (key: string, value: string) => {
@@ -138,6 +145,11 @@ export function GstCompanyMobileList({
                     ) : null}
                   </div>
 
+                  <CustomValueChips
+                    defs={customColumns}
+                    values={customFields.valuesFor('gst_company', company.id)}
+                  />
+
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg border border-[var(--line)] px-2 py-1 text-[11px] font-semibold text-[var(--muted)]">
                       {periodHint}
@@ -208,7 +220,7 @@ export function GstCompanyMobileList({
                 <button
                   type="button"
                   onClick={() => onOpenMonthlyFiling(company)}
-                  className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--navy-900)] text-xs font-bold text-white cursor-pointer"
+                  className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] text-xs font-bold text-white cursor-pointer"
                 >
                   Monthly Filing
                 </button>

@@ -11,7 +11,20 @@ import { gstFilingDeleteWarning } from '../utils/gstCopy.ts';
 import { CompanyRowMenu } from './CompanyRowMenu.tsx';
 import { TopPeriodNavigator } from './shared/PeriodNavigator.tsx';
 import { LedgerScrollArea } from './shared/ViewportHScroll.tsx';
+import { useIsCompactLayout } from '../hooks/useMediaQuery.ts';
 import { TABLE_FOCUS_RING } from './shared/tableStyles.ts';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
+import { useCustomColumnPrefs } from './customFields/useCustomColumnPrefs.ts';
+import { CustomTableToolbar } from './customFields/CustomTableToolbar.tsx';
+import { CustomFieldsDetails } from './customFields/CustomFieldsDetails.tsx';
+import {
+  formatCustomValue,
+  hasActiveCustomFilters,
+  isNumericType,
+  matchesCustomFilters,
+  resolveTableColumns,
+  type CustomFilters,
+} from '../customFields/clientHelpers.ts';
 
 export interface GstMonthlyFilingViewProps {
   company: GstClientRecord;
@@ -78,6 +91,7 @@ export function GstMonthlyFilingView({
   onOpenQuickEdit,
 }: GstMonthlyFilingViewProps) {
   /** Current Month selected by default. */
+  const isCompact = useIsCompactLayout();
   const [showAllMonths, setShowAllMonths] = useState(false);
   const [monthMenuOpen, setMonthMenuOpen] = useState(false);
   const monthMenuRef = useRef<HTMLDivElement | null>(null);
@@ -123,11 +137,29 @@ export function GstMonthlyFilingView({
     [periodMonths]
   );
 
+  // Custom fields: informational per-month columns/filters only (never part of any total).
+  const customFields = useCustomFields();
+  const monthDefs = useMemo(
+    () => (customFields.available ? customFields.activeFor('gst_filing') : []),
+    [customFields]
+  );
+  const columnPrefs = useCustomColumnPrefs('gst_filing');
+  const customColumns = useMemo(
+    () => resolveTableColumns(monthDefs, columnPrefs.prefs),
+    [monthDefs, columnPrefs.prefs]
+  );
+  const [customFilters, setCustomFilters] = useState<CustomFilters>({});
+
   const monthRows = useMemo(() => {
-    if (showAllMonths) return companyMonths;
-    if (!activeMonth) return [];
-    return companyMonths.includes(activeMonth) ? [activeMonth] : [];
-  }, [showAllMonths, companyMonths, activeMonth]);
+    let rows: string[];
+    if (showAllMonths) rows = companyMonths;
+    else if (!activeMonth) rows = [];
+    else rows = companyMonths.includes(activeMonth) ? [activeMonth] : [];
+    if (!hasActiveCustomFilters(customFilters)) return rows;
+    return rows.filter((m) =>
+      matchesCustomFilters(monthDefs, customFields.valuesFor('gst_filing', company.id, m), customFilters)
+    );
+  }, [showAllMonths, companyMonths, activeMonth, customFilters, monthDefs, customFields, company.id]);
 
   useEffect(() => {
     if (!monthMenuOpen) return;
@@ -199,7 +231,7 @@ export function GstMonthlyFilingView({
         onClick={() => setMonthMenuOpen((open) => !open)}
         aria-expanded={monthMenuOpen}
         aria-haspopup="listbox"
-        className={`inline-flex items-center gap-1.5 pl-4 pr-3 py-2 rounded-full bg-[var(--navy-900)] text-white text-xs font-bold font-mono min-h-8 cursor-pointer shadow-sm ${focusRing}`}
+        className={`inline-flex items-center gap-1.5 pl-4 pr-3 py-2 rounded-full bg-[var(--primary)] text-white text-xs font-bold font-mono min-h-8 cursor-pointer shadow-sm ${focusRing}`}
       >
         <span>
           {showAllMonths ? 'All months' : shortMonthLabel(activeMonth) || '—'}
@@ -238,7 +270,7 @@ export function GstMonthlyFilingView({
                   onClick={() => onMonthSelect(month)}
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs font-bold font-mono cursor-pointer ${focusRing} ${
                     selected
-                      ? 'bg-[var(--navy-900)] text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'text-[var(--ink)] hover:bg-[var(--frost-100)]'
                   }`}
                 >
@@ -262,7 +294,12 @@ export function GstMonthlyFilingView({
   );
 
   return (
-    <div className="bg-[var(--card)] rounded-2xl border border-white shadow-card overflow-hidden flex flex-col flex-1 min-h-0">
+    <div
+      className={`bg-[var(--card)] rounded-2xl border border-white shadow-card overflow-hidden flex flex-col ${
+        // Desktop: fill the shell, months table scrolls inside. Compact: natural height, the page scrolls.
+        isCompact ? 'shrink-0' : 'flex-1 min-h-0'
+      }`}
+    >
       <div className="px-4 py-2.5 border-b border-[var(--line)] bg-[var(--frost-100)] space-y-2 shrink-0">
         <button
           type="button"
@@ -286,12 +323,19 @@ export function GstMonthlyFilingView({
           <button
             type="button"
             onClick={openAddFiling}
-            className="inline-flex min-h-11 items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--blue-500)] text-white text-sm font-bold hover:bg-[var(--navy-700)] cursor-pointer shrink-0"
+            className="inline-flex min-h-11 items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--blue-500)] text-white text-sm font-bold hover:bg-[var(--primary-hover)] cursor-pointer shrink-0"
           >
             <FilePenLine className="w-4 h-4" />
             Add filing · {suggestNextMonth()}
           </button>
         </div>
+
+        <CustomFieldsDetails
+          entityType="gst_company"
+          parentKey={company.id}
+          title="Company custom fields"
+          className="rounded-2xl border border-[var(--line)] bg-[var(--card)] px-4 py-3"
+        />
 
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <TopPeriodNavigator
@@ -314,6 +358,14 @@ export function GstMonthlyFilingView({
             showAllControl
           />
         </div>
+        <CustomTableToolbar
+          defs={monthDefs}
+          prefs={columnPrefs.prefs}
+          onPrefsChange={columnPrefs.setPrefs}
+          onPrefsReset={columnPrefs.reset}
+          filters={customFilters}
+          onFiltersChange={setCustomFilters}
+        />
         <p className="text-[11px] text-[var(--muted)]">
           Monthly Filing ·{' '}
           <span className="font-semibold text-[var(--ink)]">{periodLabel}</span>
@@ -322,7 +374,10 @@ export function GstMonthlyFilingView({
         </p>
       </div>
 
-      <LedgerScrollArea className="flex-1 min-h-0">
+      <LedgerScrollArea
+        axis={isCompact ? 'x' : 'both'}
+        className={isCompact ? '' : 'flex-1 min-h-0'}
+      >
           {monthRows.length === 0 ? (
             <div className="px-6 py-10 text-center text-sm text-[var(--muted)]">
               {showAllMonths ? (
@@ -366,6 +421,15 @@ export function GstMonthlyFilingView({
                   <th className="px-2 py-3 font-medium text-right whitespace-nowrap">
                     Tax (₹)
                   </th>
+                  {customColumns.map((d) => (
+                    <th
+                      key={d.id}
+                      className={`px-2 py-3 font-medium whitespace-nowrap ${isNumericType(d.fieldType) ? 'text-right' : ''}`}
+                      title={`${d.label} (per month)`}
+                    >
+                      {d.label}
+                    </th>
+                  ))}
                   <th className="px-2.5 py-3 font-medium text-right whitespace-nowrap">
                     Actions
                   </th>
@@ -403,6 +467,19 @@ export function GstMonthlyFilingView({
                       <td className="px-2 py-2.5 text-right font-mono tabular-nums text-[var(--ink)] whitespace-nowrap">
                         {formatPlainNumber(tax)}
                       </td>
+                      {customColumns.map((d) => {
+                        const v = customFields.valuesFor('gst_filing', company.id, month)?.[d.id];
+                        const text = v === undefined ? '' : formatCustomValue(d, v);
+                        return (
+                          <td
+                            key={d.id}
+                            className={`px-2 py-2.5 text-[var(--ink)] whitespace-nowrap ${isNumericType(d.fieldType) ? 'text-right font-mono tabular-nums' : ''}`}
+                            title={text || undefined}
+                          >
+                            <span className="block max-w-[200px] truncate">{text || '—'}</span>
+                          </td>
+                        );
+                      })}
                       <td className="relative z-10 has-[[aria-expanded=true]]:z-50 px-2.5 py-2.5 text-right whitespace-nowrap overflow-visible">
                         <CompanyRowMenu
                           editLabel="Edit"

@@ -1,9 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { requireE2ePort } from './scripts/e2e-port-guard.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const E2E_PORT = process.env.E2E_PORT || '3100';
+// Fail closed at config load: only the isolated E2E port (3100) is accepted; the
+// dev-server port (3000) and anything else throws. `PORT` is never consulted.
+const E2E_PORT = String(requireE2ePort(process.env));
 const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 
 /**
@@ -37,13 +40,17 @@ export default defineConfig({
   webServer: {
     command: 'npm run e2e:server',
     url: `${BASE_URL}/api/health`,
-    reuseExistingServer: !process.env.CI,
+    // NEVER reuse a running server (in CI or locally). An existing process on the E2E
+    // port would bypass the isolation launcher/guards and could be the dev server.
+    // If the port is occupied Playwright fails instead of connecting to it.
+    reuseExistingServer: false,
     timeout: 120_000,
     cwd: __dirname,
     env: {
       ...process.env,
       HOST: '127.0.0.1',
       PORT: E2E_PORT,
+      E2E_PORT,
       DATA_DIR: path.resolve(__dirname, 'data-e2e'),
       E2E_ISOLATION: '1',
       COOKIE_SECURE: 'false',

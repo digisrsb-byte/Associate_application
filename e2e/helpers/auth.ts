@@ -23,14 +23,31 @@ export async function expectLoginPage(page: Page) {
   await expect(page.getByText(/^Associate$/i).first()).toBeVisible();
 }
 
-export async function expectAuthenticatedShell(page: Page) {
-  // Desktop dashboard still uses "money picture"; compact uses "Business snapshot".
+/**
+ * The Business Overview dashboard (home screen) is rendered. It uses one layout
+ * for every viewport, so the same level-1 heading is expected on desktop and
+ * compact — this replaces the old desktop "money picture" / compact
+ * "Business snapshot" copy.
+ */
+export async function expectDashboardShell(page: Page) {
   await expect(
-    page
-      .getByText(/money picture/i)
-      .or(page.getByText(/Business snapshot/i))
-      .or(page.getByText('TaxLedger Dashboard'))
+    page.getByRole('heading', { name: 'Business Overview', level: 1 })
   ).toBeVisible({ timeout: 20_000 });
+}
+
+/**
+ * The dashboard is NOT shown (login page, failed login, after logout). Uses the
+ * exact same locator as expectDashboardShell, so the negative checks can never
+ * silently drift out of sync with the positive one.
+ */
+export async function expectNoDashboardShell(page: Page) {
+  await expect(
+    page.getByRole('heading', { name: 'Business Overview', level: 1 })
+  ).not.toBeVisible();
+}
+
+export async function expectAuthenticatedShell(page: Page) {
+  await expectDashboardShell(page);
 
   // Desktop: sidebar logout + email. Compact: bottom nav (logout lives under More).
   const desktopChrome = page.getByRole('button', { name: /Log out/i });

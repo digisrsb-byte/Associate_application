@@ -1,21 +1,35 @@
 /**
  * Stage 1 — Start app server bound to isolated data-e2e only.
  * Always sets DATA_DIR + E2E_ISOLATION; asserts before spawn.
+ * Refuses to start if AUTH_BACKEND / BUSINESS_DATA_BACKEND is PostgreSQL, and the
+ * child never receives a DATABASE_URL (see scripts/e2e-db-guard.mjs).
  */
 import { spawn, spawnSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import { buildE2eServerEnv } from './e2e-db-guard.mjs';
+import { requireE2ePort } from './e2e-port-guard.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const E2E_DIR = path.resolve(ROOT, 'data-e2e');
-const PORT = process.env.E2E_PORT || process.env.PORT || '3100';
 
-const env = {
+// Only E2E_PORT is honoured (default 3100); the generic PORT variable — often the dev
+// server's 3000 — is never used. Anything but 3100 refuses to start.
+let PORT;
+try {
+  PORT = requireE2ePort(process.env);
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+}
+
+const baseEnv = {
   ...process.env,
   HOST: '127.0.0.1',
   PORT: String(PORT),
+  E2E_PORT: String(PORT),
   DATA_DIR: E2E_DIR,
   E2E_ISOLATION: '1',
   COOKIE_SECURE: process.env.COOKIE_SECURE || 'false',
@@ -29,6 +43,16 @@ const env = {
     process.env.BACKUP_ENCRYPTION_KEY_FILE ||
     path.join(E2E_DIR, 'BACKUP_ENCRYPTION_KEY'),
 };
+
+// Database safety: refuse explicit PostgreSQL settings, then pin the child to the
+// isolated JSON store with every database variable blanked (see e2e-db-guard.mjs).
+let env;
+try {
+  env = buildE2eServerEnv(baseEnv, { dataDir: E2E_DIR });
+} catch (err) {
+  console.error(`[e2e:server] ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+}
 
 // Ensure fixture tree exists (never copies live data/)
 if (!fs.existsSync(path.join(E2E_DIR, 'auth.json'))) {

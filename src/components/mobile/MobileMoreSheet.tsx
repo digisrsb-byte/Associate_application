@@ -4,6 +4,7 @@ import {
   Download,
   FileSpreadsheet,
   LogOut,
+  SlidersHorizontal,
   Smartphone,
   TableProperties,
   Users,
@@ -19,6 +20,7 @@ interface MobileMoreSheetProps {
   userEmail: string | null;
   onGoTab: (section: MainSection, tab: SheetTab) => void;
   onOpenOthersWork?: () => void;
+  onOpenCustomFields?: () => void;
   onOpenDataTransfer: () => void;
   onExportCsv: () => void;
   onLogout: () => void;
@@ -31,6 +33,7 @@ export function MobileMoreSheet({
   userEmail,
   onGoTab,
   onOpenOthersWork,
+  onOpenCustomFields,
   onOpenDataTransfer,
   onExportCsv,
   onLogout,
@@ -133,6 +136,24 @@ export function MobileMoreSheet({
             </section>
           ) : null}
 
+          {onOpenCustomFields ? (
+            <section>
+              <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] mb-1.5">
+                Settings
+              </p>
+              <div className="rounded-2xl border border-[var(--line)] overflow-hidden divide-y divide-[var(--line)]">
+                <MoreRow
+                  icon={SlidersHorizontal}
+                  label="Custom Fields"
+                  onClick={() => {
+                    onOpenCustomFields();
+                    onClose();
+                  }}
+                />
+              </div>
+            </section>
+          ) : null}
+
           <section>
             <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] mb-1.5">
               Data
@@ -165,7 +186,7 @@ export function MobileMoreSheet({
               onClose();
               onLogout();
             }}
-            className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger-15)] text-[var(--danger)] text-sm font-bold cursor-pointer"
+            className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger-15)] text-[var(--danger-text)] text-sm font-bold cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Sign out
@@ -191,7 +212,7 @@ function MoreRow({
       onClick={onClick}
       className="w-full min-h-12 flex items-center gap-3 px-3.5 text-left text-sm font-semibold text-[var(--ink)] hover:bg-[var(--frost-100)] cursor-pointer"
     >
-      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--frost-100)] text-[var(--navy-900)]">
+      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--frost-100)] text-[var(--primary)]">
         <Icon className="w-4 h-4" />
       </span>
       <span className="flex-1">{label}</span>

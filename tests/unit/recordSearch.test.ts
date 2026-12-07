@@ -57,6 +57,24 @@ describe('recordSearch', () => {
     expect(matchesItClientSearch(itClient, 'zzz')).toBe(false);
   });
 
+  it('matches IT by yearly Company Name, Mobile and Reference', () => {
+    const c = {
+      ...itClient,
+      filings: {
+        'AY 2026-27': {
+          ...itClient.filings['AY 2026-27'],
+          companyName: 'Zenith Exports',
+          mobile: '9123456780',
+          reference: 'YR-REF-42',
+        },
+      },
+    } as ClientRecord;
+    expect(matchesItClientSearch(c, 'zenith')).toBe(true);
+    expect(matchesItClientSearch(c, '9123456780')).toBe(true);
+    expect(matchesItClientSearch(c, 'YR-REF-42')).toBe(true);
+    expect(matchesItClientSearch(itClient, 'zenith')).toBe(false);
+  });
+
   it('matches GST by company, userId/GSTIN-style id, and month', () => {
     expect(matchesGstCompanySearch(gstCompany, 'nova')).toBe(true);
     expect(matchesGstCompanySearch(gstCompany, '27AAAAA0000A1Z5')).toBe(true);

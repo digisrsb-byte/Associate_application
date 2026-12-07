@@ -49,11 +49,12 @@ import {
   exportGstClientSummaryExcelCsv,
   exportGstMonthSummaryExcelCsv,
   exportMobileSummaryExcelCsv,
+  exportOthersWorkCsv,
   exportYearSummaryExcelCsv,
 } from './utils/csvExport.ts';
 import { MobileHeader, Sidebar, type SheetTab } from './components/Sidebar.tsx';
 import { TopSummaryCards } from './components/TopSummaryCards.tsx';
-import { OverallDashboard } from './components/OverallDashboard.tsx';
+import { BusinessDashboard } from './components/dashboard/BusinessDashboard.tsx';
 import {
   OthersWorkView,
   type OthersWorkSavePayload,
@@ -88,10 +89,26 @@ import { MobileBottomNav } from './components/mobile/MobileBottomNav.tsx';
 import { MobileMoreSheet } from './components/mobile/MobileMoreSheet.tsx';
 import { ViewportHScrollProvider } from './components/shared/ViewportHScroll.tsx';
 import { apiFetch } from './utils/api.ts';
+import {
+  CustomFieldsProvider,
+  useCustomFields,
+} from './components/customFields/CustomFieldsContext.tsx';
+import { CustomFieldsManager } from './components/customFields/CustomFieldsManager.tsx';
+import { customValuesMatchSearch, type CustomSaveRequest } from './customFields/clientHelpers.ts';
 
 type AuthStatus = 'checking' | 'loggedOut' | 'loggedIn';
 
 export default function App() {
+  return (
+    <CustomFieldsProvider>
+      <AppShell />
+    </CustomFieldsProvider>
+  );
+}
+
+function AppShell() {
+  const customFields = useCustomFields();
+  const refreshCustomFields = customFields.refresh;
   const [authStatus, setAuthStatus] = useState<AuthStatus>('checking');
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
@@ -116,6 +133,18 @@ export default function App() {
   const [itAllDataClientId, setItAllDataClientId] = useState<string | null>(
     null
   );
+  /** Assessment year the dashboard asked IT All Data to open on (null = current). */
+  const [itAllDataInitialYear, setItAllDataInitialYear] = useState<
+    string | null
+  >(null);
+  // The dashboard's year request only applies to the visit it was made for.
+  // Once the user is anywhere other than IT All Data, drop it so reaching IT All
+  // Data again (e.g. via the sidebar) opens on the normal current year.
+  useEffect(() => {
+    if (mainSection !== 'it' || activeTab !== 'all-data') {
+      setItAllDataInitialYear(null);
+    }
+  }, [mainSection, activeTab]);
   /** GST All Data → selected company's Monthly Filing screen. */
   const [gstMonthlyFilingCompanyId, setGstMonthlyFilingCompanyId] = useState<
     string | null
@@ -231,8 +260,9 @@ export default function App() {
   useEffect(() => {
     if (authStatus === 'loggedIn') {
       void fetchLedger();
+      void refreshCustomFields();
     }
-  }, [authStatus]);
+  }, [authStatus, refreshCustomFields]);
 
   const handleLoginSuccess = (email: string) => {
     setUserEmail(email);
@@ -250,22 +280,48 @@ export default function App() {
     setLoadError(null);
   };
 
+  // Custom-field values are searchable (active fields only). Informational: never affects totals.
+  const itCustomSearch = useMemo(() => {
+    if (!customFields.available) return undefined;
+    const clientDefs = customFields.activeFor('it_client');
+    const filingDefs = customFields.activeFor('it_filing');
+    if (clientDefs.length === 0 && filingDefs.length === 0) return undefined;
+    return (c: ClientRecord, q: string) =>
+      customValuesMatchSearch(clientDefs, customFields.valuesFor('it_client', c.id), q) ||
+      Object.keys(c.filings || {}).some((y) =>
+        customValuesMatchSearch(filingDefs, customFields.valuesFor('it_filing', c.id, y), q)
+      );
+  }, [customFields]);
+
+  const gstCustomSearch = useMemo(() => {
+    if (!customFields.available) return undefined;
+    const companyDefs = customFields.activeFor('gst_company');
+    const monthDefs = customFields.activeFor('gst_filing');
+    if (companyDefs.length === 0 && monthDefs.length === 0) return undefined;
+    return (c: GstClientRecord, q: string) =>
+      customValuesMatchSearch(companyDefs, customFields.valuesFor('gst_company', c.id), q) ||
+      Object.keys(c.filings || {}).some((m) =>
+        customValuesMatchSearch(monthDefs, customFields.valuesFor('gst_filing', c.id, m), q)
+      );
+  }, [customFields]);
+
   const filteredClients = useMemo(
     () =>
       resolveItAllDataClients({
         allClients: ledger.clients,
         searchQuery,
         selectedClientId: itAllDataClientId,
+        extraMatch: itCustomSearch,
       }),
-    [ledger.clients, searchQuery, itAllDataClientId]
+    [ledger.clients, searchQuery, itAllDataClientId, itCustomSearch]
   );
 
   const filteredGstClients = useMemo(() => {
     if (!searchQuery.trim()) return ledger.gstClients;
     return ledger.gstClients.filter((c) =>
-      matchesGstCompanySearch(c, searchQuery)
+      matchesGstCompanySearch(c, searchQuery, gstCustomSearch)
     );
-  }, [ledger.gstClients, searchQuery]);
+  }, [ledger.gstClients, searchQuery, gstCustomSearch]);
 
   /**
    * One shared client-selection handler for list click and PAN search.
@@ -298,7 +354,8 @@ export default function App() {
     if (mainSection !== 'it' || activeTab !== 'all-data') return;
     const fromSearch = resolvePanSearchSelection(
       ledger.clients,
-      searchQuery
+      searchQuery,
+      itCustomSearch
     );
     if (fromSearch) {
       if (itAllDataClientId !== fromSearch.clientId) {
@@ -317,6 +374,7 @@ export default function App() {
     searchQuery,
     ledger.clients,
     itAllDataClientId,
+    itCustomSearch,
   ]);
 
   const itTotalsSummary = useMemo(() => {
@@ -426,6 +484,36 @@ export default function App() {
     window.setTimeout(() => setToast(null), 3200);
   };
 
+  /**
+   * Stores informational custom-field values AFTER the ledger record has been
+   * saved. Forms validate with the same shared rules first, so a failure here
+   * is rare (e.g. the field was archived meanwhile); it is reported without
+   * re-saving the record.
+   */
+  const saveCustomValues = async (
+    parentKey: string | undefined,
+    requests: CustomSaveRequest[] | undefined
+  ) => {
+    if (!parentKey || !requests || requests.length === 0) return;
+    for (const r of requests) {
+      if (Object.keys(r.values).length === 0) continue;
+      try {
+        await customFields.saveValues(
+          { entityType: r.entityType, parentKey, periodLabel: r.periodLabel },
+          r.values
+        );
+      } catch (err) {
+        showToast(
+          'error',
+          `Record saved, but custom fields were not saved: ${
+            err instanceof Error ? err.message : 'unknown error'
+          }. Open the record to try again.`
+        );
+        return;
+      }
+    }
+  };
+
   // ---------- IT Handlers ----------
 
   const handleSaveClient = async (payload: {
@@ -438,6 +526,7 @@ export default function App() {
     referenceNumber: string;
     remark: string;
     initialFiling?: FilingRecord;
+    customSaves?: CustomSaveRequest[];
   }) => {
     if (payload.id) {
       const res = await apiFetch(`/api/clients/${payload.id}`, {
@@ -458,6 +547,7 @@ export default function App() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update client.');
       setLedger(data.ledger);
+      await saveCustomValues(payload.id, payload.customSaves);
       showToast('success', 'Client details updated.');
     } else {
       const filings: Record<string, FilingRecord> = {};
@@ -481,6 +571,7 @@ export default function App() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to add client.');
       setLedger(data.ledger);
+      await saveCustomValues(data.client?.id, payload.customSaves);
       showToast('success', 'Client added.');
     }
   };
@@ -501,7 +592,11 @@ export default function App() {
     }
   };
 
-  const handleSaveFiling = async (clientId: string, filing: FilingRecord) => {
+  const handleSaveFiling = async (
+    clientId: string,
+    filing: FilingRecord,
+    customValues?: Record<string, unknown>
+  ) => {
     const res = await apiFetch(`/api/clients/${clientId}/filings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -510,6 +605,15 @@ export default function App() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to save filing.');
     setLedger(data.ledger);
+    if (customValues) {
+      await saveCustomValues(clientId, [
+        {
+          entityType: 'it_filing',
+          periodLabel: filing.assessmentYear,
+          values: customValues,
+        },
+      ]);
+    }
   };
 
   const handleDeleteFiling = async (clientId: string, year: string) => {
@@ -648,6 +752,7 @@ export default function App() {
     referenceNumber: string;
     remark: string;
     initialFiling?: GstMonthlyFiling;
+    customSaves?: CustomSaveRequest[];
   }) => {
     if (payload.id) {
       const res = await apiFetch(`/api/gst/clients/${payload.id}`, {
@@ -667,6 +772,7 @@ export default function App() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update GST company.');
       setLedger(data.ledger);
+      await saveCustomValues(payload.id, payload.customSaves);
       showToast('success', 'Company details updated.');
     } else {
       const filings: Record<string, GstMonthlyFiling> = {};
@@ -689,6 +795,7 @@ export default function App() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to add GST company.');
       setLedger(data.ledger);
+      await saveCustomValues(data.client?.id, payload.customSaves);
       showToast('success', 'GST company added.');
     }
   };
@@ -709,7 +816,11 @@ export default function App() {
     }
   };
 
-  const handleSaveGstFiling = async (companyId: string, filing: GstMonthlyFiling) => {
+  const handleSaveGstFiling = async (
+    companyId: string,
+    filing: GstMonthlyFiling,
+    customValues?: Record<string, unknown>
+  ) => {
     const res = await apiFetch(`/api/gst/clients/${companyId}/filings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -718,6 +829,11 @@ export default function App() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to save GST filing.');
     setLedger(data.ledger);
+    if (customValues) {
+      await saveCustomValues(companyId, [
+        { entityType: 'gst_filing', periodLabel: filing.month, values: customValues },
+      ]);
+    }
   };
 
   const handleDeleteGstFiling = async (companyId: string, month: string) => {
@@ -812,6 +928,7 @@ export default function App() {
 
   const handleSaveOthersWork = async (payload: OthersWorkSavePayload) => {
     const isEdit = Boolean(payload.id);
+    const { customValues, ...recordPayload } = payload;
     const res = await apiFetch(
       isEdit
         ? `/api/others-work/${encodeURIComponent(payload.id!)}`
@@ -819,7 +936,7 @@ export default function App() {
       {
         method: isEdit ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(recordPayload),
       }
     );
     const data = (await res.json()) as {
@@ -829,6 +946,11 @@ export default function App() {
     };
     if (!res.ok) throw new Error(data.error || 'Failed to save Others Work.');
     if (data.ledger) setLedger(data.ledger);
+    if (customValues) {
+      await saveCustomValues(payload.id ?? data.record?.id, [
+        { entityType: 'others_work', values: customValues },
+      ]);
+    }
     showToast(
       'success',
       isEdit ? 'Tax Audit / job updated.' : 'Tax Audit / job added.'
@@ -875,6 +997,7 @@ export default function App() {
   };
 
   const openItAllData = () => {
+    setItAllDataInitialYear(null);
     setMainSection('it');
     setActiveTab('all-data');
     setGstMonthlyFilingCompanyId(null);
@@ -884,6 +1007,37 @@ export default function App() {
     setMainSection('gst');
     setActiveTab('all-data');
     setGstMonthlyFilingCompanyId(null);
+  };
+
+  // ---------- Business Overview dashboard navigation ----------
+  // The shared search box can still hold a PAN from an earlier client view, which
+  // would silently filter the module the dashboard opens — reset it first.
+  const dashOpenItAllData = (ay?: string) => {
+    setItAllDataClientId(null);
+    setSearchQuery('');
+    openItAllData();
+    setItAllDataInitialYear(ay ?? null);
+  };
+
+  const dashOpenGstAllData = (fy?: string) => {
+    setSearchQuery('');
+    if (fy) setSelectedGstFy(fy);
+    openGstAllData();
+  };
+
+  const dashOpenItClient = (clientId: string) => {
+    const client = ledger.clients.find((c) => c.id === clientId);
+    if (!client) return;
+    handleSelectItAllDataClient(client, 'list-click');
+  };
+
+  const dashOpenGstCompany = (companyId: string, fy?: string) => {
+    if (!ledger.gstClients.some((c) => c.id === companyId)) return;
+    setSearchQuery('');
+    if (fy) setSelectedGstFy(fy);
+    setMainSection('gst');
+    setActiveTab('all-data');
+    setGstMonthlyFilingCompanyId(companyId);
   };
 
   const handleTabChange = (tab: SheetTab) => {
@@ -906,6 +1060,17 @@ export default function App() {
       return;
     }
 
+    if (activeTab === 'others-work') {
+      downloadTextFile(
+        'others-work.csv',
+        exportOthersWorkCsv(
+          ledger.othersWorks ?? [],
+          customFields.available ? customFields : undefined
+        )
+      );
+      return;
+    }
+
     if (mainSection === 'it') {
       if (activeTab === 'client-summary') {
         downloadTextFile(
@@ -923,7 +1088,11 @@ export default function App() {
       }
       downloadTextFile(
         'all-data.csv',
-        exportAllDataExcelCsv(ledger.clients, ledger.assessmentYears)
+        exportAllDataExcelCsv(
+          ledger.clients,
+          ledger.assessmentYears,
+          customFields.available ? customFields : undefined
+        )
       );
       return;
     }
@@ -937,7 +1106,11 @@ export default function App() {
     }
     downloadTextFile(
       'gst-all-data.csv',
-      exportGstAllDataExcelCsv(ledger.gstClients, visibleGstMonths)
+      exportGstAllDataExcelCsv(
+        ledger.gstClients,
+        visibleGstMonths,
+        customFields.available ? customFields : undefined
+      )
     );
   };
 
@@ -946,7 +1119,9 @@ export default function App() {
       ? 'Dashboard'
       : activeTab === 'others-work'
         ? 'Tax Audit / Others'
-        : activeTab === 'all-data'
+        : activeTab === 'custom-fields'
+          ? 'Custom Fields'
+          : activeTab === 'all-data'
           ? mainSection === 'it'
             ? 'IT Filling · All Data'
             : gstMonthlyFilingCompany
@@ -1008,6 +1183,9 @@ export default function App() {
       (activeTab === 'client-summary' || activeTab === 'mobile-summary')) ||
     (mainSection === 'gst' && activeTab === 'client-summary');
 
+  /** GST All Data (+ company Monthly Filing): the page scrolls naturally below `lg`; at `lg` the table body scrolls. */
+  const isGstAllData = mainSection === 'gst' && activeTab === 'all-data';
+
   return (
     <ViewportHScrollProvider>
     <div className="h-dvh max-h-dvh text-[var(--ink)] flex flex-col lg:flex-row overflow-hidden" style={{ backgroundColor: 'var(--bg)', backgroundImage: 'var(--bgx)' }}>
@@ -1037,22 +1215,28 @@ export default function App() {
       <main
         className={`relative z-0 flex-1 min-h-0 min-w-0 overscroll-contain pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:pb-3.5 lg:pr-3.5 lg:pt-3.5 ${
           isItLedgerFill
-            ? 'overflow-hidden flex flex-col'
+            ? isGstAllData
+              ? 'overflow-y-auto lg:overflow-hidden flex flex-col'
+              : 'overflow-hidden flex flex-col'
             : 'overflow-y-auto'
         }`}
       >
         <div
           className={`mx-auto w-full ${
             isItLedgerFill
-              ? 'flex flex-col flex-1 min-h-0 h-full py-3 lg:py-2 gap-3'
+              ? isGstAllData
+                ? 'flex flex-col shrink-0 lg:shrink lg:flex-1 lg:min-h-0 lg:h-full py-3 lg:py-2 gap-3'
+                : 'flex flex-col flex-1 min-h-0 h-full py-3 lg:py-2 gap-3'
               : 'py-4 lg:py-2 space-y-4'
           } ${
-            activeTab === 'year-summary' || activeTab === 'others-work'
+            activeTab === 'year-summary'
+              ? 'max-w-[1440px] px-0 sm:px-2 lg:px-2'
+              : activeTab === 'others-work' || activeTab === 'custom-fields'
               ? 'max-w-[1280px] px-3 sm:px-4 lg:px-2'
               : 'max-w-[1680px] px-3 sm:px-5 lg:px-3'
           }`}
         >
-        {activeTab !== 'year-summary' && activeTab !== 'others-work' && (
+        {activeTab !== 'year-summary' && activeTab !== 'others-work' && activeTab !== 'custom-fields' && (
           <motion.header
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1142,6 +1326,7 @@ export default function App() {
 
         {activeTab !== 'year-summary' &&
           activeTab !== 'others-work' &&
+          activeTab !== 'custom-fields' &&
           !isItLedgerFill && (
           <div className="hidden lg:block">
           <TopSummaryCards
@@ -1193,7 +1378,7 @@ export default function App() {
           </div>
         )}
 
-        {mainSection === 'gst' && activeTab !== 'year-summary' && (
+        {mainSection === 'gst' && activeTab !== 'year-summary' && activeTab !== 'custom-fields' && (
           <div className="shrink-0">
           <GstYearSelector
             years={gstFyOptions}
@@ -1262,11 +1447,11 @@ export default function App() {
           </div>
         ) : loadError ? (
           <div className="bg-[var(--card)] rounded-2xl border border-[var(--line)] p-8 text-center space-y-3">
-            <p className="text-sm font-medium text-red-800">{loadError}</p>
+            <p className="text-sm font-medium text-[var(--error-text)]">{loadError}</p>
             <button
               type="button"
               onClick={() => void fetchLedger()}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl cursor-pointer"
             >
               Retry
             </button>
@@ -1275,22 +1460,34 @@ export default function App() {
         <AnimatePresence mode="wait">
         <PageFade
           id={viewKey}
-          className={isItLedgerFill ? 'flex-1 min-h-0 flex flex-col' : undefined}
+          className={
+            isGstAllData
+              ? 'shrink-0 lg:shrink lg:flex-1 lg:min-h-0 flex flex-col'
+              : isItLedgerFill
+                ? 'flex-1 min-h-0 flex flex-col'
+                : undefined
+          }
         >
         {activeTab === 'year-summary' ? (
-          <OverallDashboard
+          <BusinessDashboard
             itClients={ledger.clients}
             assessmentYears={ledger.assessmentYears}
             gstClients={ledger.gstClients}
-            gstMonths={overallGstMonths}
+            gstMonths={ledger.gstMonths}
             othersWorks={ledger.othersWorks || []}
+            userEmail={userEmail}
+            refreshing={loading}
+            onRefresh={() => void fetchLedger()}
             onAddClient={() => setClientModalOpen(true)}
             onAddCompany={() => setGstCompanyModalOpen(true)}
-            onExportCsv={handleExportCsv}
-            onOpenItAllData={openItAllData}
-            onOpenGstAllData={openGstAllData}
+            onOpenItAllData={dashOpenItAllData}
+            onOpenGstAllData={dashOpenGstAllData}
+            onOpenItClient={dashOpenItClient}
+            onOpenGstCompany={dashOpenGstCompany}
             onOpenOthersWork={() => setActiveTab('others-work')}
           />
+        ) : activeTab === 'custom-fields' ? (
+          <CustomFieldsManager />
         ) : activeTab === 'others-work' ? (
           <OthersWorkView
             records={ledger.othersWorks || []}
@@ -1303,6 +1500,7 @@ export default function App() {
             <SimpleClientTable
               clients={filteredClients}
               availableYears={ledger.assessmentYears}
+              initialYear={itAllDataInitialYear}
               selectedClientId={itAllDataClientId}
               onSelectClient={(client) =>
                 handleSelectItAllDataClient(client, 'list-click')
@@ -1492,6 +1690,7 @@ export default function App() {
           setActiveTab(tab);
         }}
         onOpenOthersWork={() => setActiveTab('others-work')}
+        onOpenCustomFields={() => setActiveTab('custom-fields')}
         onOpenDataTransfer={() => setTransferOpen(true)}
         onExportCsv={handleExportCsv}
         onLogout={() => void handleLogout()}

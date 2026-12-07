@@ -6,6 +6,18 @@ export type FieldDef = {
   required: boolean;
   sensitive?: boolean;
   aliases: string[];
+  /**
+   * Aliases matched only when the whole heading equals them. Used for generic
+   * words (e.g. "amount") that must not capture longer, more specific headings
+   * such as "Total Amount".
+   */
+  exactAliases?: string[];
+  /**
+   * Words that disqualify a heading from a looser (contains / truncated) match
+   * for this field — e.g. a heading containing "recd" is never a fees column.
+   * An exact alias match is never blocked.
+   */
+  excludeTokens?: string[];
 };
 
 export const IT_FIELDS: FieldDef[] = [
@@ -104,18 +116,38 @@ export const IT_FIELDS: FieldDef[] = [
       'amount',
       'amou',
     ],
+    excludeTokens: [
+      'received', 'receive', 'recd', 'receipt', 'receipts', 'paid', 'payment',
+      'balance', 'balanc', 'outstanding', 'due', 'pending', 'unpaid', 'date', 'mode',
+    ],
   },
   {
     key: 'received',
     label: 'Received',
     required: false,
-    aliases: ['received', 'receive', 'amount received', 'recd'],
+    aliases: [
+      'received',
+      'receive',
+      'amount received',
+      'amount recd',
+      'amt recd',
+      'recd',
+      'received amount',
+      'amount paid',
+      'amt paid',
+      'paid amount',
+      'receipts',
+    ],
+    excludeTokens: [
+      'date', 'mode', 'type', 'balance', 'balanc', 'outstanding', 'due', 'pending', 'unpaid',
+    ],
   },
   {
     key: 'outstanding',
     label: 'Outstanding / Balance',
     required: false,
-    aliases: ['outstanding', 'balance', 'balanc', 'due'],
+    aliases: ['outstanding', 'balance', 'balanc', 'due', 'pending', 'unpaid'],
+    excludeTokens: ['date', 'received', 'recd'],
   },
   {
     key: 'paymentType',
@@ -210,25 +242,50 @@ export const GST_FIELDS: FieldDef[] = [
     key: 'fees',
     label: 'Fees',
     required: false,
-    aliases: ['fees', 'fee', 'amount billed', 'professional fee'],
+    aliases: [
+      'fees',
+      'fee',
+      'amount billed',
+      'professional fee',
+      'professional fees',
+      'service fee',
+      'service fees',
+      'fees amount',
+      'fee amount',
+      'billed amount',
+      'bill amount',
+      'billing amount',
+      'invoice amount',
+    ],
+    exactAliases: ['amount', 'billing', 'billed', 'charges', 'professional charges', 'service charges', 'bill'],
+    excludeTokens: [
+      'received', 'receive', 'recd', 'receipt', 'receipts', 'paid', 'interest', 'tax',
+      'balance', 'outstanding', 'due', 'pending', 'unpaid', 'date',
+    ],
   },
   {
     key: 'interest',
     label: 'Interest',
     required: false,
     aliases: ['interest'],
+    excludeTokens: ['rate', 'received', 'recd', 'date'],
   },
   {
     key: 'tax',
     label: 'Tax',
     required: false,
     aliases: ['tax'],
+    excludeTokens: ['taxable', 'received', 'recd', 'date', 'rate', 'id', 'no'],
   },
   {
     key: 'total',
     label: 'Total',
     required: false,
-    aliases: ['total'],
+    aliases: ['total', 'total amount', 'grand total', 'total billed', 'net total', 'invoice total', 'total bill'],
+    excludeTokens: [
+      'fee', 'fees', 'interest', 'tax', 'recd', 'received', 'receive', 'receipt',
+      'paid', 'balance', 'outstanding', 'due', 'pending', 'unpaid',
+    ],
   },
   {
     key: 'totalReceived',
@@ -239,7 +296,12 @@ export const GST_FIELDS: FieldDef[] = [
       'total received',
       'company total recd',
       'received',
+      'amount received',
+      'amount recd',
+      'received amount',
+      'collected',
     ],
+    excludeTokens: ['date', 'mode', 'type', 'balance', 'outstanding', 'due', 'pending', 'unpaid'],
   },
   {
     key: 'gstin',

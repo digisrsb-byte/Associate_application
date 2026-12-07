@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Upload } from 'lucide-react';
 import type { LedgerState, MainSection } from '../types/ledger.ts';
+import type { ImportCheckResult } from '../import/customRequiredCheck.ts';
+import { CustomImportIssues } from './CustomImportIssues.tsx';
 import {
   isSupportedSpreadsheetFilename,
   SPREADSHEET_EXTENSIONS,
@@ -27,6 +29,8 @@ type SheetInfo = {
 type ValidateResponse = {
   domain: Domain;
   canCommit: boolean;
+  /** Required / invalid custom-field values (present while custom fields are available). */
+  customChecks?: ImportCheckResult;
   mappingFingerprint: string;
   policies: { mode: string; onConflict: string };
   preview: {
@@ -269,6 +273,7 @@ export function ExcelImportWizard({
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Commit failed.');
+        if (data.customChecks) setValidated({ ...validated, customChecks: data.customChecks, canCommit: false });
         return;
       }
       setReport(data.report);
@@ -326,7 +331,7 @@ export function ExcelImportWizard({
         </div>
         <div className="h-1.5 rounded-full bg-[var(--frost-100)] overflow-hidden">
           <div
-            className="h-full rounded-full bg-[var(--navy-900)] transition-[width] duration-300"
+            className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -336,7 +341,7 @@ export function ExcelImportWizard({
               key={s}
               className={`text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full ${
                 i <= stepIndex
-                  ? 'bg-[var(--navy-900)] text-white'
+                  ? 'bg-[var(--primary)] text-white'
                   : 'bg-[var(--frost-100)] text-[var(--muted)]'
               }`}
             >
@@ -347,7 +352,7 @@ export function ExcelImportWizard({
       </div>
 
       {error && (
-        <p className="text-xs text-[var(--danger)] bg-[var(--danger-15)] rounded-xl px-3 py-2">
+        <p className="text-xs text-[var(--danger-text)] bg-[var(--danger-15)] rounded-xl px-3 py-2 whitespace-pre-line break-words">
           {error}
         </p>
       )}
@@ -374,7 +379,7 @@ export function ExcelImportWizard({
                 }}
                 className={`px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer ${
                   domain === id
-                    ? 'bg-[var(--navy-900)] text-white'
+                    ? 'bg-[var(--primary)] text-white'
                     : 'border border-[var(--line)] text-[var(--ink)]'
                 }`}
               >
@@ -384,7 +389,7 @@ export function ExcelImportWizard({
           </div>
           <button
             type="button"
-            className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--navy-900)] text-white cursor-pointer"
+            className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--primary)] text-white cursor-pointer"
             onClick={() => setStep('file')}
           >
             Continue
@@ -412,7 +417,7 @@ export function ExcelImportWizard({
               {SPREADSHEET_EXTENSIONS.map((e) => '.' + e).join(', ')}. Macros
               are never executed.
             </p>
-            <label className="inline-block mt-3 px-4 py-2 text-xs font-bold bg-[var(--card)] border border-[var(--navy-900)] rounded-xl cursor-pointer">
+            <label className="inline-block mt-3 px-4 py-2 text-xs font-bold bg-[var(--card)] border border-[var(--primary)] rounded-xl cursor-pointer">
               Choose file
               <input
                 type="file"
@@ -474,7 +479,7 @@ export function ExcelImportWizard({
             <button
               type="button"
               disabled={!sheetName}
-              className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--navy-900)] text-white cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--primary)] text-white cursor-pointer disabled:opacity-50"
               onClick={() => setStep('map')}
             >
               Map columns
@@ -562,7 +567,7 @@ export function ExcelImportWizard({
             <button
               type="button"
               disabled={busy}
-              className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--navy-900)] text-white cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
+              className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--primary)] text-white cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
               onClick={() => void runValidate()}
             >
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -639,6 +644,13 @@ export function ExcelImportWizard({
             </p>
           )}
 
+          {validated.customChecks?.blocked && (
+            <CustomImportIssues
+              checks={validated.customChecks}
+              hint="This wizard cannot map extra columns to custom fields. Add the required values to the Excel file and upload the smart-import layout (PAN / User ID + period columns), or fill the required values in the app first, then preview again."
+            />
+          )}
+
           <div className="rounded-xl border border-[var(--line)] p-3 text-xs">
             <p className="font-bold text-[var(--ink)] mb-1">
               Anonymized samples (no passwords)
@@ -664,7 +676,7 @@ export function ExcelImportWizard({
                   key={i}
                   className={
                     iss.level === 'error'
-                      ? 'text-[var(--danger)]'
+                      ? 'text-[var(--danger-text)]'
                       : 'text-[var(--muted)]'
                   }
                 >
@@ -686,7 +698,7 @@ export function ExcelImportWizard({
             {step === 'preview' && (
               <button
                 type="button"
-                className="px-4 py-2 rounded-xl text-sm font-bold border border-[var(--navy-900)] text-[var(--navy-900)] cursor-pointer"
+                className="px-4 py-2 rounded-xl text-sm font-bold border border-[var(--primary)] text-[var(--primary)] cursor-pointer"
                 onClick={() => setStep('review')}
               >
                 Review errors & duplicates
@@ -695,7 +707,7 @@ export function ExcelImportWizard({
             <button
               type="button"
               disabled={!validated.canCommit}
-              className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--navy-900)] text-white cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--primary)] text-white cursor-pointer disabled:opacity-50"
               onClick={() => setStep('confirm')}
             >
               Continue to confirm
@@ -754,7 +766,7 @@ export function ExcelImportWizard({
                 !confirmChecked ||
                 (mode === 'replace' && replaceConfirm !== 'REPLACE')
               }
-              className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--navy-900)] text-white cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
+              className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--primary)] text-white cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
               onClick={() => void runCommit()}
             >
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -780,7 +792,7 @@ export function ExcelImportWizard({
           </ul>
           <button
             type="button"
-            className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--navy-900)] text-white cursor-pointer"
+            className="px-4 py-2 rounded-xl text-sm font-bold bg-[var(--primary)] text-white cursor-pointer"
             onClick={() => {
               resetAfterDomain();
               setStep('domain');

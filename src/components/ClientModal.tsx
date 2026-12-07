@@ -23,6 +23,12 @@ import {
   MODAL_REMARK_INPUT_CLASS,
   MODAL_TEXT_INPUT_CLASS,
 } from './shared/formStyles.ts';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
+import {
+  CustomFieldsFormSection,
+  useCustomFieldsForm,
+} from './customFields/CustomFieldsFormSection.tsx';
+import type { CustomSaveRequest } from '../customFields/clientHelpers.ts';
 
 interface ClientModalProps {
   isOpen: boolean;
@@ -38,6 +44,7 @@ interface ClientModalProps {
     referenceNumber: string;
     remark: string;
     initialFiling?: FilingRecord;
+    customSaves?: CustomSaveRequest[];
   }) => Promise<void>;
 }
 
@@ -64,9 +71,19 @@ export function ClientModal({
   const [received, setReceived] = useState('');
   const [paymentType, setPaymentType] = useState('GPay');
   const [paymentReceiveDate, setPaymentReceiveDate] = useState('');
+  const [companyName, setCompanyName] = useState('');
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const customFields = useCustomFields();
+  const cfClient = useCustomFieldsForm(
+    'it_client',
+    `${isOpen ? 'open' : 'closed'}|${editingClient?.id ?? 'new'}`,
+    editingClient ? customFields.valuesFor('it_client', editingClient.id) : undefined
+  );
+  // Values for the optional first filing (created together with a new client).
+  const cfFiling = useCustomFieldsForm('it_filing', `${isOpen ? 'open' : 'closed'}|new-filing`, undefined);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -95,6 +112,7 @@ export function ClientModal({
       setReceived('');
       setPaymentType('GPay');
       setPaymentReceiveDate('');
+      setCompanyName('');
     }
   }, [isOpen, editingClient, availableYears]);
 
@@ -163,7 +181,26 @@ export function ClientModal({
         balance,
         paymentType: paymentType.trim(),
         paymentReceiveDate: paymentReceiveDate.trim(),
+        ...(companyName.trim() ? { companyName: companyName.trim() } : {}),
       };
+    }
+
+    const clientCustom = cfClient.validate();
+    const filingCustom = initialFiling ? cfFiling.validate() : { values: {}, errors: {} };
+    if (!clientCustom || !filingCustom) {
+      setError('Please correct the highlighted custom fields.');
+      return;
+    }
+    const customSaves: CustomSaveRequest[] = [];
+    if (Object.keys(clientCustom.values).length > 0) {
+      customSaves.push({ entityType: 'it_client', values: clientCustom.values });
+    }
+    if (initialFiling && Object.keys(filingCustom.values).length > 0) {
+      customSaves.push({
+        entityType: 'it_filing',
+        periodLabel: initialFiling.assessmentYear,
+        values: filingCustom.values,
+      });
     }
 
     setError(null);
@@ -178,6 +215,7 @@ export function ClientModal({
         referenceNumber: referenceNumber.trim(),
         remark: remark.trim(),
         initialFiling,
+        customSaves,
       });
       onClose();
     } catch (err) {
@@ -196,7 +234,7 @@ export function ClientModal({
     >
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
           {error && (
-            <div className="px-3 py-2 text-xs font-medium text-red-800 bg-[var(--danger-15)] border border-red-200 rounded-lg">
+            <div className="px-3 py-2 text-xs font-medium text-[var(--error-text)] bg-[var(--danger-15)] border border-[var(--error-text)]/25 rounded-lg">
               {error}
             </div>
           )}
@@ -206,7 +244,7 @@ export function ClientModal({
               id={`${uid}-name`}
               label={
                 <>
-                  Name <span className="text-[var(--danger)]">*</span>
+                  Name <span className="text-[var(--danger-text)]">*</span>
                 </>
               }
               type="text"
@@ -223,7 +261,7 @@ export function ClientModal({
               id={`${uid}-pan`}
               label={
                 <>
-                  PAN <span className="text-[var(--danger)]">*</span>
+                  PAN <span className="text-[var(--danger-text)]">*</span>
                 </>
               }
               type="text"
@@ -278,6 +316,14 @@ export function ClientModal({
             />
           </div>
 
+          <CustomFieldsFormSection
+            controller={cfClient}
+            idPrefix={`${uid}-cf-client`}
+            title="Client custom fields"
+            note="Stay with this client across all assessment years."
+            disabled={saving}
+          />
+
           {!editingClient && (
             <div className="pt-4 border-t border-[var(--line)] space-y-3">
               <label
@@ -289,7 +335,7 @@ export function ClientModal({
                   type="checkbox"
                   checked={addFiling}
                   onChange={(e) => setAddFiling(e.target.checked)}
-                  className="rounded border-[var(--line)] accent-[var(--navy-900)]"
+                  className="rounded border-[var(--line)] accent-[var(--primary)]"
                 />
                 <span>Add Filing Date entry now</span>
               </label>
@@ -413,6 +459,34 @@ export function ClientModal({
                       value={paymentReceiveDate}
                       onChange={(e) => setPaymentReceiveDate(e.target.value)}
                       className="w-full px-2.5 py-1.5 text-xs font-mono bg-[var(--card)] border border-[var(--line)] rounded-lg focus:outline-none focus:border-[var(--blue-500)]"
+                    />
+                  </div>
+
+                  <div className="col-span-2 sm:col-span-3">
+                    <label
+                      htmlFor={`${uid}-company-name`}
+                      className="block text-[11px] font-medium text-[var(--muted)] mb-1"
+                    >
+                      Company Name
+                    </label>
+                    <input
+                      id={`${uid}-company-name`}
+                      type="text"
+                      value={companyName}
+                      maxLength={FIELD_LIMITS.remark}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="Company Name"
+                      className="w-full px-2.5 py-1.5 text-xs bg-[var(--card)] border border-[var(--line)] rounded-lg focus:outline-none focus:border-[var(--blue-500)]"
+                    />
+                  </div>
+
+                  <div className="col-span-2 sm:col-span-3">
+                    <CustomFieldsFormSection
+                      controller={cfFiling}
+                      idPrefix={`${uid}-cf-filing`}
+                      title="Filing custom fields"
+                      note={`Saved for ${normalizeAssessmentYearLabel(assessmentYear) || 'this year'} only.`}
+                      disabled={saving}
                     />
                   </div>
                 </div>

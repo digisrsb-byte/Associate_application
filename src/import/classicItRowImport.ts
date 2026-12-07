@@ -7,9 +7,12 @@ import type ExcelJS from 'exceljs';
 import { suggestColumnMapping } from './columnMapping.ts';
 import { findHeaderRow, headingsAt } from './workbookInspect.ts';
 import {
-  parseItSheetWithMapping,
+  parseItSheetsWithMapping,
+  type ItParseResult,
+  type ItSheetPlan,
   type ParsedItClient,
 } from './itMappedParse.ts';
+import type { ImportResolution } from './reconcile.ts';
 import { normalizeAy } from './excelCells.ts';
 
 function norm(h: string): string {
@@ -39,34 +42,12 @@ export function looksLikeClassicItRowHeaders(headings: string[]): boolean {
   return hasPan && (hasPassword || hasAmount || hasReceive) && (hasBank || hasRef || hasReceive);
 }
 
-function mergeClassicClients(list: ParsedItClient[]): ParsedItClient[] {
-  const byPan = new Map<string, ParsedItClient>();
-  for (const c of list) {
-    const key = c.pan.toUpperCase();
-    const existing = byPan.get(key);
-    if (!existing) {
-      byPan.set(key, {
-        ...c,
-        filings: { ...c.filings },
-      });
-      continue;
-    }
-    if (c.name && c.name !== c.pan) existing.name = c.name;
-    if (c.phone) existing.phone = c.phone;
-    if (c.password) existing.password = c.password;
-    if (c.referenceNumber) existing.referenceNumber = c.referenceNumber;
-    if (c.remark) existing.remark = c.remark;
-    if (c.otherMobiles) existing.otherMobiles = c.otherMobiles;
-    if (c.nameVariants) existing.nameVariants = c.nameVariants;
-    Object.assign(existing.filings, c.filings);
-  }
-  return [...byPan.values()];
-}
-
 export type ClassicItRowParseResult = {
   clients: ParsedItClient[];
   sheetNames: string[];
   years: string[];
+  /** Full parse result including the audit (row-level source figures). */
+  result: ItParseResult;
 };
 
 /**
@@ -75,9 +56,10 @@ export type ClassicItRowParseResult = {
  * (e.g. tabs named "2023-24" / "AY 2024-25").
  */
 export function parseClassicItRowWorkbook(
-  workbook: ExcelJS.Workbook
+  workbook: ExcelJS.Workbook,
+  resolution?: ImportResolution
 ): ClassicItRowParseResult | null {
-  const all: ParsedItClient[] = [];
+  const plans: ItSheetPlan[] = [];
   const sheetNames: string[] = [];
   const years = new Set<string>();
 
@@ -98,30 +80,26 @@ export function parseClassicItRowWorkbook(
     const headings = headingsAt(sheet, headerRow);
     if (!looksLikeClassicItRowHeaders(headings)) continue;
 
-    const suggestion = suggestColumnMapping('it', headings);
-    const parsed = parseItSheetWithMapping(
-      workbook,
-      sheet.name,
-      suggestion.mapping
-    );
-    if (!parsed.clients.length) continue;
-
+    plans.push({
+      sheetName: sheet.name,
+      mapping: suggestColumnMapping('it', headings).mapping,
+    });
     sheetNames.push(sheet.name);
     const sheetAy = normalizeAy(sheet.name);
     if (sheetAy) years.add(sheetAy);
-
-    for (const c of parsed.clients) {
-      for (const ay of Object.keys(c.filings)) years.add(ay);
-      all.push(c);
-    }
   }
+  if (!plans.length) return null;
 
-  if (!all.length) return null;
+  // One pass over every classic tab: repeated client+year rows (also across
+  // tabs) are detected together instead of one tab silently overwriting another.
+  const parsed = parseItSheetsWithMapping(workbook, plans, undefined, resolution);
+  if (!parsed.clients.length) return null;
+  for (const c of parsed.clients) for (const ay of Object.keys(c.filings)) years.add(ay);
 
-  const clients = mergeClassicClients(all);
   return {
-    clients,
+    clients: parsed.clients,
     sheetNames,
     years: [...years],
+    result: parsed,
   };
 }

@@ -14,6 +14,12 @@ import {
   MODAL_REMARK_INPUT_CLASS,
   MODAL_TEXT_INPUT_CLASS,
 } from './shared/formStyles.ts';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
+import {
+  CustomFieldsFormSection,
+  useCustomFieldsForm,
+} from './customFields/CustomFieldsFormSection.tsx';
+import type { CustomSaveRequest } from '../customFields/clientHelpers.ts';
 
 interface GstCompanyModalProps {
   isOpen: boolean;
@@ -29,6 +35,7 @@ interface GstCompanyModalProps {
     referenceNumber: string;
     remark: string;
     initialFiling?: GstMonthlyFiling;
+    customSaves?: CustomSaveRequest[];
   }) => Promise<void>;
 }
 
@@ -55,6 +62,15 @@ export function GstCompanyModal({
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const customFields = useCustomFields();
+  const cfCompany = useCustomFieldsForm(
+    'gst_company',
+    `${isOpen ? 'open' : 'closed'}|${editingCompany?.id ?? 'new'}`,
+    editingCompany ? customFields.valuesFor('gst_company', editingCompany.id) : undefined
+  );
+  // Values for the first monthly filing created together with a new company.
+  const cfFiling = useCustomFieldsForm('gst_filing', `${isOpen ? 'open' : 'closed'}|new-filing`, undefined);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -153,6 +169,24 @@ export function GstCompanyModal({
       };
     }
 
+    const companyCustom = cfCompany.validate();
+    const filingCustom = initialFiling ? cfFiling.validate() : { values: {}, errors: {} };
+    if (!companyCustom || !filingCustom) {
+      setError('Please correct the highlighted custom fields.');
+      return;
+    }
+    const customSaves: CustomSaveRequest[] = [];
+    if (Object.keys(companyCustom.values).length > 0) {
+      customSaves.push({ entityType: 'gst_company', values: companyCustom.values });
+    }
+    if (initialFiling && Object.keys(filingCustom.values).length > 0) {
+      customSaves.push({
+        entityType: 'gst_filing',
+        periodLabel: initialFiling.month,
+        values: filingCustom.values,
+      });
+    }
+
     setError(null);
     setSaving(true);
     try {
@@ -165,6 +199,7 @@ export function GstCompanyModal({
         referenceNumber: cleanRef.slice(0, FIELD_LIMITS.referenceNumber),
         remark: cleanRemark.slice(0, FIELD_LIMITS.remark),
         initialFiling,
+        customSaves,
       });
       onClose();
     } catch (err) {
@@ -183,7 +218,7 @@ export function GstCompanyModal({
     >
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
           {error && (
-            <div className="px-3 py-2 text-xs font-medium text-red-800 bg-[var(--danger-15)] border border-red-200 rounded-lg">
+            <div className="px-3 py-2 text-xs font-medium text-[var(--error-text)] bg-[var(--danger-15)] border border-[var(--error-text)]/25 rounded-lg">
               {error}
             </div>
           )}
@@ -193,7 +228,7 @@ export function GstCompanyModal({
               id={`${uid}-company-name`}
               label={
                 <>
-                  Company Name <span className="text-[var(--danger)]">*</span>
+                  Company Name <span className="text-[var(--danger-text)]">*</span>
                 </>
               }
               type="text"
@@ -210,7 +245,7 @@ export function GstCompanyModal({
               id={`${uid}-user-id`}
               label={
                 <>
-                  User ID <span className="text-[var(--danger)]">*</span>
+                  User ID <span className="text-[var(--danger-text)]">*</span>
                 </>
               }
               type="text"
@@ -235,7 +270,7 @@ export function GstCompanyModal({
               id={`${uid}-phone`}
               label={
                 <>
-                  Phone <span className="text-[var(--danger)]">*</span>
+                  Phone <span className="text-[var(--danger-text)]">*</span>
                 </>
               }
               type="text"
@@ -250,7 +285,7 @@ export function GstCompanyModal({
               id={`${uid}-ref`}
               label={
                 <>
-                  Ref No <span className="text-[var(--danger)]">*</span>
+                  Ref No <span className="text-[var(--danger-text)]">*</span>
                 </>
               }
               type="text"
@@ -265,7 +300,7 @@ export function GstCompanyModal({
               id={`${uid}-remark`}
               label={
                 <>
-                  Remark <span className="text-[var(--danger)]">*</span>
+                  Remark <span className="text-[var(--danger-text)]">*</span>
                 </>
               }
               type="text"
@@ -278,10 +313,18 @@ export function GstCompanyModal({
             />
           </div>
 
+          <CustomFieldsFormSection
+            controller={cfCompany}
+            idPrefix={`${uid}-cf-company`}
+            title="Company custom fields"
+            note="Stay with this company across all months."
+            disabled={saving}
+          />
+
           {!editingCompany && (
             <div className="pt-4 border-t border-[var(--line)] space-y-3">
               <p className="text-xs font-medium text-[var(--ink)]">
-                Monthly Filing <span className="text-[var(--danger)]">*</span>
+                Monthly Filing <span className="text-[var(--danger-text)]">*</span>
               </p>
 
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-[var(--frost-100)] border border-[var(--line)] rounded-xl p-3.5">
@@ -375,6 +418,14 @@ export function GstCompanyModal({
                   </div>
                 </div>
               </div>
+
+              <CustomFieldsFormSection
+                controller={cfFiling}
+                idPrefix={`${uid}-cf-filing`}
+                title="Monthly filing custom fields"
+                note={`Saved for ${normalizeGstMonthLabel(month) || 'this month'} only.`}
+                disabled={saving}
+              />
             </div>
           )}
 

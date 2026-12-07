@@ -1,8 +1,26 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, Download, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import type { OthersWorkParticular, OthersWorkRecord } from '../types/ledger.ts';
-import { formatCurrency } from '../utils/ledgerUtils.ts';
+import { downloadTextFile, formatCurrency } from '../utils/ledgerUtils.ts';
+import { exportOthersWorkCsv } from '../utils/csvExport.ts';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
+import {
+  CustomFieldsFormSection,
+  useCustomFieldsForm,
+} from './customFields/CustomFieldsFormSection.tsx';
+import { CustomFieldsDetails } from './customFields/CustomFieldsDetails.tsx';
+import { CustomTableToolbar } from './customFields/CustomTableToolbar.tsx';
+import { useCustomColumnPrefs } from './customFields/useCustomColumnPrefs.ts';
+import {
+  customValuesMatchSearch,
+  formatCustomValue,
+  hasActiveCustomFilters,
+  isNumericType,
+  matchesCustomFilters,
+  resolveTableColumns,
+  type CustomFilters,
+} from '../customFields/clientHelpers.ts';
 import {
   FIELD_LABEL_CLASS,
   MODAL_MONO_INPUT_CLASS,
@@ -20,6 +38,8 @@ export type OthersWorkSavePayload = {
   time: string;
   paymentPaid: number;
   pending: number;
+  /** Changed custom-field values (definitionId → raw value; null clears). Saved after the entry. */
+  customValues?: Record<string, unknown>;
 };
 
 interface OthersWorkViewProps {
@@ -74,6 +94,49 @@ export function OthersWorkView({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Custom fields: informational only; never part of paid / pending totals.
+  const customFields = useCustomFields();
+  const cfForm = useCustomFieldsForm(
+    'others_work',
+    `${formOpen ? 'open' : 'closed'}|${editingId ?? 'new'}`,
+    editingId ? customFields.valuesFor('others_work', editingId) : undefined
+  );
+  const customDefs = useMemo(
+    () => (customFields.available ? customFields.activeFor('others_work') : []),
+    [customFields]
+  );
+  const columnPrefs = useCustomColumnPrefs('others_work');
+  const customColumns = useMemo(
+    () => resolveTableColumns(customDefs, columnPrefs.prefs),
+    [customDefs, columnPrefs.prefs]
+  );
+  const [query, setQuery] = useState('');
+  const [customFilters, setCustomFilters] = useState<CustomFilters>({});
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+
+  const visibleRecords = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtersOn = hasActiveCustomFilters(customFilters);
+    if (!q && !filtersOn) return records;
+    return records.filter((row) => {
+      const values = customFields.valuesFor('others_work', row.id);
+      if (filtersOn && !matchesCustomFilters(customDefs, values, customFilters)) return false;
+      if (!q) return true;
+      const hay = [row.particular, row.phone, row.email, row.date, row.time]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q) || customValuesMatchSearch(customDefs, values, q);
+    });
+  }, [records, query, customFilters, customDefs, customFields]);
+
+  const exportVisible = () => {
+    downloadTextFile(
+      'others-work.csv',
+      exportOthersWorkCsv(visibleRecords, customFields.available ? customFields : undefined)
+    );
+  };
 
   useEffect(() => {
     if (!addRequestKey) return;
@@ -131,6 +194,11 @@ export function OthersWorkView({
       setError('Enter a valid email address.');
       return;
     }
+    const custom = cfForm.validate();
+    if (!custom) {
+      setError('Please correct the highlighted custom fields.');
+      return;
+    }
     setSaving(true);
     try {
       await onSave({
@@ -142,6 +210,7 @@ export function OthersWorkView({
         time: form.time.trim(),
         paymentPaid: Math.max(0, Number(form.paymentPaid) || 0),
         pending: Math.max(0, Number(form.pending) || 0),
+        ...(Object.keys(custom.values).length > 0 ? { customValues: custom.values } : {}),
       });
       setFormOpen(false);
       setEditingId(null);
@@ -323,8 +392,15 @@ export function OthersWorkView({
             </div>
           </div>
 
+          <CustomFieldsFormSection
+            controller={cfForm}
+            idPrefix="ow-cf"
+            title="Custom fields"
+            disabled={saving}
+          />
+
           {error && (
-            <p className="text-xs font-medium text-[var(--danger)]">{error}</p>
+            <p className="text-xs font-medium text-[var(--danger-text)]">{error}</p>
           )}
 
           <div className="flex flex-wrap gap-2 justify-end">
@@ -348,6 +424,47 @@ export function OthersWorkView({
       )}
 
       <div className="rounded-[var(--radius-card)] bg-[var(--card)] border border-[var(--line)] shadow-card overflow-hidden">
+        <div className="px-3 py-3 border-b border-[var(--line)] bg-[var(--frost-100)] space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[200px] max-w-md">
+              <Search
+                className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search particular, phone, email, custom fields…"
+                aria-label="Search Tax Audit / Others"
+                className={`${MODAL_TEXT_INPUT_CLASS} !pl-9`}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={exportVisible}
+              disabled={visibleRecords.length === 0}
+              className="inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-full border border-[var(--line)] bg-[var(--card)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--frost-100)] cursor-pointer disabled:opacity-50"
+              title="Download the rows shown as CSV"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Export CSV
+            </button>
+          </div>
+          <CustomTableToolbar
+            defs={customDefs}
+            prefs={columnPrefs.prefs}
+            onPrefsChange={columnPrefs.setPrefs}
+            onPrefsReset={columnPrefs.reset}
+            filters={customFilters}
+            onFiltersChange={setCustomFilters}
+          />
+          {visibleRecords.length !== records.length ? (
+            <p className="text-[11px] text-[var(--muted)]">
+              Showing {visibleRecords.length} of {records.length} entries.
+            </p>
+          ) : null}
+        </div>
         <LedgerScrollArea axis="x">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
@@ -359,24 +476,33 @@ export function OthersWorkView({
                 <th className="px-3 py-2.5 font-bold">Time</th>
                 <th className="px-3 py-2.5 font-bold text-right">Payment paid</th>
                 <th className="px-3 py-2.5 font-bold text-right">Pending</th>
+                {customColumns.map((d) => (
+                  <th
+                    key={d.id}
+                    className={`px-3 py-2.5 font-bold ${isNumericType(d.fieldType) ? 'text-right' : ''}`}
+                  >
+                    {d.label}
+                  </th>
+                ))}
                 <th className="px-3 py-2.5 font-bold text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {records.length === 0 ? (
+              {visibleRecords.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={8 + customColumns.length}
                     className="px-4 py-10 text-center text-sm text-[var(--muted)]"
                   >
-                    No Tax Audit / other jobs yet. Click Add job — enter
-                    particular, phone, paid and pending.
+                    {records.length === 0
+                      ? 'No Tax Audit / other jobs yet. Click Add job — enter particular, phone, paid and pending.'
+                      : 'No entries match the search or custom filters.'}
                   </td>
                 </tr>
               ) : (
-                records.map((row) => (
+                visibleRecords.map((row) => (
+                  <Fragment key={row.id}>
                   <tr
-                    key={row.id}
                     className="border-t border-[var(--line)] hover:bg-[var(--frost-100)]/60"
                   >
                     <td className="px-3 py-2.5 font-semibold text-[var(--ink)]">
@@ -398,8 +524,32 @@ export function OthersWorkView({
                     <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-[var(--warning)]">
                       {formatCurrency(row.pending)}
                     </td>
+                    {customColumns.map((d) => {
+                      const v = customFields.valuesFor('others_work', row.id)?.[d.id];
+                      const text = v === undefined ? '' : formatCustomValue(d, v);
+                      return (
+                        <td
+                          key={d.id}
+                          className={`px-3 py-2.5 text-xs ${isNumericType(d.fieldType) ? 'text-right tabular-nums' : ''}`}
+                          title={text || undefined}
+                        >
+                          <span className="block max-w-[220px] truncate">{text || '—'}</span>
+                        </td>
+                      );
+                    })}
                     <td className="px-3 py-2.5">
                       <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsId((id) => (id === row.id ? null : row.id))}
+                          aria-expanded={detailsId === row.id}
+                          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--frost-100)] cursor-pointer"
+                          aria-label={detailsId === row.id ? 'Hide details' : 'Show details'}
+                        >
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform ${detailsId === row.id ? 'rotate-180' : ''}`}
+                          />
+                        </button>
                         <button
                           type="button"
                           onClick={() => openEdit(row)}
@@ -412,7 +562,7 @@ export function OthersWorkView({
                           type="button"
                           onClick={() => void handleDelete(row.id)}
                           disabled={deletingId === row.id}
-                          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-[var(--danger)] hover:bg-[var(--danger-15)] cursor-pointer disabled:opacity-50"
+                          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-[var(--danger-text)] hover:bg-[var(--danger-15)] cursor-pointer disabled:opacity-50"
                           aria-label="Delete entry"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -420,6 +570,36 @@ export function OthersWorkView({
                       </div>
                     </td>
                   </tr>
+                  {detailsId === row.id ? (
+                    <tr className="bg-[var(--frost-100)]/50">
+                      <td colSpan={8 + customColumns.length} className="px-4 py-3">
+                        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-2 text-xs mb-3">
+                          {(
+                            [
+                              ['Particular', row.particular],
+                              ['Phone no', row.phone],
+                              ['Email', row.email],
+                              ['Date', row.date],
+                              ['Time', row.time],
+                            ] as const
+                          ).map(([label, value]) => (
+                            <div key={label} className="min-w-0">
+                              <dt className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                                {label}
+                              </dt>
+                              <dd className="text-[var(--ink)] break-words">{value || '—'}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <CustomFieldsDetails
+                          entityType="others_work"
+                          parentKey={row.id}
+                          showArchived
+                        />
+                      </td>
+                    </tr>
+                  ) : null}
+                  </Fragment>
                 ))
               )}
             </tbody>

@@ -77,6 +77,45 @@ describe('IT csvExport', () => {
     expect(cells[panIdx]).toBe(PAN);
   });
 
+  it('exportAllDataExcelCsv follows the IT sheet column order and exports yearly Company Name', () => {
+    const withCompany: ClientRecord = {
+      ...client,
+      filings: {
+        'AY 2025-26': {
+          ...client.filings['AY 2025-26'],
+          companyName: 'Acme Pvt Ltd',
+          mobile: '9000011111',
+          reference: 'YR-1',
+        },
+      },
+    };
+    const lines = exportAllDataExcelCsv([withCompany], ['AY 2025-26']).split('\r\n');
+    const header = lines[0].split(',');
+    const order = [
+      'Sl No',
+      'Name',
+      'PAN',
+      'Password',
+      'Filing Date',
+      'Mobile (primary)',
+      'Amount Billed',
+      'Received',
+      'Outstanding',
+      'Payment Mode',
+      'Payment Date',
+      'Receipt %',
+      'Reference No',
+      'Company Name',
+    ].map((h) => header.indexOf(h));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const cells = lines[1].split(',');
+    expect(cells[header.indexOf('Company Name')]).toBe('Acme Pvt Ltd');
+    expect(cells[header.indexOf('Mobile (primary)')]).toBe('9000011111');
+    expect(cells[header.indexOf('Reference No')]).toBe('YR-1');
+    expect(cells[header.indexOf('Receipt %')]).toBe('40%');
+  });
+
   it('exportContinuousSheetExcelCsv keeps password cell empty', () => {
     const csv = exportContinuousSheetExcelCsv([client], ['AY 2025-26']);
     expect(csv).toContain('Password');

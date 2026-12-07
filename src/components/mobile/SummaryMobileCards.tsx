@@ -102,7 +102,7 @@ export function ClientSummaryMobileCards({
                   <span
                     className={`rounded-lg px-2.5 py-1 font-mono text-[12px] font-bold tabular-nums ${
                       row.outstanding > 0
-                        ? 'bg-[var(--navy-900)] text-white'
+                        ? 'bg-[var(--primary)] text-white'
                         : 'bg-[var(--success-15)] text-[var(--success)]'
                     }`}
                   >
@@ -213,7 +213,7 @@ export function MobileSummaryMobileCards({
                   <span
                     className={`rounded-lg px-2.5 py-1 font-mono text-[12px] font-bold tabular-nums ${
                       row.outstanding > 0
-                        ? 'bg-[var(--navy-900)] text-white'
+                        ? 'bg-[var(--primary)] text-white'
                         : 'bg-[var(--success-15)] text-[var(--success)]'
                     }`}
                   >
@@ -329,7 +329,7 @@ export function GstSummaryMobileCards({
                     <span
                       className={`rounded-lg px-2.5 py-1 font-mono text-[12px] font-bold tabular-nums ${
                         row.outstanding > 0
-                          ? 'bg-[var(--navy-900)] text-white'
+                          ? 'bg-[var(--primary)] text-white'
                           : 'bg-[var(--success-15)] text-[var(--success)]'
                       }`}
                     >

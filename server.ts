@@ -33,15 +33,40 @@ import {
 } from './portalCrypto.ts';
 import {
   BACKUP_FILE_SUFFIX,
-  encryptLedgerBackup,
   ensureBackupKeyFile,
   isRegularBackupFile,
   loadBackupEncryptionKey,
   parseAndValidateLedgerJson,
-  replaceFileWithValidatedLedgerJson,
   restrictKeyFileAccess,
   verifyEncryptedBackupFile,
 } from './backupCrypto.ts';
+import {
+  CUSTOM_FIELDS_FILE_NAME,
+  CustomFieldError,
+  CustomFieldsNotReadyError,
+  CustomFieldsRuntime,
+  diffRemoved,
+  extractLedgerRefs,
+  mutateJsonLedger,
+  validateCustomFieldsFileText,
+  type ImportApplyOutcome,
+  type LedgerMutationContext,
+  type RemovedRef,
+  type ReplacedRecord,
+} from './src/customFields/index.ts';
+import { createCustomFieldsRouter } from './src/customFields/httpRoutes.ts';
+import {
+  CompanionError,
+  companionNameFor,
+  readVerifiedCompanion,
+} from './src/customFields/backupPair.ts';
+import {
+  performPairedRestore,
+  recoverRestoreJournal,
+  type RestorePaths,
+} from './src/customFields/restoreJournal.ts';
+import { sha256Hex } from './src/customFields/removalLifecycle.ts';
+import { createPairedLedgerBackup, isBackupArtifactName } from './src/customFields/ledgerBackup.ts';
 import { hashSecret, verifySecret } from './authCrypto.ts';
 import { validatePasswordPolicy } from './passwordPolicy.ts';
 import { createSecurityHeadersMiddleware } from './securityHeaders.ts';
@@ -58,6 +83,7 @@ import {
 } from './src/auth/resetTokenDelivery.ts';
 import { findOwnerByEmail } from './src/db/authUsers.ts';
 import { getPool } from './src/db/pool.ts';
+import { assertE2eHasNoDatabase } from './scripts/e2e-db-guard.mjs';
 import {
   createPasswordResetChallenge,
   consumePasswordResetChallenge,
@@ -108,7 +134,6 @@ import {
 } from './src/import/columnMapping.ts';
 import { MAX_IMPORT_FILE_BYTES } from './src/import/excelCells.ts';
 import { fieldsForDomain, type ImportDomain } from './src/import/fieldCatalog.ts';
-import { parseGstSheetWithMapping } from './src/import/gstMappedParse.ts';
 import {
   isSupportedSpreadsheetFilename,
   SPREADSHEET_EXTENSIONS,
@@ -122,7 +147,6 @@ import {
   updateImportSession,
   withOrgImportLock,
 } from './src/import/importSessionStore.ts';
-import { parseItSheetWithMapping } from './src/import/itMappedParse.ts';
 import {
   canCommit,
   validateGstImport,
@@ -130,6 +154,53 @@ import {
   type ImportPolicies,
 } from './src/import/validateImport.ts';
 import { inspectWorkbookBuffer } from './src/import/workbookInspect.ts';
+import {
+  analyzeWorkbook,
+  parseGstSelection,
+  parseItSelection,
+  type SheetAnalysis,
+  type SheetSelection,
+} from './src/import/workbookAnalyze.ts';
+import {
+  actualGstTotals,
+  actualItTotals,
+  compareTotals,
+  expectedGstTotals,
+  expectedItTotals,
+  snapshotGstProtected,
+  verifyGstProtected,
+} from './src/import/commitVerify.ts';
+import {
+  DUPLICATE_CLASSES,
+  DUPLICATE_MODES,
+  type DuplicateClass,
+  type ImportResolution,
+} from './src/import/reconcile.ts';
+import { parseAssessmentYear } from './src/import/periods.ts';
+import {
+  prepareDirectGstCompanies,
+  prepareDirectItClients,
+} from './src/import/directPayload.ts';
+import { findGstAliasConflicts, withoutConflictedMonths } from './src/import/gstAliasConflicts.ts';
+import {
+  buildCustomImportDraft,
+  CUSTOM_IMPORT_MAX_COLUMNS,
+  detectUnknownAcrossSheets,
+  draftPreview,
+  isColumnDecision,
+  profileColumns,
+  type ColumnDecision,
+  type CustomImportDraft,
+  type CustomImportRow,
+} from './src/import/customColumnImport.ts';
+import { resolveImportPlan } from './src/import/customColumnPlan.ts';
+import {
+  evaluateCustomImportChecks,
+  gstImportTargets,
+  itImportTargets,
+} from './src/import/customImportChecks.ts';
+import { summarizeImportIssues, type ImportCheckResult, type ImportTarget } from './src/import/customRequiredCheck.ts';
+import { maskName } from './src/import/anonymizePreview.ts';
 import {
   sortAssessmentYears,
   sortGstMonths,
@@ -196,6 +267,17 @@ const RESET_TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes (JSON path; PG store ha
 const sessions = new Map<string, { email: string; expiresAt: number }>();
 /** Set when auth.json exists but cannot be parsed — never auto-overwrite with defaults. */
 let authFileCorrupt = false;
+
+/**
+ * E2E isolation must never reach PostgreSQL. This runs after dotenv has loaded `.env`,
+ * so it also catches a dev DATABASE_URL / AUTH_BACKEND=postgres leaking in from there.
+ */
+try {
+  assertE2eHasNoDatabase(process.env);
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+}
 
 /** Resolved at process start — fail closed for invalid postgres config. */
 let AUTH_BACKEND: ResolvedAuthBackend;
@@ -694,6 +776,8 @@ function sanitizeOthersWorkRecord(
   };
 }
 
+const LEGACY_OTHERS_WORK_CREATED_AT = '1970-01-01T00:00:00.000Z';
+
 function normalizeOthersWorks(raw: unknown): OthersWorkRecord[] {
   if (!Array.isArray(raw)) return [];
   const out: OthersWorkRecord[] = [];
@@ -712,8 +796,10 @@ function normalizeOthersWorks(raw: unknown): OthersWorkRecord[] {
       time: String(rec.time || '').trim(),
       paymentPaid: Math.max(0, Number(rec.paymentPaid) || 0),
       pending: Math.max(0, Number(rec.pending) || 0),
-      createdAt: String(rec.createdAt || new Date().toISOString()),
-      updatedAt: String(rec.updatedAt || rec.createdAt || new Date().toISOString()),
+      // Legacy rows may lack createdAt. Never use "now": the value is the
+      // custom-field instance witness and must be identical on every load.
+      createdAt: String(rec.createdAt || rec.updatedAt || LEGACY_OTHERS_WORK_CREATED_AT),
+      updatedAt: String(rec.updatedAt || rec.createdAt || LEGACY_OTHERS_WORK_CREATED_AT),
     });
   }
   return out;
@@ -787,6 +873,57 @@ function readLedger(): LedgerState {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Custom fields storage foundation (Phase 1): runtime, restore paths, recovery.
+// Values are informational only and never feed financial calculations.
+// ---------------------------------------------------------------------------
+let customFieldsRuntime: CustomFieldsRuntime | null = null;
+
+function restorePathsFor(dir: string, ledgerPath: string): RestorePaths {
+  return {
+    ledgerPath,
+    storePath: path.join(dir, CUSTOM_FIELDS_FILE_NAME),
+    journalPath: path.join(dir, 'restore-journal.json'),
+  };
+}
+
+/** Strict read-only snapshot for recovery — never creates or rewrites ledger.json. */
+async function readLedgerSnapshotForCustomFields(): Promise<{
+  hash: string;
+  index: ReturnType<typeof extractLedgerRefs>;
+  ledger?: LedgerState;
+} | null> {
+  try {
+    if (BUSINESS_DATA_BACKEND.kind === 'postgres') {
+      const orgId = BUSINESS_DATA_BACKEND.organizationId;
+      if (!orgId) return null;
+      const ledger = await loadLedgerForOrganization(getPool(), orgId);
+      return { hash: '', index: extractLedgerRefs(ledger), ledger };
+    }
+    if (!fs.existsSync(DATA_FILE)) return null;
+    const text = fs.readFileSync(DATA_FILE, 'utf-8');
+    const parsed = JSON.parse(text) as LedgerState;
+    return { hash: sha256Hex(text), index: extractLedgerRefs(parsed), ledger: parsed };
+  } catch {
+    return null;
+  }
+}
+
+function getCustomFieldsRuntime(): CustomFieldsRuntime {
+  if (!customFieldsRuntime) {
+    const isPg = BUSINESS_DATA_BACKEND.kind === 'postgres';
+    customFieldsRuntime = new CustomFieldsRuntime({
+      backend: isPg ? 'postgres' : 'json',
+      dataDir: DATA_DIR,
+      ...(isPg
+        ? { pool: getPool(), organizationId: BUSINESS_DATA_BACKEND.organizationId }
+        : {}),
+      readLedgerSnapshot: readLedgerSnapshotForCustomFields,
+    });
+  }
+  return customFieldsRuntime;
+}
+
 /** Default key file lives beside ledger — never inside backups/. */
 function defaultBackupKeyFilePath(): string {
   return path.join(DATA_DIR, 'BACKUP_ENCRYPTION_KEY');
@@ -816,13 +953,6 @@ function requireBackupEncryptionKey(): Buffer {
   return status.key;
 }
 
-function isBackupArtifactName(name: string): boolean {
-  return (
-    name.startsWith('ledger-') &&
-    (name.endsWith(BACKUP_FILE_SUFFIX) || name.endsWith('.json'))
-  );
-}
-
 /**
  * Create an AES-256-GCM encrypted ledger backup under DATA_DIR/backups.
  * Never writes plaintext ledger JSON into the backups directory.
@@ -836,67 +966,25 @@ function maybeBackupLedgerFile(label = ''): string {
   return backupLedgerFile(label);
 }
 
+/**
+ * Callers must hold the ledger lock (every mutation does; restore does) so the
+ * ledger and its custom-fields companion are read as ONE consistent state.
+ */
 function backupLedgerFile(label = ''): string {
   const key = requireBackupEncryptionKey();
-  const backupDir = path.join(DATA_DIR, 'backups');
-  if (!fs.existsSync(backupDir)) {
-    fs.mkdirSync(backupDir, { recursive: true });
-  }
-  const d = new Date();
-  const stamp =
-    `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}` +
-    `-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
-  const suffix = label ? `-${label}` : '';
-  const backupFile = `ledger-${stamp}${suffix}${BACKUP_FILE_SUFFIX}`;
-  const dest = path.join(backupDir, backupFile);
-
-  let plaintext: string;
-  if (fs.existsSync(DATA_FILE)) {
-    plaintext = fs.readFileSync(DATA_FILE, 'utf-8');
-  } else {
-    const initial = createInitialLedger();
-    migratePortalPasswordsInState(initial);
-    plaintext = JSON.stringify(initial, null, 2);
-  }
-  // Validate source JSON before encrypting (fail closed)
-  parseAndValidateLedgerJson(plaintext);
-  const encrypted = encryptLedgerBackup(plaintext, key);
-
-  // Write via temp in backup dir then rename — never leave plaintext .json backup
-  const tmp = path.join(
-    backupDir,
-    `.tmp-${crypto.randomBytes(8).toString('hex')}${BACKUP_FILE_SUFFIX}`
-  );
-  try {
-    fs.writeFileSync(tmp, encrypted);
-    fs.renameSync(tmp, dest);
-  } catch (err) {
-    try {
-      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
-    } catch {
-      /* ignore */
-    }
-    throw err;
-  }
-
-  const files = fs
-    .readdirSync(backupDir)
-    .filter((f) => isBackupArtifactName(f))
-    .filter((f) => isRegularBackupFile(path.join(backupDir, f)))
-    .map((f) => {
-      const p = path.join(backupDir, f);
-      // lstat: do not follow symlinks/junctions for retention ordering
-      return { f, m: fs.lstatSync(p).mtimeMs };
-    })
-    .sort((a, b) => b.m - a.m);
-  for (const extra of files.slice(10)) {
-    try {
-      fs.unlinkSync(path.join(backupDir, extra.f));
-    } catch {
-      /* ignore */
-    }
-  }
-  return backupFile;
+  return createPairedLedgerBackup({
+    backupDir: path.join(DATA_DIR, 'backups'),
+    ledgerPath: DATA_FILE,
+    storeFilePath: path.join(DATA_DIR, CUSTOM_FIELDS_FILE_NAME),
+    key,
+    label,
+    ledgerFallbackText: () => {
+      const initial = createInitialLedger();
+      migratePortalPasswordsInState(initial);
+      return JSON.stringify(initial, null, 2);
+    },
+    companion: BUSINESS_DATA_BACKEND.kind !== 'postgres',
+  }).backupFile;
 }
 
 /**
@@ -905,10 +993,22 @@ function backupLedgerFile(label = ''): string {
  * Creates an encrypted pre-restore backup of the current target when present.
  * Does not delete existing backup artifacts.
  */
-function restoreEncryptedLedgerBackup(options: {
+/** Restore refused for a reason the caller can act on (mapped to HTTP 409). */
+class RestoreRefusedError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'RestoreRefusedError';
+    this.code = code;
+  }
+}
+
+async function restoreEncryptedLedgerBackup(options: {
   backupFileName: string;
   targetLedgerPath: string;
-}): { ok: true; preRestoreBackup: string | null; clients: number } {
+  /** Allow restoring a backup that has no custom-fields companion (custom data is emptied). */
+  confirmEmptyCustomFields?: boolean;
+}): Promise<{ ok: true; preRestoreBackup: string | null; clients: number }> {
   const key = requireBackupEncryptionKey();
   const backupDir = path.join(DATA_DIR, 'backups');
   const base = path.basename(options.backupFileName);
@@ -937,17 +1037,72 @@ function restoreEncryptedLedgerBackup(options: {
     throw new Error('Refusing to restore into live data/ under E2E isolation.');
   }
 
-  if (fs.existsSync(target)) {
-    // Preserve recoverable copy of current ledger before replace
-    preRestoreBackup = backupLedgerFile('pre-restore');
+  // Paired custom-fields companion: verify BEFORE touching any live file.
+  let storeText: string | null = null;
+  try {
+    const companion = readVerifiedCompanion(
+      backupDir,
+      base,
+      decryptedUtf8,
+      key,
+      (p) => (isRegularBackupFile(p) ? fs.readFileSync(p) : null)
+    );
+    storeText = companion.storeText;
+  } catch (err) {
+    if (err instanceof CompanionError && err.code === 'MISSING') {
+      if (!options.confirmEmptyCustomFields) {
+        throw new RestoreRefusedError(
+          'CUSTOM_FIELDS_COMPANION_MISSING',
+          'This backup has no custom-fields companion. Restoring it will leave custom fields empty (the current custom fields are kept in a pre-restore copy). Confirm with confirmEmptyCustomFields: true to proceed.'
+        );
+      }
+    } else if (err instanceof CompanionError) {
+      throw new RestoreRefusedError('CUSTOM_FIELDS_COMPANION_INVALID', err.message);
+    } else {
+      throw err;
+    }
   }
+  if (storeText !== null) validateCustomFieldsFileText(storeText);
 
-  // Same-dir temp write + validate + rename. Does not delete target first.
-  // Does not eliminate Windows/OneDrive EPERM on rename.
-  replaceFileWithValidatedLedgerJson({
-    targetPath: target,
-    plaintextUtf8: decryptedUtf8,
-  });
+  const runtime = getCustomFieldsRuntime();
+  const paths: RestorePaths = restorePathsFor(path.dirname(target), target);
+
+  runtime.beginRestore();
+  let failedHard = false;
+  try {
+    if (fs.existsSync(target)) {
+      // Preserve recoverable copy of current ledger + custom fields before replace
+      preRestoreBackup = backupLedgerFile('pre-restore');
+    }
+    const run = () =>
+      performPairedRestore({
+        paths,
+        ledgerText: decryptedUtf8,
+        storeText,
+        validateLedger: (t) => {
+          parseAndValidateLedgerJson(t);
+        },
+        validateStore: (t) => validateCustomFieldsFileText(t),
+      });
+    const js = runtime.jsonStorage;
+    try {
+      // Hold the custom-fields lock so no writer races the file replacement.
+      if (js) await js.runExclusive(run);
+      else await run();
+    } catch (err) {
+      // Roll the journal forward if the failure happened after it was written.
+      const rec = await recoverRestoreJournal(paths);
+      if (rec.status === 'failed') {
+        failedHard = true;
+        runtime.failHard(rec.reason);
+        throw err;
+      }
+      if (rec.status === 'none') throw err;
+      // 'completed' → recovery finished the restore; treat as success.
+    }
+  } finally {
+    if (!failedHard) await runtime.endRestore();
+  }
 
   return {
     ok: true,
@@ -1255,23 +1410,115 @@ class BusinessRouteError extends Error {
  * Mutator always receives a fresh clone so concurrent independent edits can both land.
  */
 async function mutateBusinessLedger(
-  mutator: (state: LedgerState) => LedgerState | Promise<LedgerState>
+  mutator: (state: LedgerState, ctx: LedgerMutationContext) => LedgerState | Promise<LedgerState>
 ): Promise<LedgerState> {
+  return (await mutateBusinessLedgerEx(mutator)).saved;
+}
+
+/** Smart-import custom values that must commit together with the ledger change. */
+interface CustomImportRequestInput {
+  draft: CustomImportDraft;
+  /** Read AFTER the mutator ran (the mutator fills it). */
+  keptFilings: Set<string>;
+}
+
+type CustomApplyOutcome =
+  | ({ applied: true } & Omit<Extract<ImportApplyOutcome, { applied: true }>, 'applied'>)
+  | Extract<ImportApplyOutcome, { applied: false }>;
+
+/**
+ * Same as `mutateBusinessLedger`, optionally committing smart-import custom values with the
+ * ledger change:
+ *  - JSON: durable journal entry first, ledger write, then ONE atomic store write applies the
+ *    values and deletes the entry; a crash in between is resolved by recovery (roll back / forward).
+ *  - PostgreSQL: the values are written inside the ledger transaction (all-or-nothing).
+ * The JSON path runs under the ledger lock so backups / restore / other mutations can never
+ * observe (or interleave with) the middle of the protocol.
+ */
+async function mutateBusinessLedgerEx(
+  mutator: (state: LedgerState, ctx: LedgerMutationContext) => LedgerState | Promise<LedgerState>,
+  opts: { customImport?: CustomImportRequestInput } = {}
+): Promise<{ saved: LedgerState; custom?: CustomApplyOutcome }> {
+  const cf = getCustomFieldsRuntime();
   if (BUSINESS_DATA_BACKEND.kind === 'postgres') {
     const orgId = BUSINESS_DATA_BACKEND.organizationId;
     if (!orgId) {
       throw new Error('PostgreSQL business data requires AUTH_ORGANIZATION_ID.');
     }
+    // Recomputed on every optimistic-concurrency attempt (the mutator re-runs).
+    let removed: RemovedRef[] = [];
+    let pgPlan: ReturnType<typeof resolveImportPlan> | null = null;
+    let pgLedger: LedgerState | null = null;
+    let pgApplied: Awaited<ReturnType<CustomFieldsRuntime['pgApplyImport']>> | null = null;
     const snap = await mutateLedgerForOrganization(
       getPool(),
       orgId,
-      async (draft) => normalizeLedgerForPersist(await mutator(draft))
+      async (draft) => {
+        const before = extractLedgerRefs(draft);
+        const replaced: ReplacedRecord[] = [];
+        const normalized = normalizeLedgerForPersist(
+          await mutator(draft, { replaced: (ref) => void replaced.push({ ...ref }) })
+        );
+        removed = diffRemoved(before, extractLedgerRefs(normalized), replaced);
+        cf.assertRemovalAllowed(removed); // fail before writing anything
+        pgLedger = normalized;
+        pgPlan = opts.customImport
+          ? resolveImportPlan({
+              draft: opts.customImport.draft,
+              saved: normalized,
+              keptFilings: opts.customImport.keptFilings,
+            })
+          : null;
+        return normalized;
+      },
+      {
+        // Custom-field generation bump AND import values commit atomically with the ledger save.
+        inTransaction: async (client) => {
+          const hook = cf.pgRemovalHook(removed);
+          if (hook) await hook(client);
+          if (pgPlan && pgLedger) {
+            pgApplied = await cf.pgApplyImport(client, pgPlan.plan, pgLedger);
+          }
+        },
+      }
     );
-    return sanitizeLedgerForClient(snap.ledger);
+    const plan = pgPlan as ReturnType<typeof resolveImportPlan> | null;
+    const applied = pgApplied as Awaited<ReturnType<CustomFieldsRuntime['pgApplyImport']>> | null;
+    return {
+      saved: sanitizeLedgerForClient(snap.ledger),
+      ...(plan && applied
+        ? {
+            custom: {
+              applied: true as const,
+              definitionsCreated: applied.definitionsCreated,
+              recordsWritten: applied.recordsWritten,
+              valuesWritten: applied.valuesWritten,
+              skipped: plan.skipped,
+            },
+          }
+        : {}),
+    };
   }
-  const state = structuredClone(readLedger());
-  const next = await mutator(state);
-  return writeLedger(next);
+  const out = await mutateJsonLedger<LedgerState>({
+    runtime: cf,
+    readLedger: readLedger,
+    readCurrentText: () => (fs.existsSync(DATA_FILE) ? fs.readFileSync(DATA_FILE, 'utf-8') : ''),
+    normalize: normalizeLedgerForPersist,
+    mutator,
+    write: (next) => writeLedger(next),
+    ...(opts.customImport
+      ? {
+          customImport: {
+            draft: opts.customImport.draft,
+            // Lazily evaluated: the mutator fills it before the journal entry is written.
+            get keptFilings() {
+              return opts.customImport!.keptFilings;
+            },
+          },
+        }
+      : {}),
+  });
+  return { saved: out.ledger, ...(out.custom ? { custom: out.custom as CustomApplyOutcome } : {}) };
 }
 
 function sanitizeFiling(year: string, input: Partial<FilingRecord>): FilingRecord {
@@ -1893,6 +2140,15 @@ async function startServer() {
   } catch (err) { next(err); }
   });
 
+  // Custom Fields (definitions, values, bulk read). Auth is applied by the /api guard above.
+  app.use(
+    '/api/custom-fields',
+    createCustomFieldsRouter({
+      getRuntime: getCustomFieldsRuntime,
+      loadLedger: loadBusinessLedger,
+    })
+  );
+
   /** List backup artifacts under DATA_DIR/backups (names only). */
   app.get('/api/backups', async (_req, res, next) => {
   try {
@@ -1922,6 +2178,9 @@ async function startServer() {
           encrypted: f.endsWith(BACKUP_FILE_SUFFIX),
           size: st.size,
           mtimeMs: st.mtimeMs,
+          hasCustomFieldsCompanion: isRegularBackupFile(
+            path.join(backupDir, companionNameFor(f))
+          ),
         };
       })
       .sort((a, b) => b.mtimeMs - a.mtimeMs);
@@ -1953,10 +2212,15 @@ async function startServer() {
       return;
     }
     try {
-      const result = restoreEncryptedLedgerBackup({
-        backupFileName: file,
-        targetLedgerPath: DATA_FILE,
-      });
+      // The ledger lock makes restore wait for any in-flight mutation and keeps new
+      // ones (and backups) out until the paired files are fully in place.
+      const result = await getCustomFieldsRuntime().ledgerLock.run(() =>
+        restoreEncryptedLedgerBackup({
+          backupFileName: file,
+          targetLedgerPath: DATA_FILE,
+          confirmEmptyCustomFields: req.body?.confirmEmptyCustomFields === true,
+        })
+      );
       const saved = sanitizeLedgerForClient(await loadBusinessLedger());
       res.json({
         ok: true,
@@ -1965,6 +2229,20 @@ async function startServer() {
         ledger: saved,
       });
     } catch (err) {
+      if (err instanceof RestoreRefusedError) {
+        res.status(409).json({
+          error: err.message,
+          code: err.code,
+          ...(err.code === 'CUSTOM_FIELDS_COMPANION_MISSING'
+            ? { requires: 'confirmEmptyCustomFields' }
+            : {}),
+        });
+        return;
+      }
+      if (err instanceof CustomFieldError) {
+        next(err);
+        return;
+      }
       const message = err instanceof Error ? err.message : 'Restore failed.';
       res.status(400).json({ error: message });
     }
@@ -2426,6 +2704,7 @@ async function startServer() {
       }
 
       let inspection;
+      let sheetAnalysis: SheetAnalysis[] = [];
       try {
         const loaded = await inspectWorkbookBuffer(
           buffer,
@@ -2433,6 +2712,8 @@ async function startServer() {
           path.basename(filename)
         );
         inspection = loaded.inspection;
+        // Every tab is classified; none is skipped without being listed.
+        sheetAnalysis = analyzeWorkbook(domain, loaded.workbook);
       } catch (err) {
         res.status(400).json({
           error: err instanceof Error ? err.message : 'Invalid workbook.',
@@ -2470,6 +2751,20 @@ async function startServer() {
           dataRowCount: s.dataRowCount,
         })),
         suggestedSheetName: suggestedSheet,
+        /** No worksheet could be identified as client data: the caller must show the list and ask. */
+        needsSheetChoice: !sheetAnalysis.some((a) => a.selected),
+        /** Per-tab classification: which tabs are imported by default, which are ignored and why. */
+        analysis: sheetAnalysis.map((a) => ({
+          name: a.name,
+          kind: a.kind,
+          reason: a.reason,
+          selected: a.selected,
+          dataRowCount: a.dataRowCount,
+          headings: a.headings,
+          mapping: a.mapping,
+          unmappedHeadings: a.unmappedHeadings,
+          yearColumns: a.yearColumns,
+        })),
         suggestedMapping: suggestion?.mapping ?? null,
         unmappedHeadings: suggestion?.unmappedHeadings ?? [],
         missingRequired: suggestion?.missingRequired ?? [],
@@ -2484,6 +2779,374 @@ async function startServer() {
       next(err);
     }
   });
+
+  /** Smart import: validates the per-column decisions and builds the custom-field draft. */
+  async function buildSessionCustomDraft(args: {
+    domain: ImportDomain;
+    decisions: ColumnDecision[];
+    /** Every column-per-field worksheet being imported (their custom columns are decided together). */
+    sheets: Array<{ name: string; headings: string[]; mapping: ColumnMapping }>;
+    rows: CustomImportRow[];
+    parents: Set<string>;
+    periods: Set<string>;
+  }) {
+    const definitions = await getCustomFieldsRuntime().service.listDefinitions({ includeArchived: true });
+    const found = detectUnknownAcrossSheets(args.sheets);
+    return buildCustomImportDraft({
+      domain: args.domain,
+      decisions: args.decisions,
+      unknownHeadings: found.unknown,
+      mappedHeadings: found.mappedHeadings,
+      definitions,
+      rows: args.rows,
+      isValidRecord: (parent, period) =>
+        period === '' ? args.parents.has(parent) : args.periods.has(`${parent}\u0001${period}`),
+    });
+  }
+
+  /**
+   * Required / invalid custom-field check for an import. Runs for EVERY import (with or
+   * without custom columns) while custom fields are available; read-only. Returns null
+   * only when custom fields are unavailable (the ledger import is gated separately).
+   */
+  async function runImportCustomChecks(args: {
+    domain: ImportDomain;
+    ledger: LedgerState;
+    draft: CustomImportDraft | null;
+    rows: CustomImportRow[];
+    targets: ImportTarget[];
+  }): Promise<ImportCheckResult | null> {
+    const runtime = getCustomFieldsRuntime();
+    if (!runtime.gate.isServing()) return null;
+    return evaluateCustomImportChecks({ service: runtime.service, ...args });
+  }
+
+  /** 422 body for an import blocked by required / invalid custom-field values. Nothing was written. */
+  function customChecksBlockedBody(checks: ImportCheckResult, directLayout = false) {
+    return {
+      error:
+        `Import blocked: ${checks.requiredMissing} required custom-field value(s) missing` +
+        (checks.invalidValues > 0 ? ` and ${checks.invalidValues} invalid value(s)` : '') +
+        '. Nothing was imported. ' +
+        (directLayout
+          ? 'This file layout cannot carry custom-field values: use a sheet with a PAN/User ID and period column (Smart import) so the values can be mapped, or fill the required values in the app first.'
+          : 'Fix the file or the column mapping and try again.') +
+        `\n${summarizeImportIssues(checks, 6)}`,
+      code: 'CUSTOM_IMPORT_BLOCKED',
+      state: 'not-applied',
+      customChecks: checks,
+    };
+  }
+
+  /**
+   * Shapes the custom-value outcome of a committed import for the API. The values were
+   * committed WITH the ledger (PostgreSQL: same transaction) or durably journalled and
+   * applied atomically right after it (JSON); `applied:false` therefore always means
+   * "ledger saved, custom values queued for automatic recovery" — never a partial write.
+   */
+  function customImportResponse(outcome: CustomApplyOutcome, draft: CustomImportDraft) {
+    if (!outcome.applied) {
+      // The values are safe in the journal; try to apply them again shortly (a transient disk
+      // fault usually clears). Recovery is idempotent and also runs at every start-up. One retry only:
+      // each failed attempt counts towards the bounded retry budget before "needs review".
+      for (const delayMs of [5_000]) {
+        setTimeout(() => {
+          void getCustomFieldsRuntime()
+            .recoverPending()
+            .catch((e: unknown) => console.warn('Custom-field import recovery retry failed', e));
+        }, delayMs).unref();
+      }
+      return {
+        applied: false as const,
+        state: outcome.state,
+        error: outcome.error,
+        invalid: draft.invalid,
+      };
+    }
+    return {
+      applied: true as const,
+      definitionsCreated: outcome.definitionsCreated.map((d, i) => ({
+        id: d.id,
+        label: d.label,
+        heading: draft.newDefinitions[i]?.heading ?? d.label,
+        entityType: d.entityType,
+        fieldType: d.fieldType,
+      })),
+      recordsWritten: outcome.recordsWritten,
+      valuesWritten: outcome.valuesWritten,
+      skipped: outcome.skipped,
+      invalid: draft.invalid,
+    };
+  }
+
+  /** The detected worksheets, as shown to the user when they have to choose (or to confirm what was chosen). */
+  function worksheetList(analysis: SheetAnalysis[]) {
+    return analysis.map((a) => ({
+      name: a.name,
+      kind: a.kind,
+      reason: a.reason,
+      selected: a.selected,
+      dataRowCount: a.dataRowCount,
+      headings: a.headings,
+    }));
+  }
+
+  /**
+   * Which worksheets an import step reads. The caller never has to name one: with nothing supplied, every
+   * worksheet that holds client data is read (and every other worksheet is listed with the reason it is
+   * left out). `sheets` (a list) or `sheetName` (one tab) are optional OVERRIDES. When nothing can be
+   * identified the answer is 422 SHEET_SELECTION_REQUIRED together with the detected worksheets, never a
+   * guess.
+   */
+  function resolveSheetSelections(
+    analysis: SheetAnalysis[],
+    body: { sheets?: unknown; sheetName?: unknown; mapping?: unknown }
+  ):
+    | { ok: true; selections: SheetSelection[] }
+    | { ok: false; status: number; body: Record<string, unknown> } {
+    const asMapping = (m: unknown): ColumnMapping | undefined =>
+      m && typeof m === 'object' && !Array.isArray(m) ? (m as ColumnMapping) : undefined;
+    const find = (nm: string) => analysis.find((x) => x.name.trim().toLowerCase() === nm.trim().toLowerCase());
+    let selections: SheetSelection[] = [];
+    if (Array.isArray(body.sheets)) {
+      if (body.sheets.length === 0 || body.sheets.length > 60) {
+        return { ok: false, status: 400, body: { error: 'Select between 1 and 60 worksheets.' } };
+      }
+      for (const s of body.sheets as Array<{ name?: unknown; mapping?: unknown }>) {
+        const nm = String(s?.name || '').trim();
+        const a = find(nm);
+        if (!a) {
+          return { ok: false, status: 400, body: { error: `Worksheet "${nm.slice(0, 60)}" not found.` } };
+        }
+        if (selections.some((x) => x.name === a.name)) continue;
+        selections.push({ name: a.name, mapping: asMapping(s?.mapping) });
+      }
+    } else if (typeof body.sheetName === 'string' && body.sheetName.trim()) {
+      const a = find(body.sheetName);
+      if (!a) return { ok: false, status: 400, body: { error: 'Selected worksheet not found.' } };
+      selections = [{ name: a.name, mapping: asMapping(body.mapping) }];
+    } else {
+      selections = analysis.filter((a) => a.selected).map((a) => ({ name: a.name }));
+    }
+    if (selections.length === 0) {
+      return {
+        ok: false,
+        status: 422,
+        body: {
+          error:
+            'None of the worksheets could be identified as client data automatically. The detected worksheets are listed with the reason each was left out — choose the ones to import.',
+          code: 'SHEET_SELECTION_REQUIRED',
+          state: 'not-applied',
+          worksheets: worksheetList(analysis),
+        },
+      };
+    }
+    return { ok: true, selections };
+  }
+
+  /** Smart import step: columns the standard mapping does not cover (custom-field candidates), profiled. */
+  app.post('/api/import/session/:id/custom-columns', async (req, res, next) => {
+    try {
+      const owner = await resolveImportOwner(req);
+      if (!owner) {
+        res.status(401).json({ error: 'Unauthorized. Please log in.' });
+        return;
+      }
+      const session = getImportSession(req.params.id, owner.ownerKey);
+      if (!session) {
+        res.status(404).json({ error: 'Import session not found or expired.' });
+        return;
+      }
+      if (session.committed) {
+        res.status(409).json({ error: 'Import session already committed.' });
+        return;
+      }
+      // No worksheet name is required: the workbook is inspected here and every worksheet that holds
+      // client data is read together. `sheets` / `sheetName` are optional overrides.
+      const { workbook } = await inspectWorkbookBuffer(
+        readSessionBuffer(session),
+        session.domain,
+        session.filename
+      );
+      const analysis = analyzeWorkbook(session.domain, workbook);
+      const chosen = resolveSheetSelections(analysis, req.body ?? {});
+      if (!chosen.ok) {
+        res.status(chosen.status).json(chosen.body);
+        return;
+      }
+      const planned: Array<{ a: SheetAnalysis; mapping: ColumnMapping; override: boolean }> = [];
+      for (const s of chosen.selections) {
+        const a = analysis.find((x) => x.name === s.name)!;
+        const wide = a.kind === 'wide' && !s.mapping;
+        const mapping = s.mapping ?? a.mapping;
+        if (!wide) {
+          const mapCheck = validateMapping(session.domain, mapping, a.headings);
+          if (!mapCheck.ok) {
+            res.status(400).json({ error: `${a.name}: ${mapCheck.errors.join(' ')}` });
+            return;
+          }
+        }
+        planned.push({ a, mapping, override: Boolean(s.mapping) });
+      }
+      // Column-per-field tabs carry custom columns; year-column (wide) tabs have none.
+      const columnTabs = planned.filter((p) => !(p.a.kind === 'wide' && !p.override));
+      const found = detectUnknownAcrossSheets(
+        columnTabs.map((p) => ({ name: p.a.name, headings: p.a.headings, mapping: p.mapping }))
+      );
+      const { unknown, derived } = found;
+      const sheetsOut = planned.map((p) => ({
+        name: p.a.name,
+        kind: p.a.kind,
+        ...(p.a.kind === 'wide' && !p.override ? {} : { mapping: p.mapping }),
+      }));
+      const ignoredOut = analysis
+        .filter((a) => !planned.some((p) => p.a.name === a.name))
+        .map((a) => ({ name: a.name, reason: a.reason ?? 'Not selected.', dataRowCount: a.dataRowCount }));
+      const runtime = getCustomFieldsRuntime();
+      const available = runtime.gate.isServing();
+      const base = {
+        sheets: sheetsOut,
+        ignoredSheets: ignoredOut,
+        sheetsByHeading: found.sheetsByHeading,
+        mixedHeadings: found.mixedHeadings,
+        maxColumns: CUSTOM_IMPORT_MAX_COLUMNS,
+      };
+      if (!available || unknown.length === 0) {
+        res.json({
+          ...base,
+          customFieldsAvailable: available,
+          unknown,
+          derived,
+          profiles: [],
+          definitions: [],
+        });
+        return;
+      }
+      const selectionsForParse: SheetSelection[] = planned.map((p) => ({
+        name: p.a.name,
+        ...(p.override ? { mapping: p.mapping } : {}),
+      }));
+      const parsed =
+        session.domain === 'it'
+          ? parseItSelection(workbook, analysis, selectionsForParse, unknown)
+          : parseGstSelection(workbook, analysis, selectionsForParse, unknown);
+      const definitions = await runtime.service.listDefinitions({ includeArchived: false });
+      res.json({
+        ...base,
+        customFieldsAvailable: true,
+        unknown,
+        derived,
+        profiles: profileColumns(unknown, parsed.customRows ?? []),
+        definitions,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /**
+   * Replace mode removes every client / company that is not in the file. It only runs after the
+   * caller has confirmed the exact number of records that will be removed (two-step: the first
+   * request answers 409 with the number, the second repeats it with `confirmReplace`).
+   * Called inside the ledger mutation, so the count is checked against the data being changed.
+   */
+  function assertReplaceConfirmed(
+    mode: 'merge' | 'replace',
+    removing: Array<{ filings?: Record<string, unknown> }>,
+    kind: 'client' | 'company',
+    body: unknown
+  ): void {
+    if (mode !== 'replace') return;
+    const b = (body ?? {}) as { confirmReplace?: unknown; confirmReplaceCount?: unknown };
+    const n = removing.length;
+    if (b.confirmReplace === 'REPLACE' && Number(b.confirmReplaceCount) === n) return;
+    const filings = removing.reduce((s, c) => s + Object.keys(c.filings ?? {}).length, 0);
+    const plural = kind === 'client' ? 'clients' : 'companies';
+    throw new BusinessRouteError(
+      409,
+      `Replace mode would permanently remove ${n} existing ${n === 1 ? kind : plural} (with ${filings} filing record(s)) that are not in the import. ` +
+        `Nothing was imported. To proceed, repeat the request with "confirmReplace": "REPLACE" and "confirmReplaceCount": ${n}.`,
+      {
+        code: 'REPLACE_CONFIRMATION_REQUIRED',
+        state: 'not-applied',
+        wouldRemove: n,
+        wouldRemoveFilings: filings,
+      }
+    );
+  }
+
+  /** Decision for invalid-PAN records on the direct IT route. Anything else is rejected, not guessed. */
+  function readInvalidPanChoice(raw: unknown): 'placeholder' | 'exclude' | undefined | 'bad' {
+    if (raw === undefined || raw === null || raw === '') return undefined;
+    return raw === 'placeholder' || raw === 'exclude' ? raw : 'bad';
+  }
+
+  /** Validates the user's explicit import decisions (duplicates, PAN handling, acknowledgements ...). */
+  function parseImportResolution(
+    raw: unknown
+  ): { ok: true; value: ImportResolution } | { ok: false; error: string } {
+    if (raw === undefined || raw === null) return { ok: true, value: {} };
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+      return { ok: false, error: 'resolution must be an object.' };
+    }
+    const r = raw as Record<string, unknown>;
+    const out: ImportResolution = {};
+    if (r.duplicates !== undefined && r.duplicates !== null) {
+      if (typeof r.duplicates !== 'object' || Array.isArray(r.duplicates)) {
+        return { ok: false, error: 'resolution.duplicates must be an object.' };
+      }
+      const d: Partial<Record<DuplicateClass, (typeof DUPLICATE_MODES)[number]>> = {};
+      for (const cls of DUPLICATE_CLASSES) {
+        const v = (r.duplicates as Record<string, unknown>)[cls];
+        if (v === undefined || v === null || v === '') continue;
+        if (typeof v !== 'string' || !(DUPLICATE_MODES as string[]).includes(v)) {
+          return { ok: false, error: `Invalid duplicate handling for "${cls}".` };
+        }
+        d[cls] = v as (typeof DUPLICATE_MODES)[number];
+      }
+      out.duplicates = d;
+    }
+    if (r.gstReceived !== undefined && r.gstReceived !== null && r.gstReceived !== '') {
+      if (r.gstReceived !== 'max' && r.gstReceived !== 'sum') {
+        return { ok: false, error: 'resolution.gstReceived must be "max" or "sum".' };
+      }
+      out.gstReceived = r.gstReceived;
+    }
+    if (r.gstSavedReceived !== undefined && r.gstSavedReceived !== null && r.gstSavedReceived !== '') {
+      if (r.gstSavedReceived !== 'keep' && r.gstSavedReceived !== 'file') {
+        return { ok: false, error: 'resolution.gstSavedReceived must be "keep" or "file".' };
+      }
+      out.gstSavedReceived = r.gstSavedReceived;
+    }
+    if (r.invalidPan !== undefined && r.invalidPan !== null && r.invalidPan !== '') {
+      if (r.invalidPan !== 'placeholder' && r.invalidPan !== 'exclude') {
+        return { ok: false, error: 'resolution.invalidPan must be "placeholder" or "exclude".' };
+      }
+      out.invalidPan = r.invalidPan;
+    }
+    if (r.assumeYear !== undefined && r.assumeYear !== null && r.assumeYear !== '') {
+      const p = parseAssessmentYear(String(r.assumeYear));
+      if (!p.ok) {
+        return { ok: false, error: 'resolution.assumeYear is not a valid assessment year (e.g. AY 2024-25).' };
+      }
+      out.assumeYear = p.value;
+    }
+    if (r.acknowledged !== undefined && r.acknowledged !== null) {
+      if (
+        !Array.isArray(r.acknowledged) ||
+        r.acknowledged.length > 30 ||
+        !r.acknowledged.every((c) => typeof c === 'string' && /^[a-z_]{1,40}:[0-9a-f]{8}$/.test(c))
+      ) {
+        return {
+          ok: false,
+          error:
+            'resolution.acknowledged must be a list of acknowledgement tokens (code:digest) copied from the review.',
+        };
+      }
+      out.acknowledged = [...new Set(r.acknowledged as string[])].sort();
+    }
+    return { ok: true, value: out };
+  }
 
   app.post('/api/import/session/:id/validate', async (req, res, next) => {
     try {
@@ -2502,52 +3165,147 @@ async function startServer() {
         return;
       }
 
-      const sheetName = String(req.body?.sheetName || '').trim();
-      const mapping = (req.body?.mapping || {}) as ColumnMapping;
+      const resolutionParsed = parseImportResolution(req.body?.resolution);
+      if (!resolutionParsed.ok) {
+        res.status(400).json({ error: resolutionParsed.error });
+        return;
+      }
+      const resolution = resolutionParsed.value;
       const policies: ImportPolicies = {
         mode: req.body?.mode === 'replace' ? 'replace' : 'merge',
         onConflict: req.body?.onConflict === 'skip' ? 'skip' : 'update',
       };
-      if (!sheetName) {
-        res.status(400).json({ error: 'sheetName is required.' });
-        return;
-      }
 
       const buffer = readSessionBuffer(session);
-      const { workbook, inspection } = await inspectWorkbookBuffer(
-        buffer,
-        session.domain,
-        session.filename
-      );
-      const sheetMeta = inspection.sheets.find(
-        (s) => s.name.trim().toLowerCase() === sheetName.trim().toLowerCase()
-      );
-      if (!sheetMeta) {
-        res.status(400).json({ error: 'Selected worksheet not found.' });
+      const { workbook } = await inspectWorkbookBuffer(buffer, session.domain, session.filename);
+      const analysis = analyzeWorkbook(session.domain, workbook);
+
+      // Which tabs: an explicit `sheets` list, a single legacy `sheetName` + `mapping`,
+      // or neither (= every tab that holds client data). No data tab is skipped silently.
+      const chosenSheets = resolveSheetSelections(analysis, req.body ?? {});
+      if (!chosenSheets.ok) {
+        res.status(chosenSheets.status).json(chosenSheets.body);
         return;
       }
-      const mapCheck = validateMapping(
-        session.domain,
-        mapping,
-        sheetMeta.headings
-      );
-      if (!mapCheck.ok) {
-        res.status(400).json({ error: mapCheck.errors.join(' ') });
-        return;
+      const selections: SheetSelection[] = chosenSheets.selections;
+      const planned: Array<{ a: SheetAnalysis; mapping: ColumnMapping }> = [];
+      for (const s of selections) {
+        const a = analysis.find((x) => x.name === s.name)!;
+        const mapping = s.mapping ?? a.mapping;
+        const wide = a.kind === 'wide' && !s.mapping;
+        if (!wide) {
+          const mapCheck = validateMapping(session.domain, mapping, a.headings);
+          if (!mapCheck.ok) {
+            res.status(400).json({ error: `${a.name}: ${mapCheck.errors.join(' ')}` });
+            return;
+          }
+        }
+        planned.push({ a, mapping });
       }
+      const primary = planned[0];
+      const mapping = primary.mapping;
+      const sheetName = primary.a.name;
+      const primaryHeadings = primary.a.headings;
+      // Column-per-field worksheets (year-column tabs carry no custom columns).
+      const customSheets = planned
+        .filter((p) => !(p.a.kind === 'wide' && !selections.find((s) => s.name === p.a.name)?.mapping))
+        .map((p) => ({ name: p.a.name, headings: p.a.headings, mapping: p.mapping }));
+
+      // Smart import: optional per-column decisions for columns the standard mapping does not cover.
+      const customReq = req.body?.custom;
+      let customDecisions: ColumnDecision[] | null = null;
+      if (customReq !== undefined && customReq !== null) {
+        if (
+          typeof customReq !== 'object' ||
+          !Array.isArray(customReq.decisions) ||
+          customReq.decisions.length > 400 ||
+          !customReq.decisions.every(isColumnDecision)
+        ) {
+          res.status(400).json({ error: 'Invalid custom column decisions.' });
+          return;
+        }
+        customDecisions = customReq.decisions as ColumnDecision[];
+        if (customDecisions.some((d) => d.action === 'exclude') && customReq.confirmExclusions !== true) {
+          res.status(400).json({
+            error: 'Confirm that the excluded columns should not be imported (confirmExclusions: true).',
+          });
+          return;
+        }
+        if (!getCustomFieldsRuntime().gate.isServing()) {
+          res.status(409).json({ error: 'Custom fields are not available right now. Try again shortly.' });
+          return;
+        }
+      }
+      const customHeadings = (customDecisions ?? []).filter((d) => d.action !== 'exclude').map((d) => d.heading);
 
       const ledger = await loadBusinessLedger();
-      const fp = mappingFingerprint(mapping);
+      const planFp = planned
+        .map((p) => `${p.a.name}:${p.a.kind === 'wide' && !selections.find((s) => s.name === p.a.name)?.mapping ? 'wide' : mappingFingerprint(p.mapping)}`)
+        .join('||');
+      const resFp = crypto.createHash('sha256').update(JSON.stringify(resolution)).digest('hex').slice(0, 16);
+      const baseFp = `${planFp}|res:${resFp}`;
+      const fp = customDecisions
+        ? `${baseFp}|cf:${crypto
+            .createHash('sha256')
+            .update(JSON.stringify(customDecisions))
+            .digest('hex')
+            .slice(0, 16)}`
+        : baseFp;
+
+      /** Columns of the file that were not mapped (custom-field columns are not "lost"). */
+      const publicReconciliation = <T extends { unmappedColumns: Array<{ sheet: string; headings: string[] }> }>(
+        rec: T
+      ): T => ({
+        ...rec,
+        unmappedColumns: rec.unmappedColumns
+          .map((u) => ({ ...u, headings: u.headings.filter((h) => !customHeadings.includes(h)) }))
+          .filter((u) => u.headings.length > 0),
+      });
 
       if (session.domain === 'it') {
-        const parsed = parseItSheetWithMapping(workbook, sheetName, mapping);
+        const parsed = parseItSelection(workbook, analysis, selections, customHeadings, resolution);
         const validated = validateItImport(
           parsed,
           ledger,
           policies,
-          sheetMeta.headings,
-          mapping
+          primaryHeadings,
+          mapping,
+          resolution
         );
+        validated.reconciliation = publicReconciliation(validated.reconciliation);
+        let customPreview: ReturnType<typeof draftPreview> | undefined;
+        let customDraft: CustomImportDraft | undefined;
+        const itCustomRows = (parsed.customRows ?? []).map((r) => ({ ...r, parent: normalizePanInput(r.parent) }));
+        if (customDecisions) {
+          const parents = new Set<string>();
+          const periods = new Set<string>();
+          for (const c of validated.clients) {
+            parents.add(c.pan);
+            for (const ay of Object.keys(c.filings || {})) periods.add(`${c.pan}\u0001${ay}`);
+          }
+          const built = await buildSessionCustomDraft({
+            domain: 'it',
+            decisions: customDecisions,
+            sheets: customSheets,
+            rows: itCustomRows,
+            parents,
+            periods,
+          });
+          if (!built.ok) {
+            res.status(400).json({ error: built.errors.join(' '), errors: built.errors });
+            return;
+          }
+          customDraft = built.draft;
+          customPreview = draftPreview(built.draft);
+        }
+        // Required / invalid custom values: every applicable record is checked; nothing is skipped silently.
+        const itChecks = await runImportCustomChecks({
+          domain: 'it',
+          ledger,
+          draft: customDraft ?? null,
+          rows: itCustomRows,
+          targets: itImportTargets(validated.clients, ledger, policies.onConflict),
+        });
         updateImportSession(session.id, {
           sheetName,
           mapping,
@@ -2556,12 +3314,19 @@ async function startServer() {
           validatedIt: validated,
           validatedGst: undefined,
           passwordsByUserId: undefined,
+          customDraft,
+          customRows: itChecks ? itCustomRows : undefined,
+          customBlocked: Boolean(itChecks?.blocked),
         });
         res.json({
           domain: 'it',
-          canCommit: canCommit('it', validated),
+          custom: customPreview,
+          customChecks: itChecks ?? undefined,
+          canCommit: canCommit('it', validated) && !itChecks?.blocked,
           mappingFingerprint: fp,
           policies,
+          resolution,
+          reconciliation: validated.reconciliation,
           preview: anonymizeItPreview(validated),
           issues: publicIssues(validated.issues),
           parseStats: {
@@ -2580,14 +3345,49 @@ async function startServer() {
         return;
       }
 
-      const parsed = parseGstSheetWithMapping(workbook, sheetName, mapping);
+      const parsed = parseGstSelection(workbook, analysis, selections, customHeadings, resolution);
       const validated = validateGstImport(
         parsed,
         ledger,
         policies,
-        sheetMeta.headings,
-        mapping
+        primaryHeadings,
+        mapping,
+        resolution
       );
+      validated.reconciliation = publicReconciliation(validated.reconciliation);
+      let customPreview: ReturnType<typeof draftPreview> | undefined;
+      let customDraft: CustomImportDraft | undefined;
+      const gstCustomRows = parsed.customRows ?? [];
+      if (customDecisions) {
+        const parents = new Set<string>();
+        const periods = new Set<string>();
+        for (const c of validated.companies) {
+          const key = c.userId.toLowerCase();
+          parents.add(key);
+          for (const m of Object.keys(c.filings || {})) periods.add(`${key}\u0001${m}`);
+        }
+        const built = await buildSessionCustomDraft({
+          domain: 'gst',
+          decisions: customDecisions,
+          sheets: customSheets,
+          rows: gstCustomRows,
+          parents,
+          periods,
+        });
+        if (!built.ok) {
+          res.status(400).json({ error: built.errors.join(' '), errors: built.errors });
+          return;
+        }
+        customDraft = built.draft;
+        customPreview = draftPreview(built.draft);
+      }
+      const gstChecks = await runImportCustomChecks({
+        domain: 'gst',
+        ledger,
+        draft: customDraft ?? null,
+        rows: gstCustomRows,
+        targets: gstImportTargets(validated.companies, ledger, policies.onConflict),
+      });
       updateImportSession(session.id, {
         sheetName,
         mapping,
@@ -2596,12 +3396,19 @@ async function startServer() {
         validatedGst: validated,
         validatedIt: undefined,
         passwordsByUserId: validated.passwordsByUserId,
+        customDraft,
+        customRows: gstChecks ? gstCustomRows : undefined,
+        customBlocked: Boolean(gstChecks?.blocked),
       });
       res.json({
         domain: 'gst',
-        canCommit: canCommit('gst', validated),
+        custom: customPreview,
+        customChecks: gstChecks ?? undefined,
+        canCommit: canCommit('gst', validated) && !gstChecks?.blocked,
         mappingFingerprint: fp,
         policies,
+        resolution,
+        reconciliation: validated.reconciliation,
         preview: anonymizeGstPreview(validated),
         issues: publicIssues(validated.issues),
         parseStats: {
@@ -2661,17 +3468,79 @@ async function startServer() {
           filingsUpdated: 0,
           filingsSkipped: 0,
         };
+        // Filings that already exist and stay untouched ("skip existing"): custom values must not be applied to them.
+        const keptFilings = new Set<string>();
+        // Totals proven at commit: what the file implies vs what the ledger holds afterwards.
+        let expectedIt: Record<string, number> = {};
+        let committedIt: Record<string, number> = {};
+        let expectedGst: Record<string, number> = {};
+        let committedGst: Record<string, number> = {};
+
+        // Required / invalid custom-field values are re-checked against the CURRENT ledger and
+        // stored values right before anything is written: a blocked import writes nothing.
+        if (session.customRows !== undefined) {
+          const fresh = await loadBusinessLedger();
+          const policies = session.policies!;
+          const itPayload = session.domain === 'it' ? session.validatedIt : undefined;
+          const gstPayload = session.domain === 'gst' ? session.validatedGst : undefined;
+          if (itPayload || gstPayload) {
+            const checks = await runImportCustomChecks({
+              domain: session.domain,
+              ledger: fresh,
+              draft: session.customDraft ?? null,
+              rows: session.customRows,
+              targets: itPayload
+                ? itImportTargets(itPayload.clients, fresh, policies.onConflict)
+                : gstImportTargets(gstPayload!.companies, fresh, policies.onConflict),
+            });
+            if (checks?.blocked) {
+              throw new BusinessRouteError(422, customChecksBlockedBody(checks).error, customChecksBlockedBody(checks));
+            }
+            if (session.customBlocked) {
+              throw new BusinessRouteError(409, 'The custom-field problems found earlier no longer apply. Re-validate the import before committing.');
+            }
+          }
+        }
 
         if (session.domain === 'it') {
           const payload = session.validatedIt;
+          if (payload && !payload.reconciliation.canCommit) {
+            throw new BusinessRouteError(
+              409,
+              'The import still has unresolved items (see the review). Nothing was imported.',
+              {
+                code: 'RECONCILIATION_BLOCKED',
+                state: 'not-applied',
+                blockers: payload.reconciliation.blockers.filter((b) => !b.resolved),
+              }
+            );
+          }
           if (!payload || !canCommit('it', payload)) {
             throw new BusinessRouteError(
               400,
               'No valid IT records to import. Re-validate first.'
             );
           }
-          const saved = await mutateBusinessLedger((state) => {
+          const { saved, custom } = await mutateBusinessLedgerEx((state) => {
+            if (session.policies!.mode === 'replace') {
+              const filePans = new Set(payload.clients.map((c) => c.pan.toUpperCase()));
+              assertReplaceConfirmed(
+                'replace',
+                state.clients.filter((c) => !filePans.has(c.pan.toUpperCase())),
+                'client',
+                req.body
+              );
+            }
             backupFile = maybeBackupLedgerFile('pre-excel-import-it');
+            keptFilings.clear();
+            if (session.customDraft && session.policies!.onConflict === 'skip') {
+              for (const c of payload.clients) {
+                const existing = state.clients.find((x) => x.pan.toUpperCase() === c.pan.toUpperCase());
+                for (const ay of Object.keys(c.filings || {})) {
+                  if (existing?.filings?.[ay]) keptFilings.add(`${c.pan}\u0001${ay}`);
+                }
+              }
+            }
             const clients = payload.clients.map((c) => {
               let passwordEnc: string | undefined;
               if (c.password && !isUnsetPortalPassword(c.password)) {
@@ -2682,15 +3551,48 @@ async function startServer() {
               const { password: _pw, ...rest } = c;
               return { ...rest, passwordEnc };
             });
+            // What the touched filings MUST add up to, computed from the ledger as it is now.
+            expectedIt = expectedItTotals(state, clients, session.policies!);
             report = applyItImportToLedger(state, clients, session.policies!, {
               newId: () => `cli-${crypto.randomUUID().slice(0, 8)}`,
             });
+            committedIt = actualItTotals(state, clients);
+            const bad = compareTotals(expectedIt, committedIt, { fees: 'Fees', received: 'Received' });
+            if (bad.length) {
+              // Nothing is saved: throwing here aborts the ledger write.
+              throw new BusinessRouteError(
+                500,
+                'Import verification failed: the saved totals did not match the file. Nothing was imported.',
+                { code: 'IMPORT_VERIFICATION_FAILED', state: 'not-applied', mismatches: bad }
+              );
+            }
             return state;
-          });
-          return { saved, report, backupFile };
+          }, session.customDraft ? { customImport: { draft: session.customDraft, keptFilings } } : {});
+          return {
+            saved,
+            report,
+            backupFile,
+            totals: {
+              parsed: Object.fromEntries(payload.reconciliation.fields.map((f) => [f.key, f.parsed])),
+              expected: expectedIt,
+              committed: committedIt,
+            },
+            custom: session.customDraft && custom ? customImportResponse(custom, session.customDraft) : undefined,
+          };
         }
 
         const payload = session.validatedGst;
+        if (payload && !payload.reconciliation.canCommit) {
+          throw new BusinessRouteError(
+            409,
+            'The import still has unresolved items (see the review). Nothing was imported.',
+            {
+              code: 'RECONCILIATION_BLOCKED',
+              state: 'not-applied',
+              blockers: payload.reconciliation.blockers.filter((b) => !b.resolved),
+            }
+          );
+        }
         if (!payload || !canCommit('gst', payload)) {
           throw new BusinessRouteError(
             400,
@@ -2698,8 +3600,28 @@ async function startServer() {
           );
         }
         const passwords = session.passwordsByUserId || {};
-        const saved = await mutateBusinessLedger((state) => {
+        // The user's explicit choice for a saved Received total that differs from the file (default: keep).
+        const receivedChoice = payload.reconciliation.resolution.gstSavedReceived ?? 'keep';
+        const { saved, custom } = await mutateBusinessLedgerEx((state) => {
+          if (session.policies!.mode === 'replace') {
+            const fileUsers = new Set(payload.companies.map((c) => c.userId.toLowerCase()));
+            assertReplaceConfirmed(
+              'replace',
+              state.gstClients.filter((c) => !fileUsers.has(c.userId.toLowerCase())),
+              'company',
+              req.body
+            );
+          }
           backupFile = maybeBackupLedgerFile('pre-excel-import-gst');
+          keptFilings.clear();
+          if (session.customDraft && session.policies!.onConflict === 'skip') {
+            for (const c of payload.companies) {
+              const existing = state.gstClients.find((x) => x.userId.toLowerCase() === c.userId.toLowerCase());
+              for (const m of Object.keys(c.filings || {})) {
+                if (existing?.filings?.[m]) keptFilings.add(`${c.userId.toLowerCase()}\u0001${m}`);
+              }
+            }
+          }
           const incoming = payload.companies.map((c) => {
             let passwordEnc: string | undefined;
             const plain = passwords[c.userId];
@@ -2718,17 +3640,61 @@ async function startServer() {
               passwordEnc,
             };
           });
+          // Months the validated payload already left out (saved twice under two spellings) are gone from
+          // `incoming`. A conflict that only exists NOW means the ledger changed since the review.
+          const newConflicts = findGstAliasConflicts(state, incoming).filter((a) => a.touchedByFile);
+          if (newConflicts.length > 0) {
+            throw new BusinessRouteError(
+              409,
+              'The ledger now holds months saved twice under different spellings that were not part of the review. Nothing was imported. Re-validate the import.',
+              { code: 'GST_ALIAS_CONFLICT', state: 'not-applied', conflicts: newConflicts.length }
+            );
+          }
+          expectedGst = expectedGstTotals(state, incoming, session.policies!, receivedChoice);
+          const protectedBefore = snapshotGstProtected(state, incoming);
           report = applyGstImportToLedger(state, incoming, session.policies!, {
             newId: () => `gst-${crypto.randomUUID().slice(0, 8)}`,
+            receivedChoice,
           });
+          committedGst = actualGstTotals(state, incoming);
+          const bad = [
+            ...compareTotals(expectedGst, committedGst, {
+              fees: 'Fees',
+              interest: 'Interest',
+              tax: 'Tax',
+              billed: 'Total billed',
+              receivedPool: 'Received (company totals)',
+            }),
+            ...verifyGstProtected(protectedBefore, state, incoming, receivedChoice),
+          ];
+          if (bad.length) {
+            // Nothing is saved: throwing here aborts the ledger write.
+            throw new BusinessRouteError(
+              500,
+              'Import verification failed: the saved totals did not match the file, or saved payments would have changed. Nothing was imported.',
+              { code: 'IMPORT_VERIFICATION_FAILED', state: 'not-applied', mismatches: bad }
+            );
+          }
           return state;
-        });
-        return { saved, report, backupFile };
+        }, session.customDraft ? { customImport: { draft: session.customDraft, keptFilings } } : {});
+        return {
+          saved,
+          report,
+          backupFile,
+          totals: {
+            parsed: Object.fromEntries(payload.reconciliation.fields.map((f) => [f.key, f.parsed])),
+            expected: expectedGst,
+            committed: committedGst,
+          },
+          custom: session.customDraft && custom ? customImportResponse(custom, session.customDraft) : undefined,
+        };
       });
 
       markSessionCommitted(session.id);
       res.json({
         ledger: result.saved,
+        custom: result.custom,
+        totals: result.totals,
         report: {
           ...result.report,
           backupFile: result.backupFile,
@@ -2741,7 +3707,15 @@ async function startServer() {
       });
     } catch (err) {
       if (err instanceof BusinessRouteError) {
-        res.status(err.status).json({ error: err.message });
+        res.status(err.status).json({ ...err.payload, error: err.message });
+        return;
+      }
+      if (err instanceof CustomFieldsNotReadyError) {
+        res.status(err.status).json({
+          error: err.message,
+          state: 'not-applied',
+          detail: 'Nothing was imported: neither the ledger nor any custom field value was changed.',
+        });
         return;
       }
       next(err);
@@ -2783,119 +3757,44 @@ async function startServer() {
         res.status(400).json({ error: 'Too many clients (max 20000).' });
         return;
       }
+      const invalidPanChoice = readInvalidPanChoice(req.body?.invalidPan);
+      if (invalidPanChoice === 'bad') {
+        res.status(400).json({ error: 'invalidPan must be "placeholder" or "exclude".' });
+        return;
+      }
 
-      const cap = (v: unknown, max = 200) =>
-        String(v ?? '')
-          .trim()
-          .slice(0, max);
-
-      type Incoming = {
-        pan: string;
-        name: string;
-        phone: string;
-        otherMobiles: string;
-        nameVariants: string;
-        password?: string;
-        referenceNumber?: string;
-        remark?: string;
-        filings: Record<
-          string,
-          {
-            filingDate: string;
-            fees: number;
-            received: number;
-            paymentType: string;
-            paymentReceiveDate: string;
-          }
-        >;
-      };
-
-      const incoming: Incoming[] = [];
-      const invalidPanRows: Array<{
-        pan: string;
-        name: string;
-        reason: string;
-      }> = [];
-      const usedPans = new Set<string>();
-      const makeSynthPan = (seed: string): string => {
-        const clean = seed.toUpperCase().replace(/[^A-Z]/g, '') || 'CLIENT';
-        const letters =
-          (clean[0] || 'X') +
-          (clean[1] || 'X') +
-          (clean[2] || 'X') +
-          'P' +
-          (clean[3] || 'X');
-        let hash = 0;
-        for (let i = 0; i < seed.length; i++) {
-          hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-        }
-        let n = 0;
-        for (;;) {
-          const digits = String((hash + n) % 10000).padStart(4, '0');
-          const last = String.fromCharCode(65 + ((hash + n) % 26));
-          const candidate = `${letters}${digits}${last}`;
-          if (!usedPans.has(candidate)) {
-            usedPans.add(candidate);
-            return candidate;
-          }
-          n += 1;
-        }
-      };
-      for (const raw of clientsIn) {
-        if (!raw || typeof raw !== 'object') continue;
-        const panRaw = String((raw as Incoming).pan ?? '');
-        let pan = normalizePanInput(panRaw);
-        const name = clipField((raw as Incoming).name, 'name');
-        const phone = clipField((raw as Incoming).phone, 'phone');
-        if (!pan || !isValidPanFormat(pan) || usedPans.has(pan)) {
-          if (panRaw.trim()) {
-            invalidPanRows.push({
-              pan: panRaw.trim(),
-              name,
-              reason:
-                'PAN missing/invalid — auto-id assigned so the row is still imported.',
-            });
-          }
-          pan = makeSynthPan(`${name}|${phone}|${panRaw}|${incoming.length}`);
-        } else {
-          usedPans.add(pan);
-        }
-        const filingsIn =
-          (raw as Incoming).filings && typeof (raw as Incoming).filings === 'object'
-            ? (raw as Incoming).filings
-            : {};
-        const filings: Incoming['filings'] = {};
-        for (const [ay, f] of Object.entries(filingsIn || {})) {
-          const year = cap(ay, 32);
-          if (!year || !f || typeof f !== 'object') continue;
-          filings[year] = {
-            filingDate: cap((f as { filingDate?: string }).filingDate, 32),
-            fees: Math.max(0, Number((f as { fees?: number }).fees) || 0),
-            received: Math.max(0, Number((f as { received?: number }).received) || 0),
-            paymentType: cap((f as { paymentType?: string }).paymentType, 40),
-            paymentReceiveDate: cap(
-              (f as { paymentReceiveDate?: string }).paymentReceiveDate,
-              32
-            ),
-          };
-        }
-        const password = cap((raw as Incoming).password, 80);
-        const referenceNumber = clipField(
-          (raw as Incoming).referenceNumber,
-          'referenceNumber'
-        );
-        const remark = clipField((raw as Incoming).remark, 'remark');
-        incoming.push({
-          pan,
-          name: name || pan,
-          phone,
-          otherMobiles: clipField((raw as Incoming).otherMobiles, 'otherMobiles'),
-          nameVariants: clipField((raw as Incoming).nameVariants, 'nameVariants'),
-          password: password || undefined,
-          referenceNumber: referenceNumber || undefined,
-          remark: remark || undefined,
-          filings,
+      // Strict reading of the payload: every problem names the client, year and field.
+      // Nothing is repaired silently and nothing is written when anything is wrong.
+      const itDirectLedger = await loadBusinessLedger();
+      const prepared = prepareDirectItClients(clientsIn, {
+        invalidPan: invalidPanChoice,
+        existingPans: new Set(itDirectLedger.clients.map((c) => c.pan.toUpperCase())),
+      });
+      const incoming = prepared.incoming;
+      const invalidPanRows = prepared.invalidPans;
+      if (prepared.problems.length) {
+        res.status(422).json({
+          error: `Import rejected: ${prepared.problems.length} problem(s) found in the request. Nothing was imported.`,
+          code: 'IMPORT_INVALID_VALUES',
+          state: 'not-applied',
+          problemCount: prepared.problems.length,
+          problems: prepared.problems.slice(0, 50),
         });
+        return;
+      }
+
+      // Required custom fields: this layout carries no custom values, so a record that would be
+      // created (or already exists) without a required value blocks the import. Nothing is written.
+      const itDirectChecks = await runImportCustomChecks({
+        domain: 'it',
+        ledger: itDirectLedger,
+        draft: null,
+        rows: [],
+        targets: itImportTargets(incoming, itDirectLedger, onConflict, (c) => maskName(c.name ?? '')),
+      });
+      if (itDirectChecks?.blocked) {
+        res.status(422).json(customChecksBlockedBody(itDirectChecks, true));
+        return;
       }
 
       let backupFile = '';
@@ -2904,50 +3803,88 @@ async function startServer() {
       let filingsAdded = 0;
       let filingsUpdated = 0;
       let filingsSkipped = 0;
+      let expectedTotals: Record<string, number> = {};
+      let committedTotals: Record<string, number> = {};
+      const requestedTotals = { fees: 0, received: 0 };
+      for (const c of incoming) {
+        for (const f of Object.values(c.filings)) {
+          requestedTotals.fees += f.fees;
+          requestedTotals.received += f.received;
+        }
+      }
 
       const saved = await mutateBusinessLedger((state) => {
+        // Replace mode deletes clients that are not in the request: only after explicit confirmation.
+        if (mode === 'replace') {
+          const filePans = new Set(incoming.map((c) => c.pan.toUpperCase()));
+          assertReplaceConfirmed(
+            'replace',
+            state.clients.filter((c) => !filePans.has(c.pan.toUpperCase())),
+            'client',
+            req.body
+          );
+        }
         backupFile = maybeBackupLedgerFile();
+        const clients = incoming.map((c) => {
+          let passwordEnc: string | undefined;
+          if (c.password && !isUnsetPortalPassword(c.password)) {
+            passwordEnc = persistPasswordFields(c.password, {}, {
+              required: false,
+            }).passwordEnc;
+          }
+          return {
+            pan: c.pan,
+            name: c.name,
+            phone: c.phone,
+            otherMobiles: c.otherMobiles,
+            nameVariants: c.nameVariants,
+            referenceNumber: c.referenceNumber,
+            remark: c.remark,
+            passwordEnc,
+            filings: Object.fromEntries(
+              Object.entries(c.filings).map(([ay, f]) => [
+                ay,
+                {
+                  assessmentYear: ay,
+                  filingDate: f.filingDate,
+                  fees: f.fees,
+                  received: f.received,
+                  outstanding: null,
+                  paymentType: f.paymentType,
+                  paymentReceiveDate: f.paymentReceiveDate,
+                  ...(f.mobile ? { mobile: f.mobile } : {}),
+                  ...(f.reference ? { reference: f.reference } : {}),
+                  ...(f.companyName ? { companyName: f.companyName } : {}),
+                  ...(f.blankFields ? { blankFields: f.blankFields } : {}),
+                  ...(f.updateOnly ? { updateOnly: true } : {}),
+                  sourceRow: 0,
+                },
+              ])
+            ),
+          };
+        });
+        // Same post-save proof as the session import: what these filings MUST add up to, computed from
+        // the ledger as it is now, against what the ledger holds after the change. A difference aborts
+        // the ledger write, so nothing is saved.
+        expectedTotals = expectedItTotals(state, clients, { mode, onConflict });
         const report = applyItImportToLedger(
           state,
-          incoming.map((c) => {
-            let passwordEnc: string | undefined;
-            if (c.password && !isUnsetPortalPassword(c.password)) {
-              passwordEnc = persistPasswordFields(c.password, {}, {
-                required: false,
-              }).passwordEnc;
-            }
-            return {
-              pan: c.pan,
-              name: c.name,
-              phone: c.phone,
-              otherMobiles: c.otherMobiles,
-              nameVariants: c.nameVariants,
-              referenceNumber: c.referenceNumber,
-              remark: c.remark,
-              passwordEnc,
-              filings: Object.fromEntries(
-                Object.entries(c.filings).map(([ay, f]) => [
-                  ay,
-                  {
-                    assessmentYear: ay,
-                    filingDate: f.filingDate,
-                    fees: f.fees,
-                    received: f.received,
-                    outstanding: null,
-                    paymentType: f.paymentType,
-                    paymentReceiveDate: f.paymentReceiveDate,
-                    sourceRow: 0,
-                  },
-                ])
-              ),
-            };
-          }),
+          clients,
           { mode, onConflict },
           {
             newId: () => `cli-${crypto.randomUUID().slice(0, 8)}`,
             seedYears,
           }
         );
+        committedTotals = actualItTotals(state, clients);
+        const bad = compareTotals(expectedTotals, committedTotals, { fees: 'Fees', received: 'Received' });
+        if (bad.length) {
+          throw new BusinessRouteError(
+            500,
+            'Import verification failed: the saved totals did not match the request. Nothing was imported.',
+            { code: 'IMPORT_VERIFICATION_FAILED', state: 'not-applied', mismatches: bad }
+          );
+        }
         clientsCreated = report.clientsCreated;
         clientsUpdated = report.clientsUpdated;
         filingsAdded = report.filingsAdded;
@@ -2955,8 +3892,15 @@ async function startServer() {
         filingsSkipped = report.filingsSkipped;
         return state;
       });
+      const excluded = invalidPanRows.filter((r) => r.action === 'excluded').length;
+      const placeholders = invalidPanRows.filter((r) => r.action === 'placeholder-assigned').length;
       res.json({
         ledger: saved,
+        totals: {
+          requested: { fees: Math.round(requestedTotals.fees * 100) / 100, received: Math.round(requestedTotals.received * 100) / 100 },
+          expected: expectedTotals,
+          committed: committedTotals,
+        },
         report: {
           clientsCreated,
           clientsUpdated,
@@ -2965,12 +3909,29 @@ async function startServer() {
           filingsSkipped,
           backupFile,
           invalidPanCount: invalidPanRows.length,
-          invalidPanRows,
+          invalidPanRows: invalidPanRows.map((r) => ({
+            row: r.row,
+            pan: r.pan,
+            name: r.name,
+            action: r.action,
+            ...(r.assignedPan ? { assignedPan: r.assignedPan } : {}),
+            amounts: r.amounts,
+            reason:
+              r.action === 'excluded'
+                ? 'PAN missing/invalid — record NOT imported.'
+                : 'PAN missing/invalid — imported under a generated placeholder id; correct the PAN afterwards.',
+          })),
           note:
-            'Invalid PAN rows were skipped and reported. Existing ledger clients were not deleted or rewritten solely due to format failures.',
+            invalidPanRows.length === 0
+              ? 'IT import committed.'
+              : `Records with a missing or invalid PAN: ${excluded} left out, ${placeholders} imported under a generated placeholder id (see invalidPanRows). Existing ledger clients were not deleted or rewritten because of PAN format.`,
         },
       });
     } catch (err) {
+      if (err instanceof BusinessRouteError) {
+        res.status(err.status).json({ ...err.payload, error: err.message });
+        return;
+      }
       console.error('IT import failed', err);
       res.status(500).json({
         error: err instanceof Error ? err.message : 'Import failed.',
@@ -2994,70 +3955,41 @@ async function startServer() {
         res.status(400).json({ error: 'Too many companies (max 20000).' });
         return;
       }
+      const rcv = req.body?.gstSavedReceived;
+      if (rcv !== undefined && rcv !== null && rcv !== '' && rcv !== 'keep' && rcv !== 'file') {
+        res.status(400).json({ error: 'gstSavedReceived must be "keep" or "file".' });
+        return;
+      }
+      // What to do when a saved legacy Received total differs from a positive figure in the request.
+      // Never replaced unless the caller says so.
+      const receivedChoice: 'keep' | 'file' = rcv === 'file' ? 'file' : 'keep';
 
-      const cap = (v: unknown, max = 200) =>
-        String(v ?? '')
-          .trim()
-          .slice(0, max);
-
-      type IncomingGst = {
-        userId: string;
-        companyName: string;
-        password: string;
-        phone: string;
-        referenceNumber: string;
-        remark: string;
-        totalReceived: number;
-        filings: Record<
-          string,
-          {
-            fees: number;
-            interest: number;
-            tax: number;
-            total: number;
-          }
-        >;
-      };
-
-      const incoming: IncomingGst[] = [];
-      for (const raw of companiesIn) {
-        if (!raw || typeof raw !== 'object') continue;
-        const userId = cap((raw as IncomingGst).userId, 80);
-        if (!userId) continue;
-        const filingsIn =
-          (raw as IncomingGst).filings &&
-          typeof (raw as IncomingGst).filings === 'object'
-            ? (raw as IncomingGst).filings
-            : {};
-        const filings: IncomingGst['filings'] = {};
-        for (const [month, f] of Object.entries(filingsIn || {})) {
-          const m = cap(month, 32);
-          if (!m || !f || typeof f !== 'object') continue;
-          const fees = Math.max(0, Number((f as { fees?: number }).fees) || 0);
-          const interest = Math.max(
-            0,
-            Number((f as { interest?: number }).interest) || 0
-          );
-          const tax = Math.max(0, Number((f as { tax?: number }).tax) || 0);
-          const total = Math.max(
-            0,
-            Number((f as { total?: number }).total) || fees + interest + tax
-          );
-          filings[m] = { fees, interest, tax, total };
-        }
-        incoming.push({
-          userId,
-          companyName: cap((raw as IncomingGst).companyName) || userId,
-          password: cap((raw as IncomingGst).password, 80),
-          phone: cap((raw as IncomingGst).phone, 40),
-          referenceNumber: cap((raw as IncomingGst).referenceNumber),
-          remark: cap((raw as IncomingGst).remark),
-          totalReceived: Math.max(
-            0,
-            Number((raw as IncomingGst).totalReceived) || 0
-          ),
-          filings,
+      // Strict reading of the payload: every problem names the company, month and field.
+      const prepared = prepareDirectGstCompanies(companiesIn);
+      const incoming = prepared.incoming;
+      if (prepared.problems.length) {
+        res.status(422).json({
+          error: `Import rejected: ${prepared.problems.length} problem(s) found in the request. Nothing was imported.`,
+          code: 'IMPORT_INVALID_VALUES',
+          state: 'not-applied',
+          problemCount: prepared.problems.length,
+          problems: prepared.problems.slice(0, 50),
         });
+        return;
+      }
+
+      // Required custom fields (see the IT route): nothing is written when a record would lack one.
+      const gstDirectLedger = await loadBusinessLedger();
+      const gstDirectChecks = await runImportCustomChecks({
+        domain: 'gst',
+        ledger: gstDirectLedger,
+        draft: null,
+        rows: [],
+        targets: gstImportTargets(incoming, gstDirectLedger, onConflict, (c) => maskName(c.companyName ?? '')),
+      });
+      if (gstDirectChecks?.blocked) {
+        res.status(422).json(customChecksBlockedBody(gstDirectChecks, true));
+        return;
       }
 
       let backupFile = '';
@@ -3066,52 +3998,129 @@ async function startServer() {
       let filingsAdded = 0;
       let filingsUpdated = 0;
       let filingsSkipped = 0;
+      let monthKeysNormalised = 0;
+      let receivedNotApplied = 0;
+      let aliasConflictsSkipped = 0;
+      let expectedTotals: Record<string, number> = {};
+      let committedTotals: Record<string, number> = {};
 
       const saved = await mutateBusinessLedger((state) => {
+        // Replace mode deletes companies that are not in the request: only after explicit confirmation.
+        if (mode === 'replace') {
+          const fileUsers = new Set(incoming.map((c) => c.userId.toLowerCase()));
+          assertReplaceConfirmed(
+            'replace',
+            state.gstClients.filter((c) => !fileUsers.has(c.userId.toLowerCase())),
+            'company',
+            req.body
+          );
+        }
+        // A company that already holds one month under two spellings has two separate entries for it.
+        // They are never merged or picked between: the caller must explicitly agree to leave those
+        // months out (the saved entries stay exactly as they are).
+        const conflicts = findGstAliasConflicts(state, incoming).filter((a) => a.touchedByFile);
+        if (conflicts.length > 0 && req.body?.skipAliasConflicts !== true) {
+          throw new BusinessRouteError(
+            409,
+            `${conflicts.length} month(s) are already saved twice under different spellings in the ledger, so the request cannot be applied to them safely. ` +
+              'Nothing was imported. Fix the ledger, or repeat the request with "skipAliasConflicts": true to import everything except those months.',
+            {
+              code: 'GST_ALIAS_CONFLICT',
+              state: 'not-applied',
+              conflicts: conflicts.slice(0, 50).map((a) => ({
+                userId: a.userId,
+                month: a.month,
+                savedAs: a.keys,
+              })),
+            }
+          );
+        }
         backupFile = maybeBackupLedgerFile();
-        const prepared = incoming.map((inc) => {
-          let passwordEnc: string | undefined;
-          if (inc.password && !isUnsetPortalPassword(inc.password)) {
-            passwordEnc = persistPasswordFields(inc.password, {}, {
-              required: false,
-            }).passwordEnc;
-          }
-          return {
-            userId: inc.userId,
-            companyName: inc.companyName,
-            phone: inc.phone,
-            referenceNumber: inc.referenceNumber,
-            remark: inc.remark,
-            totalReceived: inc.totalReceived,
-            filings: inc.filings,
-            passwordEnc,
-          };
-        });
+        const prepared2 = withoutConflictedMonths(
+          incoming.map((inc) => {
+            let passwordEnc: string | undefined;
+            if (inc.password && !isUnsetPortalPassword(inc.password)) {
+              passwordEnc = persistPasswordFields(inc.password, {}, {
+                required: false,
+              }).passwordEnc;
+            }
+            return {
+              userId: inc.userId,
+              companyName: inc.companyName,
+              phone: inc.phone,
+              referenceNumber: inc.referenceNumber,
+              remark: inc.remark,
+              totalReceived: inc.totalReceived,
+              filings: inc.filings,
+              passwordEnc,
+            };
+          }),
+          conflicts
+        );
+        aliasConflictsSkipped = conflicts.length;
+        const policies = { mode, onConflict } as const;
+        expectedTotals = expectedGstTotals(state, prepared2, policies, receivedChoice);
+        const protectedBefore = snapshotGstProtected(state, prepared2);
         const report = applyGstImportToLedger(
           state,
-          prepared,
-          { mode, onConflict },
-          { newId: () => `gst-${crypto.randomUUID().slice(0, 8)}` }
+          prepared2,
+          policies,
+          { newId: () => `gst-${crypto.randomUUID().slice(0, 8)}`, receivedChoice }
         );
+        committedTotals = actualGstTotals(state, prepared2);
+        const bad = [
+          ...compareTotals(expectedTotals, committedTotals, {
+            fees: 'Fees',
+            interest: 'Interest',
+            tax: 'Tax',
+            billed: 'Total billed',
+            receivedPool: 'Received (company totals)',
+          }),
+          ...verifyGstProtected(protectedBefore, state, prepared2, receivedChoice),
+        ];
+        if (bad.length) {
+          throw new BusinessRouteError(
+            500,
+            'Import verification failed: the saved totals did not match the request, or saved payments would have changed. Nothing was imported.',
+            { code: 'IMPORT_VERIFICATION_FAILED', state: 'not-applied', mismatches: bad }
+          );
+        }
         clientsCreated = report.clientsCreated;
         clientsUpdated = report.clientsUpdated;
         filingsAdded = report.filingsAdded;
         filingsUpdated = report.filingsUpdated;
         filingsSkipped = report.filingsSkipped;
+        monthKeysNormalised = report.monthKeysNormalised ?? 0;
+        receivedNotApplied = report.receivedNotApplied ?? 0;
         return state;
       });
       res.json({
         ledger: saved,
+        totals: { expected: expectedTotals, committed: committedTotals },
         report: {
           clientsCreated,
           clientsUpdated,
           filingsAdded,
           filingsUpdated,
           filingsSkipped,
+          monthKeysNormalised,
+          receivedNotApplied,
+          aliasConflictsSkipped,
           backupFile,
+          ...(receivedNotApplied
+            ? {
+                note:
+                  `${receivedNotApplied} company(ies): the request's Received figure was NOT applied ` +
+                  '(payment-accounting companies keep their payment lines; a different saved total is kept unless "gstSavedReceived": "file" is sent).',
+              }
+            : {}),
         },
       });
     } catch (err) {
+      if (err instanceof BusinessRouteError) {
+        res.status(err.status).json({ ...err.payload, error: err.message });
+        return;
+      }
       console.error('GST import failed', err);
       res.status(500).json({
         error: err instanceof Error ? err.message : 'Import failed.',
@@ -3712,6 +4721,13 @@ async function startServer() {
         });
         return;
       }
+      if (err instanceof CustomFieldError) {
+        if (err instanceof CustomFieldsNotReadyError && err.retryable) {
+          res.setHeader('Retry-After', '5');
+        }
+        res.status(err.status).json({ error: err.message, code: err.code });
+        return;
+      }
       const message =
         err instanceof Error ? err.message : 'Internal server error.';
       console.error('[api]', message);
@@ -3723,6 +4739,23 @@ async function startServer() {
     console.warn(
       `[security] HOST=${HOST} binds all interfaces. Use only behind a hardened reverse proxy for hosted deployment. Local UAT should use HOST=127.0.0.1.`
     );
+  }
+
+  // Custom fields: finish any interrupted paired restore BEFORE accepting traffic,
+  // then run journal recovery + reconciliation (JSON: before listen; PostgreSQL:
+  // in the background, with removals gated until ready).
+  const cfRuntime = getCustomFieldsRuntime();
+  if (BUSINESS_DATA_BACKEND.kind !== 'postgres') {
+    const rec = await recoverRestoreJournal(restorePathsFor(DATA_DIR, DATA_FILE));
+    if (rec.status === 'failed') {
+      cfRuntime.failHard('restore-recovery-failed');
+      console.error(`[custom-fields] interrupted restore could not be completed: ${rec.reason}`);
+    } else if (rec.status === 'completed') {
+      console.warn(`[custom-fields] completed interrupted restore ${rec.restoreId}`);
+    }
+    await cfRuntime.start();
+  } else {
+    void cfRuntime.start();
   }
 
   app.listen(PORT, HOST, () => {

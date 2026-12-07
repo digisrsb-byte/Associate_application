@@ -26,6 +26,13 @@ import {
   MODAL_REMARK_INPUT_CLASS,
   MODAL_TEXT_INPUT_CLASS,
 } from './shared/formStyles.ts';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
+import {
+  CustomFieldsFormSection,
+  useCustomFieldsForm,
+} from './customFields/CustomFieldsFormSection.tsx';
+import { CustomFieldsDetails } from './customFields/CustomFieldsDetails.tsx';
+import type { CustomSaveRequest } from '../customFields/clientHelpers.ts';
 
 export type ItDrawerMode = 'edit' | 'history';
 
@@ -42,6 +49,7 @@ interface ClientEditDrawerProps {
     otherMobiles: string;
     referenceNumber: string;
     remark: string;
+    customSaves?: CustomSaveRequest[];
   }) => Promise<void>;
   onEditFiling?: (client: ClientRecord, year: string, filing: FilingRecord) => void;
   onStartFilling?: (client: ClientRecord) => void | Promise<void>;
@@ -121,6 +129,13 @@ export function ClientEditDrawer({
     [client]
   );
 
+  const customFields = useCustomFields();
+  const cfClient = useCustomFieldsForm(
+    'it_client',
+    client && mode ? `${client.id}|${mode}` : '',
+    client ? customFields.valuesFor('it_client', client.id) : undefined
+  );
+
   if (!open || !client || !mode) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -160,6 +175,12 @@ export function ClientEditDrawer({
       return;
     }
 
+    const customPayload = cfClient.validate();
+    if (!customPayload) {
+      setError('Please correct the highlighted custom fields.');
+      return;
+    }
+
     setSaving(true);
     setError(null);
     try {
@@ -172,6 +193,7 @@ export function ClientEditDrawer({
         otherMobiles: otherMobiles.trim(),
         referenceNumber: referenceNumber.trim(),
         remark: remark.trim(),
+        customSaves: [{ entityType: 'it_client', values: customPayload.values }],
       });
       onClose();
     } catch (err) {
@@ -275,8 +297,16 @@ export function ClientEditDrawer({
               />
             </section>
 
+            <CustomFieldsFormSection
+              controller={cfClient}
+              idPrefix={`${uid}-cf-client`}
+              title="Client custom fields"
+              note="Stay with this client across all assessment years. Filing-level fields are edited per year."
+              disabled={saving}
+            />
+
             {error && (
-              <p className="text-xs font-semibold text-[var(--danger)] bg-[var(--danger-15)] border border-[var(--danger)] rounded-xl px-3 py-2">
+              <p className="text-xs font-semibold text-[var(--danger-text)] bg-[var(--danger-15)] border border-[var(--danger)] rounded-xl px-3 py-2">
                 {error}
               </p>
             )}
@@ -356,6 +386,14 @@ export function ClientEditDrawer({
               <DetailRow label="Remark" value={client.remark || '—'} />
             </section>
 
+            <CustomFieldsDetails
+              entityType="it_client"
+              parentKey={client.id}
+              title="Client custom fields"
+              showArchived
+              className="rounded-2xl border border-[var(--line)] bg-[var(--card)] px-4 py-3.5"
+            />
+
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded-xl border border-[var(--line)] bg-[var(--frost-100)] px-3 py-2.5">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
@@ -387,7 +425,7 @@ export function ClientEditDrawer({
               <button
                 type="button"
                 onClick={() => void onStartFilling(client)}
-                className={`w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--blue-500)] text-sm font-bold text-white hover:bg-[var(--navy-700)] cursor-pointer shadow-sm ${FOCUS_RING}`}
+                className={`w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--blue-500)] text-sm font-bold text-white hover:bg-[var(--primary-hover)] cursor-pointer shadow-sm ${FOCUS_RING}`}
               >
                 <FilePenLine className="w-4 h-4" />
                 Filling — next assessment year
@@ -467,7 +505,7 @@ export function ClientEditDrawer({
                             label="Rference"
                             value={
                               <span className="font-mono">
-                                {filing.reference || '—'}
+                                {filing.reference || client.referenceNumber || '—'}
                               </span>
                             }
                           />
@@ -476,6 +514,14 @@ export function ClientEditDrawer({
                             value={filing.companyName || '—'}
                           />
                         </div>
+                        <CustomFieldsDetails
+                          entityType="it_filing"
+                          parentKey={client.id}
+                          periodLabel={year}
+                          title={`Custom fields · ${year}`}
+                          showArchived
+                          className="mt-2.5 pt-2.5 border-t border-[var(--line)]/70"
+                        />
                         {onEditFiling ? (
                           <button
                             type="button"
@@ -507,7 +553,7 @@ export function ClientEditDrawer({
             <button
               type="button"
               onClick={onClose}
-              className={`px-4 py-2 text-xs font-semibold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl cursor-pointer ${FOCUS_RING}`}
+              className={`px-4 py-2 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl cursor-pointer ${FOCUS_RING}`}
             >
               Close
             </button>

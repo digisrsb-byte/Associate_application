@@ -29,7 +29,7 @@ export function ToastBanner({ toast, onClose }: ToastBannerProps) {
             className={`flex items-start gap-3 rounded-2xl border px-4 py-3 shadow-card ${
               isSuccess
                 ? 'bg-[var(--card)] border-[var(--success)] text-[var(--success)]'
-                : 'bg-[var(--card)] border-[var(--danger)] text-[var(--danger)]'
+                : 'bg-[var(--card)] border-[var(--danger)] text-[var(--danger-text)]'
             }`}
           >
             <span

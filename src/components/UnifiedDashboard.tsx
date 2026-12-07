@@ -73,7 +73,7 @@ export function UnifiedDashboardHero({
           <button
             type="button"
             onClick={onAddClient}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl transition-colors shadow-sm cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Client</span>
@@ -81,7 +81,7 @@ export function UnifiedDashboardHero({
           <button
             type="button"
             onClick={onAddCompany}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl transition-colors shadow-sm cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add GST Company</span>

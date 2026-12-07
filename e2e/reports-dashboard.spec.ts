@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginAsE2eAdmin } from './helpers/auth';
+import { expectDashboardShell, loginAsE2eAdmin } from './helpers/auth';
 import { createGstCompanyViaUi, createItClientViaUi, goItAllData } from './helpers/clients';
 import { goItClientSummary } from './helpers/filters';
 import {
@@ -93,10 +93,10 @@ test.describe('Stage 4D — dashboard and report calculations', () => {
     expect(clientTotals.totalBilled).toBe(8000);
     expect(clientTotals.outstandingTotal).toBe(expectItBalance(5000, 2000));
 
-    // Dashboard shell — money picture is combined IT+GST across the whole ledger (shared e2e DB),
+    // Dashboard shell — the Business Overview totals are combined IT+GST across the whole ledger (shared e2e DB),
     // so do not assert an isolated IT-only ₹6,000 here. Ledger math above remains the source of truth.
     await page.getByRole('button', { name: /DASHBOARD/i }).click();
-    await expect(page.getByText(/money picture/i)).toBeVisible();
+    await expectDashboardShell(page);
     await expect(page.getByText(/₹/).first()).toBeVisible();
 
     // All-data row outstanding for client 1

@@ -1,4 +1,9 @@
 /**
+ * DEPRECATED — NOT reachable from the import UI. It defaults a missing year to AY 2024-25
+ * and sums unmapped cells, both of which can hide financial loss. The review pipeline
+ * (src/import/itMappedParse.ts + reconcile.ts) is the only supported route; it rejects and
+ * reports such rows instead. Kept only because existing unit tests import it.
+ *
  * Ultra-permissive IT spreadsheet parse: no required columns.
  * Any non-empty row becomes a client; year-like headers become filings;
  * missing PAN/year get safe defaults so data still shows in the app.
@@ -6,6 +11,7 @@
 import type ExcelJS from 'exceljs';
 import {
   cellText,
+  isBlankAmountCell,
   normalizeAy,
   parseAmount,
   unwrapCell,
@@ -16,7 +22,7 @@ import {
   normalizePanInput,
 } from '../utils/fieldValidation.ts';
 import type { WideImportClient } from './parseWideYearSheet.ts';
-import { parseWideYearWorkbook } from './parseWideYearSheet.ts';
+import { parseWideYearWorkbook, wideYearFiling } from './parseWideYearSheet.ts';
 
 const DEFAULT_AY = 'AY 2024-25';
 
@@ -59,10 +65,6 @@ function resolvePan(raw: string, seed: string, used: Set<string>): string {
     return pan;
   }
   return uniquePan(seed || raw || 'ROW', used);
-}
-
-function cellAmt(row: ExcelJS.Row, col: number): number {
-  return parseAmount(unwrapCell(row.getCell(col).value));
 }
 
 function detectCols(headings: string[]) {
@@ -246,16 +248,11 @@ function parseSheetPermissive(
 
     if (cols.yearCols.length) {
       for (const y of cols.yearCols) {
-        const fees = cellAmt(row, y.feesCol);
-        const received = y.receivedCol ? cellAmt(row, y.receivedCol) : 0;
-        if (fees <= 0 && received <= 0) continue;
-        filings[y.ay] = {
-          filingDate: '',
-          fees: fees > 0 ? fees : received,
-          received,
-          paymentType: '',
-          paymentReceiveDate: '',
-        };
+        const filing = wideYearFiling(
+          unwrapCell(row.getCell(y.feesCol).value),
+          y.receivedCol ? unwrapCell(row.getCell(y.receivedCol).value) : ''
+        );
+        if (filing) filings[y.ay] = filing;
       }
     } else {
       const ayRaw = cols.ayCol
@@ -263,12 +260,22 @@ function parseSheetPermissive(
         : '';
       // Prefer row AY, else sheet name (e.g. tab "2023-24"), else fixed default.
       const ay = normalizeAy(ayRaw) || defaultAy;
-      const fees = cols.feesCol ? cellAmt(row, cols.feesCol) : 0;
-      const received = cols.receivedCol ? cellAmt(row, cols.receivedCol) : 0;
+      const feesRaw = cols.feesCol
+        ? unwrapCell(row.getCell(cols.feesCol).value)
+        : '';
+      const receivedRaw = cols.receivedCol
+        ? unwrapCell(row.getCell(cols.receivedCol).value)
+        : '';
+      const fees = parseAmount(feesRaw);
+      const received = parseAmount(receivedRaw);
       // If no amount columns, still create a zero filing so the client appears
       const hasMoneyCols = cols.feesCol != null || cols.receivedCol != null;
       if (hasMoneyCols || ayRaw || name || panRaw || phone) {
         filings[ay] = {
+          blankFields: [
+            ...(isBlankAmountCell(feesRaw) ? (['fees'] as const) : []),
+            ...(isBlankAmountCell(receivedRaw) ? (['received'] as const) : []),
+          ],
           filingDate: cols.filingDateCol
             ? cellText(row.getCell(cols.filingDateCol).value)
             : '',
@@ -285,7 +292,7 @@ function parseSheetPermissive(
     }
 
     // Extra numeric cells not mapped → stash under sheet/default year as fees sum
-    if (!Object.keys(filings).length) {
+    if (!Object.values(filings).some((f) => !f.updateOnly)) {
       let extra = 0;
       row.eachCell({ includeEmpty: false }, (c, colNumber) => {
         if (
@@ -301,13 +308,22 @@ function parseSheetPermissive(
         }
         extra += parseAmount(unwrapCell(c.value));
       });
-      filings[defaultAy] = {
-        filingDate: '',
-        fees: extra,
-        received: 0,
-        paymentType: '',
-        paymentReceiveDate: '',
-      };
+      if (!filings[defaultAy]) {
+        filings[defaultAy] = {
+          filingDate: '',
+          fees: extra,
+          received: 0,
+          paymentType: '',
+          paymentReceiveDate: '',
+        };
+      }
+    }
+
+    if (companyName || referenceNumber) {
+      for (const f of Object.values(filings)) {
+        if (companyName) f.companyName = companyName;
+        if (referenceNumber) f.reference = referenceNumber;
+      }
     }
 
     clients.push({

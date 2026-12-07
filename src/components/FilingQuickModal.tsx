@@ -2,10 +2,21 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { ClientRecord, FilingRecord } from '../types/ledger.ts';
 import { PAYMENT_TYPES } from '../types/ledger.ts';
-import { computeBalance, formatPlainNumber } from '../utils/ledgerUtils.ts';
+import {
+  computeBalance,
+  formatPlainNumber,
+  latestFilingCompanyName,
+} from '../utils/ledgerUtils.ts';
+import { FIELD_LIMITS } from '../utils/fieldValidation.ts';
 import { LimeSelect } from './LimeSelect.tsx';
 import { ConfirmDangerButton } from './mobile/ConfirmDangerButton.tsx';
 import type { ItQuickEditFocus } from '../types/itUi.ts';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
+import {
+  CustomFieldsFormSection,
+  useCustomFieldsForm,
+} from './customFields/CustomFieldsFormSection.tsx';
+import { CustomFieldsDetails } from './customFields/CustomFieldsDetails.tsx';
 
 interface FilingQuickModalProps {
   target: {
@@ -15,7 +26,11 @@ interface FilingQuickModalProps {
     focus?: ItQuickEditFocus;
   } | null;
   onClose: () => void;
-  onSave: (clientId: string, filing: FilingRecord) => Promise<void>;
+  onSave: (
+    clientId: string,
+    filing: FilingRecord,
+    customValues?: Record<string, unknown>
+  ) => Promise<void>;
   onDelete: (clientId: string, year: string) => Promise<void>;
 }
 
@@ -32,6 +47,13 @@ export function FilingQuickModal({
   onDelete,
 }: FilingQuickModalProps) {
   const uid = useId();
+  const customFields = useCustomFields();
+  // Filing-level custom fields belong to THIS assessment year only.
+  const cfForm = useCustomFieldsForm(
+    'it_filing',
+    target ? `${target.client.id}|${target.year}` : '',
+    target ? customFields.valuesFor('it_filing', target.client.id, target.year) : undefined
+  );
   const feesInputRef = useRef<HTMLInputElement>(null);
   const receivedInputRef = useRef<HTMLInputElement>(null);
   const [filingDate, setFilingDate] = useState('');
@@ -41,6 +63,7 @@ export function FilingQuickModal({
   const [paymentType, setPaymentType] = useState('GPay');
   const [paymentReceiveDate, setPaymentReceiveDate] = useState('');
   const [reference, setReference] = useState('');
+  const [companyName, setCompanyName] = useState('');
   const [showMore, setShowMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,8 +71,13 @@ export function FilingQuickModal({
   useEffect(() => {
     if (!target) return;
     setError(null);
-    setShowMore(false);
     const f = target.existing;
+    // Saved company name stays visible when reopening; a new year starts from
+    // the client's latest saved company name.
+    const initialCompany =
+      f?.companyName || latestFilingCompanyName(target.client, target.year);
+    setShowMore(Boolean(initialCompany));
+    setCompanyName(initialCompany);
     if (f) {
       setFilingDate(f.filingDate || '');
       setMobile(f.mobile || target.client.phone || '');
@@ -90,21 +118,30 @@ export function FilingQuickModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const customPayload = cfForm.validate();
+    if (!customPayload) {
+      setError('Please correct the highlighted custom fields.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      await onSave(target.client.id, {
-        assessmentYear: target.year,
-        filingDate: filingDate.trim(),
-        fees: numFees,
-        received: numReceived,
-        balance,
-        paymentType: paymentType.trim(),
-        paymentReceiveDate: paymentReceiveDate.trim(),
-        mobile: mobile.trim() || undefined,
-        reference: reference.trim() || undefined,
-        companyName: target.existing?.companyName || undefined,
-      });
+      await onSave(
+        target.client.id,
+        {
+          assessmentYear: target.year,
+          filingDate: filingDate.trim(),
+          fees: numFees,
+          received: numReceived,
+          balance,
+          paymentType: paymentType.trim(),
+          paymentReceiveDate: paymentReceiveDate.trim(),
+          mobile: mobile.trim() || undefined,
+          reference: reference.trim() || undefined,
+          companyName: companyName.trim() || undefined,
+        },
+        customPayload.values
+      );
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save.');
@@ -156,7 +193,7 @@ export function FilingQuickModal({
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           <div className="p-5 space-y-4 overflow-y-auto flex-1 overscroll-contain">
             {error && (
-              <div className="px-3 py-2 text-xs text-red-800 bg-[var(--danger-15)] border border-red-200 rounded-lg">
+              <div className="px-3 py-2 text-xs text-[var(--error-text)] bg-[var(--danger-15)] border border-[var(--error-text)]/25 rounded-lg">
                 {error}
               </div>
             )}
@@ -181,6 +218,11 @@ export function FilingQuickModal({
               <p className="text-xs font-mono text-[var(--ink)]">
                 Assessment Year: {target.year}
               </p>
+              <CustomFieldsDetails
+                entityType="it_client"
+                parentKey={target.client.id}
+                title="Client custom fields"
+              />
             </section>
 
             <section className="space-y-3" aria-labelledby={`${uid}-year-heading`}>
@@ -295,7 +337,7 @@ export function FilingQuickModal({
               >
                 {showMore
                   ? 'Hide extra fields'
-                  : 'More fields (Filing da, Mob No, Rferenc)'}
+                  : 'More fields (Filing da, Mob No, Rferenc, Company Name)'}
               </button>
 
               {showMore ? (
@@ -345,9 +387,33 @@ export function FilingQuickModal({
                       className={fieldClass}
                     />
                   </div>
+                  <div className="sm:col-span-3">
+                    <label
+                      htmlFor={`${uid}-company-name`}
+                      className="block text-xs font-medium text-[var(--ink)] mb-1"
+                    >
+                      Company Name
+                    </label>
+                    <input
+                      id={`${uid}-company-name`}
+                      type="text"
+                      value={companyName}
+                      maxLength={FIELD_LIMITS.remark}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="Company Name"
+                      className={fieldClass}
+                    />
+                  </div>
                 </div>
               ) : null}
             </section>
+
+            <CustomFieldsFormSection
+              controller={cfForm}
+              idPrefix={`${uid}-cf`}
+              note={`Saved for ${target.year} only — other years keep their own values.`}
+              disabled={saving}
+            />
           </div>
 
           <div className="px-5 py-4 border-t border-[var(--line)] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0 bg-[var(--card)]">
@@ -373,7 +439,7 @@ export function FilingQuickModal({
               <button
                 type="submit"
                 disabled={saving}
-                className="flex-1 sm:flex-none min-h-11 px-5 py-2 text-sm sm:text-xs font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl cursor-pointer disabled:opacity-60"
+                className="flex-1 sm:flex-none min-h-11 px-5 py-2 text-sm sm:text-xs font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl cursor-pointer disabled:opacity-60"
               >
                 {saving ? 'Saving...' : 'Save filling'}
               </button>

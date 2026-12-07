@@ -132,7 +132,7 @@ export function MultiSeriesLineChart({
                 className="fill-[var(--muted)]"
                 style={{
                   fontSize: labelFontSize,
-                  fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+                  fontFamily: "'Inter', system-ui, sans-serif",
                   fontWeight: isSelected ? 700 : 500,
                 }}
               >

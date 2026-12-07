@@ -57,7 +57,7 @@ export function DashboardHeroBanner({
         <button
           type="button"
           onClick={onAddClient}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl transition-colors shadow-sm cursor-pointer whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Add Client</span>
@@ -88,10 +88,10 @@ function shortAyLabel(ay: string): string {
 }
 
 const BUCKET_ACCENTS = [
-  'bg-[var(--navy-900)] text-white',
+  'bg-[var(--primary)] text-white',
   'bg-[var(--ice)] text-[var(--ink)]',
   'bg-[var(--frost-100)] text-[var(--blue-500)]',
-  'bg-[var(--navy-900)] text-white',
+  'bg-[var(--primary)] text-white',
 ];
 
 export function YearSummaryView({
@@ -207,7 +207,7 @@ export function YearSummaryView({
               legend={[
                 {
                   swatchClass:
-                    'bg-[var(--navy-900)] border border-[var(--navy-900)]/20',
+                    'bg-[var(--primary)] border border-[var(--primary)]/20',
                   label: 'Received',
                   valueNode: (
                     <span className="font-mono font-semibold text-[var(--success)] tabular-nums">
@@ -225,7 +225,7 @@ export function YearSummaryView({
                   ),
                 },
                 {
-                  swatchClass: 'bg-[var(--navy-900)]',
+                  swatchClass: 'bg-[var(--primary)]',
                   label: 'Collection',
                   valueNode: (
                     <span className="font-mono font-semibold text-[var(--ink)] tabular-nums">
@@ -268,7 +268,7 @@ export function YearSummaryView({
                     stroke: 'var(--ink)',
                     strokeWidth: 2,
                     circleFill: (sel) =>
-                      sel ? 'var(--navy-900)' : 'var(--card)',
+                      sel ? 'var(--primary)' : 'var(--card)',
                     circleStrokeWidth: 1.5,
                   },
                 ]}
@@ -286,7 +286,7 @@ export function YearSummaryView({
                     onClick={() => setSelectedYear(null)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                       selectedYear === null
-                        ? 'bg-[var(--navy-900)] text-white'
+                        ? 'bg-[var(--primary)] text-white'
                         : 'bg-[var(--frost-100)] text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                   >
@@ -299,7 +299,7 @@ export function YearSummaryView({
                       onClick={() => setSelectedYear(row.year)}
                       className={`px-2 py-1 rounded-lg font-mono text-[11px] font-medium transition-colors cursor-pointer ${
                         selectedYear === row.year
-                          ? 'bg-[var(--navy-900)] text-white'
+                          ? 'bg-[var(--primary)] text-white'
                           : 'bg-[var(--frost-100)] text-[var(--muted)] hover:text-[var(--ink)]'
                       }`}
                     >
@@ -426,7 +426,7 @@ export function YearSummaryView({
 
             <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--muted)]">
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[var(--navy-900)] border border-[var(--navy-900)]/20 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)] border border-[var(--primary)]/20 shrink-0" />
                 <span>Received: {receivedSharePct.toFixed(0)}%</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -434,7 +434,7 @@ export function YearSummaryView({
                 <span>Due: {outstandingSharePct.toFixed(0)}%</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[var(--navy-900)] shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)] shrink-0" />
                 <span>Clients: {summary.totalUniqueClients}</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -446,7 +446,7 @@ export function YearSummaryView({
             <div className="h-4 w-full rounded-full bg-[var(--frost-100)] p-0.5 flex gap-1 overflow-hidden">
               {receivedSharePct > 0 && (
                 <div
-                  className="h-full rounded-full bg-[var(--navy-900)] transition-all duration-300"
+                  className="h-full rounded-full bg-[var(--primary)] transition-all duration-300"
                   style={{ width: `${receivedSharePct}%` }}
                   title={`Received: ${receivedSharePct.toFixed(1)}%`}
                 />

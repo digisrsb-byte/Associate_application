@@ -270,6 +270,8 @@ async function main() {
     const imp = await req('POST', '/api/import/it', {
       mode: 'merge',
       onConflict: 'update',
+      // 'QATEST1234A' is not a valid PAN and carries money, so the direct route needs an explicit decision.
+      invalidPan: 'placeholder',
       clients: [
         {
           pan: 'QATEST1234A',

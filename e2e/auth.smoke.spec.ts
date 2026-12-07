@@ -3,6 +3,7 @@ import {
   E2E_EMAIL,
   expectAuthenticatedShell,
   expectLoginPage,
+  expectNoDashboardShell,
   loginAsE2eAdmin,
   logout,
 } from './helpers/auth';
@@ -31,7 +32,7 @@ test.describe('Stage 1 auth smoke (data-e2e only)', () => {
     await page.getByRole('button', { name: /Sign in/i }).click();
     await expect(page.getByRole('alert')).toContainText(/Invalid email or password/i);
     await expectLoginPage(page);
-    await expect(page.getByText(/money picture/i)).toHaveCount(0);
+    await expectNoDashboardShell(page);
     await expect(page.getByRole('button', { name: /Log out/i })).toHaveCount(0);
   });
 
@@ -46,7 +47,7 @@ test.describe('Stage 1 auth smoke (data-e2e only)', () => {
   test('logout returns to login and clears session UI', async ({ page }) => {
     await loginAsE2eAdmin(page);
     await logout(page);
-    await expect(page.getByText(/money picture/i)).toHaveCount(0);
+    await expectNoDashboardShell(page);
     await expect(page.getByRole('button', { name: /Log out/i })).toHaveCount(0);
   });
 
@@ -62,7 +63,7 @@ test.describe('Stage 1 auth smoke (data-e2e only)', () => {
     const me = await page.request.get('/api/auth/me');
     expect(me.status()).toBe(401);
 
-    await expect(page.getByText(/money picture/i)).toHaveCount(0);
+    await expectNoDashboardShell(page);
     await expect(page.getByRole('button', { name: /Log out/i })).toHaveCount(0);
   });
 

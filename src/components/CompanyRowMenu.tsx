@@ -127,7 +127,7 @@ export function CompanyRowMenu({
                   Delete this {confirmNoun}?
                 </p>
                 {deleteWarning ? (
-                  <p className="text-[11px] leading-snug text-[var(--danger)] font-medium">
+                  <p className="text-[11px] leading-snug text-[var(--danger-text)] font-medium">
                     {deleteWarning}
                   </p>
                 ) : null}
@@ -148,7 +148,7 @@ export function CompanyRowMenu({
                         }
                       })();
                     }}
-                    className={`flex-1 min-h-11 px-2 py-2 text-[11px] font-bold text-white bg-red-700 hover:bg-red-800 rounded-lg cursor-pointer disabled:opacity-60 ${focusRing}`}
+                    className={`flex-1 min-h-11 px-2 py-2 text-[11px] font-bold text-white bg-[var(--danger)] hover:bg-[var(--error-text)] rounded-lg cursor-pointer disabled:opacity-60 ${focusRing}`}
                   >
                     {deleting ? 'Deleting…' : 'Delete'}
                   </button>
@@ -193,7 +193,7 @@ export function CompanyRowMenu({
                   type="button"
                   role="menuitem"
                   onClick={() => setConfirmDelete(true)}
-                  className={`w-full flex items-center gap-2 px-3 py-3 min-h-11 text-left text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-15)] cursor-pointer ${focusRing}`}
+                  className={`w-full flex items-center gap-2 px-3 py-3 min-h-11 text-left text-xs font-semibold text-[var(--danger-text)] hover:bg-[var(--danger-15)] cursor-pointer ${focusRing}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   {deleteLabel}

@@ -178,7 +178,7 @@ export function ClientYearRowsList({ client }: { client: ClientRecord }) {
             <tr
               key={d.year}
               className={`border-t border-[var(--line)] ${
-                idx % 2 === 1 ? 'bg-[#f7f9fc]' : 'bg-white'
+                idx % 2 === 1 ? 'bg-[var(--slate-50)]' : 'bg-white'
               }`}
             >
               <td className="px-3 py-1.5 font-mono font-semibold text-[var(--ink)] whitespace-nowrap">
@@ -454,9 +454,9 @@ export function ClientSummaryView({
                         tabIndex={0}
                         role="button"
                         aria-expanded={open}
-                        className={`group ledger-row-motion hover:bg-[#f5f8fc] cursor-pointer outline-none focus-visible:bg-[#f5f8fc] ${TABLE_FOCUS_RING} ${
+                        className={`group ledger-row-motion hover:bg-[var(--slate-100)] cursor-pointer outline-none focus-visible:bg-[var(--slate-100)] ${TABLE_FOCUS_RING} ${
                           open
-                            ? 'bg-[#f5f8fc] shadow-[inset_3px_0_0_0_var(--navy-900)]'
+                            ? 'bg-[var(--slate-100)] shadow-[inset_3px_0_0_0_var(--primary)]'
                             : ''
                         }`}
                         onClick={() => toggleClient(row.id)}

@@ -3,6 +3,7 @@ import type {
   FilingRecord,
   GstClientRecord,
   GstMonthlyFiling,
+  OthersWorkRecord,
 } from '../types/ledger.ts';
 import {
   computeClientTotals,
@@ -18,6 +19,11 @@ import {
   computeYearSummary,
 } from './summaryUtils.ts';
 import { toCsvLines } from './csvHelpers.ts';
+import {
+  customExportCells,
+  customExportColumns,
+  type CustomFieldSource,
+} from '../customFields/clientHelpers.ts';
 
 function formatExcelDate(dateStr: string | undefined): string {
   if (!dateStr || !dateStr.trim()) return '';
@@ -29,31 +35,46 @@ function formatExcelDate(dateStr: string | undefined): string {
   return `${day}-${month}-${year}`;
 }
 
+function receiptPercentLabel(fees: number, received: number): string {
+  if (!(fees > 0)) return '';
+  return `${Math.round((received / fees) * 100)}%`;
+}
+
 /**
- * Matches the user's "All Data" Excel sheet (row per filing entry):
- * Assessment Year | Sl No | Name | PAN | Password | Mobile (primary) | Reference No | Filing Date | Amount Billed | Received | Outstanding | Payment Mode | Payment Date | Amount Note
+ * IT "All Data" export (row per filing entry). Columns follow the IT Filling
+ * Excel row layout (Sl No → Company Name), with Assessment Year first because
+ * the file spans several years and Amount Note kept last:
+ * Assessment Year | Sl No | Name | PAN | Password | Filing Date | Mobile (primary) |
+ * Amount Billed | Received | Outstanding | Payment Mode | Payment Date | Receipt % |
+ * Reference No | Company Name | Amount Note
  */
 export function exportAllDataExcelCsv(
   clients: ClientRecord[],
-  years: string[]
+  years: string[],
+  /** Optional: appends the active custom fields (informational; after all standard columns). */
+  custom?: CustomFieldSource
 ): string {
   const sortedYears = sortAssessmentYears(years);
-  const headers = [
+  const standardHeaders = [
     'Assessment Year',
     'Sl No',
     'Name',
     'PAN',
     'Password',
-    'Mobile (primary)',
-    'Reference No',
     'Filing Date',
+    'Mobile (primary)',
     'Amount Billed',
     'Received',
     'Outstanding',
     'Payment Mode',
     'Payment Date',
+    'Receipt %',
+    'Reference No',
+    'Company Name',
     'Amount Note',
   ];
+  const customCols = customExportColumns(custom, ['it_client', 'it_filing'], standardHeaders);
+  const headers = [...standardHeaders, ...customCols.map((c) => c.header)];
 
   const rows: (string | number)[][] = [headers];
   let slNo = 1;
@@ -68,15 +89,21 @@ export function exportAllDataExcelCsv(
         client.name,
         client.pan,
         "",
-        client.phone || '',
-        client.referenceNumber || '',
         formatExcelDate(f.filingDate),
+        f.mobile || client.phone || '',
         f.fees ?? 0,
         f.received ?? 0,
         f.balance ?? 0,
         f.paymentType || '',
         formatExcelDate(f.paymentReceiveDate),
+        receiptPercentLabel(f.fees ?? 0, f.received ?? 0),
+        f.reference || client.referenceNumber || '',
+        f.companyName || '',
         client.remark || '',
+        ...customExportCells(custom, customCols, {
+          it_client: { parentKey: client.id },
+          it_filing: { parentKey: client.id, periodLabel: yr },
+        }),
       ]);
     }
   }
@@ -90,15 +117,20 @@ export function exportAllDataExcelCsv(
         client.name,
         client.pan,
         "",
+        '',
         client.phone || '',
+        0,
+        0,
+        0,
+        '',
+        '',
+        '',
         client.referenceNumber || '',
         '',
-        0,
-        0,
-        0,
-        '',
-        '',
         client.remark || '',
+        ...customExportCells(custom, customCols, {
+          it_client: { parentKey: client.id },
+        }),
       ]);
     }
   }
@@ -419,14 +451,52 @@ export function exportMobileSummaryExcelCsv(
   return toCsvLines(rows);
 }
 
+/**
+ * Tax Audit / Others export: the standard columns, then the active
+ * Others Work custom fields (informational only).
+ */
+export function exportOthersWorkCsv(
+  records: OthersWorkRecord[],
+  custom?: CustomFieldSource
+): string {
+  const standardHeaders = [
+    'Particular',
+    'Phone no',
+    'Email',
+    'Date',
+    'Time',
+    'Payment paid',
+    'Pending',
+  ];
+  const customCols = customExportColumns(custom, ['others_work'], standardHeaders);
+  const rows: (string | number)[][] = [
+    [...standardHeaders, ...customCols.map((c) => c.header)],
+  ];
+  for (const r of records) {
+    rows.push([
+      r.particular,
+      r.phone || '',
+      r.email || '',
+      r.date || '',
+      r.time || '',
+      r.paymentPaid ?? 0,
+      r.pending ?? 0,
+      ...customExportCells(custom, customCols, { others_work: { parentKey: r.id } }),
+    ]);
+  }
+  return toCsvLines(rows);
+}
+
 // ---------- GST Excel CSV Exports ----------
 
 export function exportGstAllDataExcelCsv(
   clients: GstClientRecord[],
-  months: string[]
+  months: string[],
+  /** Optional: appends the active custom fields (informational; after all standard columns). */
+  custom?: CustomFieldSource
 ): string {
   const sortedMonths = sortGstMonths(months);
-  const headers = [
+  const standardHeaders = [
     'Month',
     'Sl No',
     'Company Name',
@@ -442,6 +512,8 @@ export function exportGstAllDataExcelCsv(
     'Total Recd',
     'Outstanding',
   ];
+  const customCols = customExportColumns(custom, ['gst_company', 'gst_filing'], standardHeaders);
+  const headers = [...standardHeaders, ...customCols.map((c) => c.header)];
 
   const rows: (string | number)[][] = [headers];
   let slNo = 1;
@@ -466,6 +538,10 @@ export function exportGstAllDataExcelCsv(
         f.total ?? 0,
         totals.totalReceived,
         totals.outstandingTotal,
+        ...customExportCells(custom, customCols, {
+          gst_company: { parentKey: client.id },
+          gst_filing: { parentKey: client.id, periodLabel: m },
+        }),
       ]);
     }
   }
@@ -488,6 +564,9 @@ export function exportGstAllDataExcelCsv(
         0,
         totals.totalReceived,
         totals.outstandingTotal,
+        ...customExportCells(custom, customCols, {
+          gst_company: { parentKey: client.id },
+        }),
       ]);
     }
   }

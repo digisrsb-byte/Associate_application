@@ -24,7 +24,7 @@ export function ModalFormFooter({
       <button
         type="submit"
         disabled={saving}
-        className="px-5 py-2 text-sm font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl cursor-pointer disabled:opacity-60"
+        className="px-5 py-2 text-sm font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl cursor-pointer disabled:opacity-60"
       >
         {saving ? savingLabel : saveLabel}
       </button>

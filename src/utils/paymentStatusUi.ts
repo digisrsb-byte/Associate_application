@@ -50,7 +50,7 @@ export function paymentStatusClassName(kind: PaymentStatusKind): string {
     case 'partial':
       return 'bg-[var(--warning-15)] text-[var(--warning)] border-[var(--warning)]/35';
     case 'pending':
-      return 'bg-[var(--navy-900)] text-white border-[var(--navy-900)]';
+      return 'bg-[var(--primary)] text-white border-[var(--primary)]';
     case 'no-billing':
       return 'bg-[var(--frost-100)] text-[var(--muted)] border-[var(--line)]';
   }

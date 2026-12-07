@@ -20,6 +20,7 @@ import {
   type SpreadsheetExtension,
 } from '../import/spreadsheetFormats.ts';
 import { DirectExcelImport } from './DirectExcelImport.tsx';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
 
 type Tab = 'export' | 'import';
 type Domain = MainSection;
@@ -52,6 +53,7 @@ export function DataTransferModal({
   initialDomain = 'it',
 }: DataTransferModalProps) {
   const titleId = useId();
+  const customFields = useCustomFields();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const [tab, setTab] = useState<Tab>('export');
   const [domain, setDomain] = useState<Domain>(initialDomain);
@@ -133,7 +135,11 @@ export function DataTransferModal({
     setExportNote(null);
     try {
       if (domain === 'gst') {
-        const blob = await buildGstWorkbookBlob(ledger, gstExportFlags);
+        const blob = await buildGstWorkbookBlob(
+          ledger,
+          gstExportFlags,
+          customFields.available ? customFields : undefined
+        );
         const converted = await convertXlsxBlobToFormat(
           blob,
           exportFormat,
@@ -143,7 +149,8 @@ export function DataTransferModal({
       } else {
         const { blob, forcedSheets } = await buildWorkbookBlob(
           ledger,
-          exportFlags
+          exportFlags,
+          customFields.available ? customFields : undefined
         );
         if (forcedSheets.length) {
           setExportNote(
@@ -237,7 +244,7 @@ export function DataTransferModal({
                 onClick={() => setDomain(id)}
                 className={`flex-1 sm:flex-none min-h-10 px-3.5 py-2 rounded-full text-[12px] font-semibold cursor-pointer ${
                   domain === id
-                    ? 'bg-[var(--navy-900)] text-white shadow-sm'
+                    ? 'bg-[var(--primary)] text-white shadow-sm'
                     : 'text-[var(--muted)]'
                 }`}
               >
@@ -253,7 +260,7 @@ export function DataTransferModal({
                 onClick={() => setTab(t)}
                 className={`min-h-11 px-4 py-2 text-xs font-bold rounded-xl cursor-pointer ${
                   tab === t
-                    ? 'bg-[var(--navy-900)] text-white'
+                    ? 'bg-[var(--primary)] text-white'
                     : 'text-[var(--muted)] hover:bg-[var(--frost-100)] border border-[var(--line)] sm:border-0'
                 }`}
               >
@@ -347,18 +354,30 @@ export function DataTransferModal({
                   ))}
                 </select>
               </label>
+              {customFields.available &&
+              (domain === 'gst'
+                ? customFields.activeFor('gst_company').length +
+                  customFields.activeFor('gst_filing').length
+                : customFields.activeFor('it_client').length +
+                  customFields.activeFor('it_filing').length) > 0 ? (
+                <p className="text-xs text-[var(--muted)]">
+                  Active custom fields are added as extra columns at the end of
+                  the All Data sheet. They are informational and never part of
+                  any total.
+                </p>
+              ) : null}
               {exportNote && (
                 <p className="text-xs text-[var(--muted)]">{exportNote}</p>
               )}
               {exportError && (
-                <p className="text-xs text-[var(--danger)]">{exportError}</p>
+                <p className="text-xs text-[var(--danger-text)]">{exportError}</p>
               )}
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   disabled={exporting}
                   onClick={() => void handleExport()}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--navy-900)] text-white cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-white cursor-pointer disabled:opacity-50"
                 >
                   {exporting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

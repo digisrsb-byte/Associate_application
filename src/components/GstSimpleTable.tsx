@@ -16,11 +16,7 @@ import {
 } from '../utils/gstCopy.ts';
 import { CompanyRowMenu } from './CompanyRowMenu.tsx';
 import { PortalPasswordCell } from './PortalPasswordCell.tsx';
-import {
-  BottomPeriodNavigator,
-  TopPeriodNavigator,
-} from './shared/PeriodNavigator.tsx';
-import { TableFooterBar } from './shared/SheetTableToolbar.tsx';
+import { TopPeriodNavigator } from './shared/PeriodNavigator.tsx';
 import { TABLE_FOCUS_RING } from './shared/tableStyles.ts';
 import { LedgerScrollArea } from './shared/ViewportHScroll.tsx';
 import { useIsCompactLayout } from '../hooks/useMediaQuery.ts';
@@ -30,6 +26,18 @@ import {
   classifyGstFilingsStatus,
   type PaymentStatusFilter,
 } from '../utils/paymentStatusUi.ts';
+import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
+import { useCustomColumnPrefs } from './customFields/useCustomColumnPrefs.ts';
+import { CustomTableToolbar } from './customFields/CustomTableToolbar.tsx';
+import {
+  formatCustomValue,
+  isFilterActive,
+  hasActiveCustomFilters,
+  isNumericType,
+  matchesCustomFilters,
+  resolveTableColumns,
+  type CustomFilters,
+} from '../customFields/clientHelpers.ts';
 
 interface GstSimpleTableProps {
   clients: GstClientRecord[];
@@ -122,9 +130,6 @@ export function GstSimpleTable({
   const canGoNext =
     activeMonthIndex >= 0 && activeMonthIndex < sortedMonths.length - 1;
   const isViewingCurrent = activeMonth === currentMonth;
-  const prevMonth = canGoPrev ? sortedMonths[activeMonthIndex - 1] : '';
-  const nextMonth = canGoNext ? sortedMonths[activeMonthIndex + 1] : '';
-
   const monthsNewestFirst = useMemo(
     () => [...sortedMonths].reverse(),
     [sortedMonths]
@@ -156,20 +161,62 @@ export function GstSimpleTable({
     return activeMonth ? [activeMonth] : [];
   }, [showAllMonths, sortedMonths, activeMonth]);
 
+  // Custom fields: informational columns/filters only (never part of any total).
+  const customFields = useCustomFields();
+  const companyDefs = useMemo(
+    () => (customFields.available ? customFields.activeFor('gst_company') : []),
+    [customFields]
+  );
+  const monthDefs = useMemo(
+    () => (customFields.available ? customFields.activeFor('gst_filing') : []),
+    [customFields]
+  );
+  const filterDefs = useMemo(() => [...companyDefs, ...monthDefs], [companyDefs, monthDefs]);
+  const columnPrefs = useCustomColumnPrefs('gst_company');
+  const customColumns = useMemo(
+    () => resolveTableColumns(companyDefs, columnPrefs.prefs),
+    [companyDefs, columnPrefs.prefs]
+  );
+  const [customFilters, setCustomFilters] = useState<CustomFilters>({});
+
   const visibleCompanies = useMemo(() => {
-    if (paymentStatusFilter === 'all') return clients;
-    return clients.filter((c) => {
-      const filings = visibleMonthsForStatus
-        .map((m) => c.filings?.[m])
-        .filter(Boolean)
-        .map((f) => ({
-          billed: Math.max(0, Number(f!.total) || 0),
-          received: computeGstFilingReceived(f!),
-          outstanding: computeGstFilingOutstanding(f!),
-        }));
-      return classifyGstFilingsStatus(filings) === paymentStatusFilter;
+    const byStatus =
+      paymentStatusFilter === 'all'
+        ? clients
+        : clients.filter((c) => {
+            const filings = visibleMonthsForStatus
+              .map((m) => c.filings?.[m])
+              .filter(Boolean)
+              .map((f) => ({
+                billed: Math.max(0, Number(f!.total) || 0),
+                received: computeGstFilingReceived(f!),
+                outstanding: computeGstFilingOutstanding(f!),
+              }));
+            return classifyGstFilingsStatus(filings) === paymentStatusFilter;
+          });
+    if (!hasActiveCustomFilters(customFilters)) return byStatus;
+    const monthFilterActive = monthDefs.some((d) => isFilterActive(customFilters[d.id]));
+    return byStatus.filter((c) => {
+      if (!matchesCustomFilters(companyDefs, customFields.valuesFor('gst_company', c.id), customFilters)) {
+        return false;
+      }
+      if (!monthFilterActive) return true;
+      // Month-level filters must all match within ONE month of the viewed period.
+      return visibleMonthsForStatus.some(
+        (m) =>
+          !!c.filings?.[m] &&
+          matchesCustomFilters(monthDefs, customFields.valuesFor('gst_filing', c.id, m), customFilters)
+      );
     });
-  }, [clients, paymentStatusFilter, visibleMonthsForStatus]);
+  }, [
+    clients,
+    paymentStatusFilter,
+    visibleMonthsForStatus,
+    customFilters,
+    companyDefs,
+    monthDefs,
+    customFields,
+  ]);
 
   useEffect(() => {
     if (!monthMenuOpen) return;
@@ -239,7 +286,7 @@ export function GstSimpleTable({
         <button
           type="button"
           onClick={onAddCompanyClick}
-          className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--navy-900)] hover:bg-[var(--navy-700)] rounded-xl transition-colors cursor-pointer"
+          className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl transition-colors cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Add GST Company</span>
@@ -255,7 +302,7 @@ export function GstSimpleTable({
         onClick={() => setMonthMenuOpen((open) => !open)}
         aria-expanded={monthMenuOpen}
         aria-haspopup="listbox"
-        className={`inline-flex items-center gap-1.5 pl-4 pr-3 py-2 rounded-full bg-[var(--navy-900)] text-white text-xs font-bold font-mono min-h-8 cursor-pointer shadow-sm ${focusRing}`}
+        className={`inline-flex items-center gap-1.5 pl-4 pr-3 py-2 rounded-full bg-[var(--primary)] text-white text-xs font-bold font-mono min-h-8 cursor-pointer shadow-sm ${focusRing}`}
       >
         <span>
           {showAllMonths ? 'All months' : shortMonthLabel(activeMonth) || '—'}
@@ -295,7 +342,7 @@ export function GstSimpleTable({
                   onClick={() => onMonthSelect(month)}
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs font-bold font-mono cursor-pointer ${focusRing} ${
                     selected
-                      ? 'bg-[var(--navy-900)] text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'text-[var(--ink)] hover:bg-[var(--frost-100)]'
                   }`}
                 >
@@ -319,8 +366,13 @@ export function GstSimpleTable({
   );
 
   return (
-    <div className="bg-[var(--card)] rounded-2xl border border-white shadow-card overflow-hidden">
-      <div className="px-4 py-3 border-b border-[var(--line)] bg-[var(--frost-100)] space-y-2.5">
+    <div
+      className={`bg-[var(--card)] rounded-2xl border border-white shadow-card overflow-hidden flex flex-col ${
+        // Desktop: fill the shell and scroll the table body. Compact: natural height, the page scrolls.
+        isCompact ? 'shrink-0' : 'flex-1 min-h-0'
+      }`}
+    >
+      <div className="px-4 py-3 border-b border-[var(--line)] bg-[var(--frost-100)] space-y-2.5 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TopPeriodNavigator
             layout="split"
@@ -345,6 +397,15 @@ export function GstSimpleTable({
           value={paymentStatusFilter}
           onChange={setPaymentStatusFilter}
         />
+        <CustomTableToolbar
+          defs={filterDefs}
+          columnDefs={companyDefs}
+          prefs={columnPrefs.prefs}
+          onPrefsChange={columnPrefs.setPrefs}
+          onPrefsReset={columnPrefs.reset}
+          filters={customFilters}
+          onFiltersChange={setCustomFilters}
+        />
         <p className="text-[11px] text-[var(--muted)]">
           Period:{' '}
           <span className="font-semibold text-[var(--ink)]">
@@ -356,6 +417,7 @@ export function GstSimpleTable({
         </p>
       </div>
 
+      <LedgerScrollArea className={isCompact ? '' : 'flex-1 min-h-0'}>
       {visibleCompanies.length === 0 ? (
         <div className="px-6 py-10 text-center text-sm text-[var(--muted)]">
           No companies match the selected period and payment status.
@@ -370,9 +432,9 @@ export function GstSimpleTable({
           onViewHistory={onViewHistory}
           onDeleteCompany={onDeleteCompany}
           onOpenMonthlyFiling={onOpenMonthlyFiling}
+          customColumns={customColumns}
         />
       ) : (
-        <LedgerScrollArea axis="x">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="bg-[var(--navy-900)] text-white text-[11px]">
@@ -407,6 +469,15 @@ export function GstSimpleTable({
                     ? 'Outstanding'
                     : 'Company Outstanding (all months)'}
                 </th>
+                {customColumns.map((d) => (
+                  <th
+                    key={d.id}
+                    className={`px-2.5 py-3 font-medium whitespace-nowrap ${isNumericType(d.fieldType) ? 'text-right' : ''}`}
+                    title={`${d.label} (company)`}
+                  >
+                    {d.label}
+                  </th>
+                ))}
                 <th className="px-3 py-3 font-medium text-right whitespace-nowrap">
                   Action
                 </th>
@@ -564,6 +635,20 @@ export function GstSimpleTable({
                       </div>
                     </td>
 
+                    {customColumns.map((d) => {
+                      const v = customFields.valuesFor('gst_company', company.id)?.[d.id];
+                      const text = v === undefined ? '' : formatCustomValue(d, v);
+                      return (
+                        <td
+                          key={d.id}
+                          className={`px-2.5 py-2.5 text-[11px] text-[var(--ink)] whitespace-nowrap ${isNumericType(d.fieldType) ? 'text-right font-mono tabular-nums' : ''}`}
+                          title={text || undefined}
+                        >
+                          <span className="block max-w-[220px] truncate">{text || '—'}</span>
+                        </td>
+                      );
+                    })}
+
                     <td className="relative z-10 has-[[aria-expanded=true]]:z-50 px-3 py-2.5 text-right whitespace-nowrap overflow-visible">
                       <CompanyRowMenu
                         onEditDetails={() => onEditCompany(company)}
@@ -576,20 +661,8 @@ export function GstSimpleTable({
               })}
             </tbody>
           </table>
-        </LedgerScrollArea>
       )}
-
-      <TableFooterBar>
-        <BottomPeriodNavigator
-          canPrev={canGoPrev}
-          canNext={canGoNext}
-          showAll={showAllMonths}
-          onPrev={goPrev}
-          onNext={goNext}
-          prevText={`‹ Previous${prevMonth ? ` · ${shortMonthLabel(prevMonth)}` : ''}`}
-          nextText={`Next${nextMonth ? ` · ${shortMonthLabel(nextMonth)}` : ''} ›`}
-        />
-      </TableFooterBar>
+      </LedgerScrollArea>
     </div>
   );
 }

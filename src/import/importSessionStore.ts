@@ -9,6 +9,7 @@ import crypto from 'crypto';
 import type { ImportDomain } from './fieldCatalog.ts';
 import type { ColumnMapping } from './columnMapping.ts';
 import type { ImportPolicies } from './validateImport.ts';
+import type { CustomImportDraft, CustomImportRow } from './customColumnImport.ts';
 import type {
   ValidatedGstPayload,
   ValidatedItPayload,
@@ -36,6 +37,15 @@ export type ImportSession = {
   validatedIt?: ValidatedItPayload;
   validatedGst?: ValidatedGstPayload;
   passwordsByUserId?: Record<string, string>;
+  /** Validated custom-field columns (smart import); applied after the ledger import. */
+  customDraft?: CustomImportDraft;
+  /**
+   * Raw custom-column rows (Excel row numbers) kept for the commit-time re-check of
+   * required fields. Set (possibly empty) only when the check ran at validate.
+   */
+  customRows?: CustomImportRow[];
+  /** Result of the required/invalid check at validate; a blocked import cannot be committed. */
+  customBlocked?: boolean;
 };
 
 const sessions = new Map<string, ImportSession>();
