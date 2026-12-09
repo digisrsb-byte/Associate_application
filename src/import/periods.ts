@@ -68,6 +68,8 @@ export function parseGstMonth(raw: unknown): PeriodParse {
 
   const s = raw.trim();
   if (!s) return { ok: false, reason: 'month is blank' };
+  // Bound adversarial length before any pattern work.
+  if (s.length > 64) return { ok: false, reason: 'not a recognisable month' };
 
   let m = s.match(/^(\d{4})\s*[-/.]\s*(\d{1,2})$/);
   if (m) {
@@ -79,13 +81,19 @@ export function parseGstMonth(raw: unknown): PeriodParse {
     const mi = Number.parseInt(m[1], 10) - 1;
     if (mi >= 0 && mi <= 11) return { ok: true, value: monthLabel(mi, Number.parseInt(m[2], 10)) };
   }
-  m = s.match(/^([A-Za-z]+)\s*[\s\-,'’./]+\s*(\d{2}|\d{4})$/) ?? s.match(/^([A-Za-z]+)(\d{4})$/);
+  // Month name + year: prefer glued form, then single-separator forms (linear).
+  m = s.match(/^([A-Za-z]{3,9})(\d{4})$/) ?? s.match(/^([A-Za-z]{3,9})(\d{2})$/);
+  if (!m) {
+    m =
+      s.match(/^([A-Za-z]{3,9})[\s\-,'’./]+(\d{4})$/) ??
+      s.match(/^([A-Za-z]{3,9})[\s\-,'’./]+(\d{2})$/);
+  }
   if (m) {
     const mi = MONTH_LOOKUP[m[1].toLowerCase()];
     if (mi !== undefined) return { ok: true, value: monthLabel(mi, fullYear(m[2])) };
   }
   // ISO date / datetime text (2024-04-01, 2024-04-01T00:00:00Z).
-  m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].{0,32})?$/);
   if (m) {
     const mi = Number.parseInt(m[2], 10) - 1;
     if (mi >= 0 && mi <= 11) {
@@ -122,6 +130,7 @@ export function parseAssessmentYear(raw: unknown): PeriodParse {
   if (typeof raw !== 'string') return { ok: false, reason: 'not a year label' };
   const s = raw.trim();
   if (!s) return { ok: false, reason: 'year is blank' };
+  if (s.length > 64) return { ok: false, reason: 'not a recognisable assessment year' };
 
   if (/^f\.?\s*y\.?(?![a-z])/i.test(s) || /^financial\s+year/i.test(s)) {
     return {
@@ -131,9 +140,16 @@ export function parseAssessmentYear(raw: unknown): PeriodParse {
     };
   }
 
-  const m = s.match(
-    /^(?:(?:a\.?\s*y\.?|assessment\s+year)\s*[:\-]?\s*)?(\d{4}|\d{2})\s*[-–—/]\s*(\d{4}|\d{2})$/i
-  );
+  // Strip optional AY / Assessment Year prefix without nested optional groups.
+  let body = s;
+  const ayPrefix = body.match(/^(a\.?\s*y\.?)\s*[:\-]?\s*/i);
+  if (ayPrefix) {
+    body = body.slice(ayPrefix[0].length);
+  } else if (/^assessment\s+year\s*[:\-]?\s*/i.test(body)) {
+    body = body.replace(/^assessment\s+year\s*[:\-]?\s*/i, '');
+  }
+
+  const m = body.match(/^(\d{4}|\d{2})\s*[-–—/]\s*(\d{4}|\d{2})$/);
   if (!m) return { ok: false, reason: 'not a recognisable assessment year' };
 
   const start = fullYear(m[1]);

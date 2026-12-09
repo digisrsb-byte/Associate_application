@@ -136,7 +136,24 @@ export function detectUnknownAcrossSheets(
 
 /** A heading as the app exports a custom field whose label collides with a standard column. */
 export function stripCustomSuffix(heading: string): string {
-  return heading.replace(/\s*\(custom(?: \d+)?\)\s*$/i, '').trim();
+  const s = String(heading || '').trimEnd();
+  const lower = s.toLowerCase();
+  // Linear end scan for " (custom)" / " (custom N)" — no regex (S8786).
+  const close = lower.lastIndexOf(')');
+  if (close !== lower.length - 1) return s.trim();
+  const open = lower.lastIndexOf('(custom');
+  if (open < 0) return s.trim();
+  const inside = lower.slice(open + '(custom'.length, close);
+  const okInside =
+    inside === '' ||
+    (inside.startsWith(' ') &&
+      inside.length >= 2 &&
+      inside.length <= 7 &&
+      [...inside.slice(1)].every((ch) => ch >= '0' && ch <= '9'));
+  if (!okInside) return s.trim();
+  let start = open;
+  while (start > 0 && (s[start - 1] === ' ' || s[start - 1] === '\t')) start--;
+  return s.slice(0, start).trim();
 }
 
 /**
@@ -189,10 +206,35 @@ function boolWord(v: unknown): boolean | undefined {
   return undefined;
 }
 
-const DATE_STRING = /^(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2}[-/\s][A-Za-z]{3}[-/\s]\d{4})$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const URL_START = /^https?:\/\/\S+$/i;
+const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_NUMERIC = /^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/;
+const DATE_NAMED = /^\d{1,2}[-/\s][A-Za-z]{3}[-/\s]\d{4}$/;
+const URL_START = /^https?:\/\/\S{1,2048}$/i;
 const PHONE_HEADER = /phone|mobile|contact|whatsapp|tel\b/i;
+
+function looksLikeEmail(raw: string): boolean {
+  const s = raw.trim();
+  if (!s || s.length > 254 || s.includes(' ') || s.includes('\t')) return false;
+  const at = s.indexOf('@');
+  if (at <= 0 || at !== s.lastIndexOf('@')) return false;
+  const local = s.slice(0, at);
+  const domain = s.slice(at + 1);
+  if (!local || !domain || domain.startsWith('.') || domain.endsWith('.')) return false;
+  const dot = domain.lastIndexOf('.');
+  return dot > 0 && dot < domain.length - 1;
+}
+
+function isDateText(raw: string): boolean {
+  const s = raw.trim();
+  if (!s || s.length > 32) return false;
+  return DATE_ISO.test(s) || DATE_NUMERIC.test(s) || DATE_NAMED.test(s);
+}
+
+function trimTrailingZeros(frac: string): string {
+  let end = frac.length;
+  while (end > 0 && frac[end - 1] === '0') end--;
+  return frac.slice(0, end);
+}
 
 export interface FieldTypeSuggestion {
   fieldType: CustomFieldType;
@@ -216,7 +258,7 @@ export function suggestFieldType(heading: string, values: unknown[]): FieldTypeS
   }
   if (vals.every(validDate)) return { fieldType: 'date', reason: 'Excel date cells' };
   if (
-    vals.every((v) => typeof v === 'string' && DATE_STRING.test(v.trim()) && toIsoDate(v.trim()).ok && toIsoDate(v.trim()).iso !== '')
+    vals.every((v) => typeof v === 'string' && isDateText(v) && toIsoDate(v.trim()).ok && toIsoDate(v.trim()).iso !== '')
   ) {
     return { fieldType: 'date', reason: 'Date text' };
   }
@@ -231,7 +273,7 @@ export function suggestFieldType(heading: string, values: unknown[]): FieldTypeS
     const decimals = Math.max(
       ...nums.map((n) => {
         const frac = String(n).split('.')[1] ?? '';
-        return frac.replace(/0+$/, '').length;
+        return trimTrailingZeros(frac).length;
       })
     );
     if (decimals <= 6) {
@@ -242,7 +284,7 @@ export function suggestFieldType(heading: string, values: unknown[]): FieldTypeS
 
   const strings = vals.every((v) => typeof v === 'string') ? (vals as string[]).map((s) => s.trim()) : null;
   if (strings) {
-    if (strings.every((s) => EMAIL.test(s))) return { fieldType: 'email', reason: 'Email addresses' };
+    if (strings.every((s) => looksLikeEmail(s))) return { fieldType: 'email', reason: 'Email addresses' };
     if (strings.every((s) => URL_START.test(s))) return { fieldType: 'url', reason: 'Web addresses' };
     if (PHONE_HEADER.test(heading) && strings.every((s) => /^\+?[\d\s().-]{7,20}$/.test(s))) {
       return { fieldType: 'phone', reason: 'Phone-like values' };

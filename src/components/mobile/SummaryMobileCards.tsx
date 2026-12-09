@@ -380,7 +380,10 @@ export function GstSummaryMobileCards({
             {/* Outside toggle button so PortalPasswordCell controls are not nested. */}
             <div
               className="flex items-center gap-2 px-3.5 sm:px-4 pb-3 pl-[4.25rem] sm:pl-[4.5rem]"
+              role="group"
+              aria-label="Portal password"
               onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
             >
               <span className="text-[10px] font-medium text-[var(--muted)] shrink-0">
                 Password

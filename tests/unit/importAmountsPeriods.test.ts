@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { readAmountCell, roundPaise } from '../../src/import/amounts.ts';
+import { formatInr, readAmountCell, roundPaise } from '../../src/import/amounts.ts';
 import { parseAssessmentYear, parseGstMonth } from '../../src/import/periods.ts';
 import { suggestColumnMapping } from '../../src/import/columnMapping.ts';
+import { stripCustomSuffix, suggestFieldType } from '../../src/import/customColumnImport.ts';
 
 describe('readAmountCell (finding I: never silently 0, paise kept)', () => {
   const value = (raw: unknown) => {
@@ -47,6 +48,20 @@ describe('readAmountCell (finding I: never silently 0, paise kept)', () => {
   it('rounds to paise without float drift', () => {
     expect(roundPaise(0.1 + 0.2)).toBe(0.3);
   });
+
+  it('formats INR with Indian grouping without mutating inputs', () => {
+    expect(formatInr(100000)).toBe('₹1,00,000');
+    expect(formatInr(1234567.5)).toBe('₹12,34,567.50');
+    expect(formatInr(0)).toBe('₹0');
+  });
+
+  it('rejects adversarially long amount strings without hanging', () => {
+    const long = `${'1,'.repeat(20000)}00`;
+    const started = Date.now();
+    const r = readAmountCell(long);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(r.kind).toBe('invalid');
+  });
 });
 
 describe('parseAssessmentYear (finding A: unknown year is rejected, never defaulted)', () => {
@@ -88,6 +103,33 @@ describe('parseGstMonth (finding F: one canonical month key)', () => {
     expect(ok('Total')).toBeNull();
     expect(ok('13/2024')).toBeNull();
     expect(ok('')).toBeNull();
+  });
+
+  it('rejects adversarially long month / year labels quickly', () => {
+    const long = `Apr${' '.repeat(5000)}2024`;
+    const started = Date.now();
+    expect(parseGstMonth(long).ok).toBe(false);
+    expect(parseAssessmentYear(`AY ${'9'.repeat(5000)}-21`).ok).toBe(false);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('custom column heading helpers (ReDoS-safe)', () => {
+  it('strips (custom) suffixes without mutating other heading text', () => {
+    expect(stripCustomSuffix('Fees (custom)')).toBe('Fees');
+    expect(stripCustomSuffix('Phone (custom 2)')).toBe('Phone');
+    expect(stripCustomSuffix('Company Name')).toBe('Company Name');
+  });
+
+  it('suggests email / date types for valid samples and rejects pathological email text', () => {
+    expect(
+      suggestFieldType('Email', ['a@example.com', 'b@example.com']).fieldType
+    ).toBe('email');
+    expect(
+      suggestFieldType('Date', ['2024-04-01', '2024-05-01']).fieldType
+    ).toBe('date');
+    const evil = `${'a'.repeat(300)}@${'b'.repeat(300)}.com`;
+    expect(suggestFieldType('Email', [evil]).fieldType).not.toBe('email');
   });
 });
 

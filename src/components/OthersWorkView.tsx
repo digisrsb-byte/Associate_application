@@ -4,6 +4,7 @@ import { ChevronDown, Download, Pencil, Plus, Search, Trash2, X } from 'lucide-r
 import type { OthersWorkParticular, OthersWorkRecord } from '../types/ledger.ts';
 import { downloadTextFile, formatCurrency } from '../utils/ledgerUtils.ts';
 import { exportOthersWorkCsv } from '../utils/csvExport.ts';
+import { isPlausibleEmailAddress } from '../utils/fieldValidation.ts';
 import { useCustomFields } from './customFields/CustomFieldsContext.tsx';
 import {
   CustomFieldsFormSection,
@@ -190,7 +191,7 @@ export function OthersWorkView({
       return;
     }
     const email = form.email.trim().toLowerCase();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email && !isPlausibleEmailAddress(email)) {
       setError('Enter a valid email address.');
       return;
     }

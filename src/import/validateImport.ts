@@ -504,7 +504,12 @@ export function validateGstImport(
     const token = makeAckToken('gst_alias_conflict', [
       touchedConflicts.length,
       roundPaise(skippedByAlias.billed),
-      ...touchedConflicts.map((a) => `${a.userId.toLowerCase()}|${a.month}|${[...a.keys].sort().join('/')}`),
+      ...touchedConflicts.map(
+        (a) =>
+          `${a.userId.toLowerCase()}|${a.month}|${[...a.keys]
+            .sort((x, y) => x.localeCompare(y))
+            .join('/')}`
+      ),
     ]);
     blockers.push({
       code: 'gst_alias_conflict',

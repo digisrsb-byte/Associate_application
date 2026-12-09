@@ -171,8 +171,10 @@ function stableStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
   const o = value as Record<string, unknown>;
-  return `{${Object.keys(o)
-    .sort()
+  const keys = Object.keys(o);
+  // Copy + localeCompare: do not mutate shared key order unexpectedly (S2871).
+  const sortedKeys = [...keys].sort((a, b) => a.localeCompare(b));
+  return `{${sortedKeys
     .map((k) => `${JSON.stringify(k)}:${stableStringify(o[k])}`)
     .join(',')}}`;
 }

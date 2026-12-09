@@ -40,12 +40,28 @@ export function inr(n: number): string {
   return formatCurrency(Math.max(0, Math.round(Number.isFinite(n) ? n : 0)));
 }
 
+/** Strip trailing fractional zeros without open-ended regex (S8786). */
+function trimTrailingFractionalZeros(raw: string): string {
+  if (!raw.includes('.')) return raw;
+  let end = raw.length;
+  while (end > 0 && raw[end - 1] === '0') end--;
+  if (end > 0 && raw[end - 1] === '.') end--;
+  return raw.slice(0, end);
+}
+
 /** Compact rupee amount for tight spaces (₹1.2 L, ₹3.4 Cr). */
 export function compactInr(n: number): string {
   const v = Math.max(0, Number.isFinite(n) ? n : 0);
-  if (v >= 1e7) return `₹${(v / 1e7).toFixed(v >= 1e8 ? 0 : 2).replace(/\.?0+$/, '')} Cr`;
-  if (v >= 1e5) return `₹${(v / 1e5).toFixed(v >= 1e6 ? 1 : 2).replace(/\.?0+$/, '')} L`;
-  if (v >= 1e3) return `₹${(v / 1e3).toFixed(1).replace(/\.0$/, '')} K`;
+  if (v >= 1e7) {
+    return `₹${trimTrailingFractionalZeros((v / 1e7).toFixed(v >= 1e8 ? 0 : 2))} Cr`;
+  }
+  if (v >= 1e5) {
+    return `₹${trimTrailingFractionalZeros((v / 1e5).toFixed(v >= 1e6 ? 1 : 2))} L`;
+  }
+  if (v >= 1e3) {
+    const k = (v / 1e3).toFixed(1);
+    return `₹${k.endsWith('.0') ? k.slice(0, -2) : k} K`;
+  }
   return `₹${Math.round(v)}`;
 }
 

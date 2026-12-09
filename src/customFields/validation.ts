@@ -81,15 +81,36 @@ export function cleanLabel(raw: unknown, what = 'Label'): string {
   return t;
 }
 
+function trimUnderscores(s: string): string {
+  let start = 0;
+  let end = s.length;
+  while (start < end && s[start] === '_') start++;
+  while (end > start && s[end - 1] === '_') end--;
+  return s.slice(start, end);
+}
+
 export function slugifyFieldKey(label: string): string {
-  let s = label
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  if (!s || !/^[a-z]/.test(s)) s = `f_${s}`.replace(/_+$/g, '');
+  const lowered = label.toLowerCase().normalize('NFKD');
+  let out = '';
+  let prevUnderscore = false;
+  for (const ch of lowered) {
+    const code = ch.codePointAt(0) ?? 0;
+    const isAlpha = code >= 97 && code <= 122;
+    const isDigit = code >= 48 && code <= 57;
+    if (isAlpha || isDigit) {
+      out += ch;
+      prevUnderscore = false;
+    } else if (!prevUnderscore) {
+      out += '_';
+      prevUnderscore = true;
+    }
+  }
+  let s = trimUnderscores(out);
+  if (!s || !(s.charCodeAt(0) >= 97 && s.charCodeAt(0) <= 122)) {
+    s = trimUnderscores(`f_${s}`);
+  }
   if (s === 'f') s = 'f_field';
-  return s.slice(0, LIMITS.FIELD_KEY_MAX).replace(/_+$/g, '') || 'f_field';
+  return trimUnderscores(s.slice(0, LIMITS.FIELD_KEY_MAX)) || 'f_field';
 }
 
 const FIELD_KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
@@ -432,7 +453,10 @@ function parseDecimal(raw: unknown, decimals: number, label: string): number {
   }
   if (!/^-?\d+(\.\d+)?$/.test(s)) fail('INVALID_VALUE', `${label} must be a plain decimal number.`);
   const [, frac = ''] = s.split('.');
-  const significantFrac = frac.replace(/0+$/, '');
+  let significantFrac = frac;
+  while (significantFrac.endsWith('0')) {
+    significantFrac = significantFrac.slice(0, -1);
+  }
   if (significantFrac.length > decimals) {
     fail('INVALID_VALUE', `${label} allows at most ${decimals} decimal place(s).`);
   }

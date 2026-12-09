@@ -192,6 +192,14 @@ export function validatePaymentDate(
  * Linear-time shape check equivalent to /^[^\s@]+@[^\s@]+\.[^\s@]+$/.
  * Intentionally not HTML5/RFC — preserves prior accept/reject set (Unicode, +, dots).
  */
+function hasSpaceOrAt(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '@') return true;
+  }
+  return false;
+}
+
 function matchesOptionalEmailShape(value: string): boolean {
   const at = value.indexOf('@');
   if (at <= 0 || at !== value.lastIndexOf('@')) return false;
@@ -199,12 +207,21 @@ function matchesOptionalEmailShape(value: string): boolean {
   const local = value.slice(0, at);
   const domain = value.slice(at + 1);
   if (!local.length || !domain.length) return false;
-  if (/[\s@]/.test(local) || /[\s@]/.test(domain)) return false;
+  if (hasSpaceOrAt(local) || hasSpaceOrAt(domain)) return false;
 
   for (let i = 1; i < domain.length - 1; i++) {
     if (domain[i] === '.') return true;
   }
   return false;
+}
+
+/** True when non-empty trimmed text looks like an email (shared UI/API check). */
+export function isPlausibleEmailAddress(raw: string): boolean {
+  const value = String(raw ?? '')
+    .trim()
+    .toLowerCase();
+  if (!value || value.length > FIELD_LIMITS.email) return false;
+  return matchesOptionalEmailShape(value);
 }
 
 export function validateOptionalEmail(

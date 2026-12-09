@@ -112,33 +112,28 @@ export function readAmountCell(raw: unknown): AmountCell {
   if (NO_AMOUNT.has(s.toLowerCase())) return { kind: 'blank' };
   const original = s;
 
-  // Currency decoration.
-  s = s
-    .replace(/^(?:₹|rs\.?|inr)\s*/i, '')
-    .replace(/\s*(?:\/-|-\/|\/=)\s*$/i, '')
-    .replace(/\s*only\s*$/i, '')
-    .replace(/\s*(?:₹|rs\.?)\s*$/i, '')
-    .trim();
+  // Currency decoration (linear prefix/suffix strips — avoid ReDoS alternation).
+  s = stripCurrencyDecoration(s);
   if (!s) return { kind: 'invalid', raw: original, reason: 'no digits' };
 
-  if (/^\(.*\)$/.test(s) || /^[-−–]/.test(s)) {
+  if (
+    (s.startsWith('(') && s.endsWith(')')) ||
+    s.startsWith('-') ||
+    s.startsWith('−') ||
+    s.startsWith('–')
+  ) {
     return { kind: 'invalid', raw: original, reason: 'negative amount' };
   }
 
   // Digit grouping: Indian (1,00,000) or western (100,000) only. Odd groupings
   // such as 12,34 or 5,0,000 could be a decimal comma or a typo, so they are
   // reported instead of guessed.
-  if (
-    /^\d+(\.\d+)?$/.test(s) ||
-    /^\.\d+$/.test(s) ||
-    /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ||
-    /^\d{1,2}(,\d{2})+,\d{3}(\.\d+)?$/.test(s)
-  ) {
+  if (isTrustedAmountText(s)) {
     const n = Number(s.replace(/,/g, ''));
     if (Number.isFinite(n)) return { kind: 'value', value: roundPaise(n) };
   }
 
-  if (/^\d+(\.\d+){2,}$/.test(s)) {
+  if (countChar(s, '.') >= 2 && /^[\d.]+$/.test(s)) {
     return {
       kind: 'invalid',
       raw: original,
@@ -146,6 +141,59 @@ export function readAmountCell(raw: unknown): AmountCell {
     };
   }
   return { kind: 'invalid', raw: original, reason: 'not a recognisable amount' };
+}
+
+/** Strip INR/Rs/₹ decoration and trailing "/-" / "only" without nested quantifiers. */
+function stripCurrencyDecoration(input: string): string {
+  let s = input;
+  const lower = s.toLowerCase();
+  if (s.startsWith('₹')) s = s.slice(1);
+  else if (lower.startsWith('inr')) s = s.slice(3);
+  else if (lower.startsWith('rs.') ) s = s.slice(3);
+  else if (lower.startsWith('rs')) s = s.slice(2);
+  s = s.trimStart();
+
+  const lowerEnd = s.toLowerCase();
+  if (lowerEnd.endsWith('only')) s = s.slice(0, -4).trimEnd();
+  if (s.endsWith('/-') || s.endsWith('-/') || s.endsWith('/=')) s = s.slice(0, -2).trimEnd();
+  if (s.endsWith('₹')) s = s.slice(0, -1).trimEnd();
+  else {
+    const endLower = s.toLowerCase();
+    if (endLower.endsWith('rs.')) s = s.slice(0, -3).trimEnd();
+    else if (endLower.endsWith('rs')) s = s.slice(0, -2).trimEnd();
+  }
+  return s.trim();
+}
+
+function countChar(s: string, ch: string): number {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) if (s[i] === ch) n++;
+  return n;
+}
+
+/** True when text is plain / western / Indian digit grouping with optional decimals. */
+function isTrustedAmountText(s: string): boolean {
+  if (!s || s.length > 64) return false;
+  if (/^\d+(\.\d+)?$/.test(s) || /^\.\d+$/.test(s)) return true;
+  // Western: 1,234 or 1,234,567.89
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) return true;
+  // Indian: 12,34,567.50 (1–2 digits, then ,dd groups, ending ,ddd)
+  if (/^\d{1,2}(,\d{2})+,\d{3}(\.\d+)?$/.test(s)) return true;
+  return false;
+}
+
+/** Format integer digits with Indian grouping without nested lookahead regex. */
+function formatIndianGroupedInt(intPart: string): string {
+  if (intPart.length <= 3) return intPart;
+  const last3 = intPart.slice(-3);
+  let rest = intPart.slice(0, -3);
+  const parts: string[] = [];
+  while (rest.length > 2) {
+    parts.unshift(rest.slice(-2));
+    rest = rest.slice(0, -2);
+  }
+  if (rest) parts.unshift(rest);
+  return `${parts.join(',')},${last3}`;
 }
 
 export function amountOf(cell: AmountCell): number {
@@ -157,11 +205,6 @@ export function formatInr(n: number): string {
   const abs = Math.abs(n);
   const fixed = abs.toFixed(2);
   const [intPart, frac] = fixed.split('.');
-  let head = intPart;
-  if (intPart.length > 3) {
-    const last3 = intPart.slice(-3);
-    const rest = intPart.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
-    head = `${rest},${last3}`;
-  }
+  const head = formatIndianGroupedInt(intPart);
   return `${neg ? '-' : ''}₹${head}${frac === '00' ? '' : `.${frac}`}`;
 }
