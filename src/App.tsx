@@ -53,6 +53,7 @@ import {
   exportYearSummaryExcelCsv,
 } from './utils/csvExport.ts';
 import { MobileHeader, Sidebar, type SheetTab } from './components/Sidebar.tsx';
+import { ChangePasswordModal } from './components/ChangePasswordModal.tsx';
 import { TopSummaryCards } from './components/TopSummaryCards.tsx';
 import { BusinessDashboard } from './components/dashboard/BusinessDashboard.tsx';
 import {
@@ -111,6 +112,7 @@ function AppShell() {
   const refreshCustomFields = customFields.refresh;
   const [authStatus, setAuthStatus] = useState<AuthStatus>('checking');
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   const [ledger, setLedger] = useState<LedgerState>({
     assessmentYears: [],
@@ -377,7 +379,16 @@ function AppShell() {
     itCustomSearch,
   ]);
 
-  const itTotalsSummary = useMemo(() => {
+  type DashboardTotals = {
+    totalReceived: number;
+    outstandingTotal: number;
+    totalBilled: number;
+    totalEntries: number;
+    pendingPaymentsCount?: number;
+    unallocatedReceived?: number;
+  };
+
+  const itTotalsSummary = useMemo((): DashboardTotals => {
     let totalReceived = 0;
     let outstandingTotal = 0;
     let totalBilled = 0;
@@ -429,7 +440,7 @@ function AppShell() {
     ]);
   }, [ledger.gstMonths, ledger.gstClients, currentGstFy, activeGstFy]);
 
-  const gstTotalsSummary = useMemo(() => {
+  const gstTotalsSummary = useMemo((): DashboardTotals => {
     const fy = computeGstFyDashboardTotals(ledger.gstClients, visibleGstMonths);
     let pendingPaymentsCount = 0;
     for (const c of ledger.gstClients) {
@@ -449,7 +460,7 @@ function AppShell() {
     };
   }, [ledger.gstClients, visibleGstMonths]);
 
-  const gstOverallTotalsSummary = useMemo(() => {
+  const gstOverallTotalsSummary = useMemo((): DashboardTotals => {
     let totalReceived = 0;
     let outstandingTotal = 0;
     let totalBilled = 0;
@@ -1141,7 +1152,7 @@ function AppShell() {
     visibleGstMonths[visibleGstMonths.length - 1] || 'Mar 2027';
 
   const overallTotals = useMemo(
-    () => ({
+    (): DashboardTotals => ({
       totalReceived:
         itTotalsSummary.totalReceived + gstOverallTotalsSummary.totalReceived,
       outstandingTotal:
@@ -1155,7 +1166,7 @@ function AppShell() {
     [itTotalsSummary, gstOverallTotalsSummary]
   );
 
-  const totals =
+  const totals: DashboardTotals =
     activeTab === 'year-summary'
       ? overallTotals
       : mainSection === 'it'
@@ -1210,6 +1221,7 @@ function AppShell() {
         onCloseMobile={() => setMobileMenuOpen(false)}
         userEmail={userEmail}
         onLogout={() => void handleLogout()}
+        onChangePassword={() => setChangePasswordOpen(true)}
       />
 
       <main
@@ -1344,11 +1356,7 @@ function AppShell() {
             outstandingTotal={totals.outstandingTotal}
             totalBilled={totals.totalBilled}
             totalEntries={totals.totalEntries}
-            pendingPaymentsCount={
-              'pendingPaymentsCount' in totals
-                ? totals.pendingPaymentsCount
-                : undefined
-            }
+            pendingPaymentsCount={totals.pendingPaymentsCount}
             entityPluralLabel={mainSection === 'it' ? 'Clients' : 'Companies'}
             entitySingularLabel={mainSection === 'it' ? 'client' : 'company'}
             periodPluralLabel={
@@ -1367,9 +1375,11 @@ function AppShell() {
             }
             totalReceivedNote={
               mainSection === 'gst'
-                ? gstTotalsSummary.unallocatedReceived > 0
+                ? (gstTotalsSummary.unallocatedReceived ?? 0) > 0
                   ? `${GST_FY_RECD_SCOPE_NOTE} ${gstFyUnallocatedSeparateNote(
-                      `₹${formatPlainNumber(gstTotalsSummary.unallocatedReceived)}`
+                      `₹${formatPlainNumber(
+                        gstTotalsSummary.unallocatedReceived ?? 0
+                      )}`
                     )}`
                   : GST_FY_RECD_SCOPE_NOTE
                 : undefined
@@ -1694,6 +1704,13 @@ function AppShell() {
         onOpenDataTransfer={() => setTransferOpen(true)}
         onExportCsv={handleExportCsv}
         onLogout={() => void handleLogout()}
+        onChangePassword={() => setChangePasswordOpen(true)}
+      />
+
+      <ChangePasswordModal
+        open={changePasswordOpen}
+        onClose={() => setChangePasswordOpen(false)}
+        userEmail={userEmail}
       />
 
       <ToastBanner toast={toast} onClose={() => setToast(null)} />

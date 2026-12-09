@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Download,
   FileText,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -41,6 +42,7 @@ interface SidebarProps {
   onCloseMobile: () => void;
   userEmail?: string | null;
   onLogout?: () => void;
+  onChangePassword?: () => void;
 }
 
 type NavItem = {
@@ -64,6 +66,7 @@ export function Sidebar({
   onCloseMobile,
   userEmail,
   onLogout,
+  onChangePassword,
 }: SidebarProps) {
   const isDashboard = activeTab === 'year-summary';
   const isOthersWork = activeTab === 'others-work';
@@ -328,6 +331,19 @@ export function Sidebar({
               >
                 {userEmail}
               </p>
+            )}
+            {onChangePassword && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChangePassword();
+                  onCloseMobile();
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 min-h-[42px] text-[13.5px] font-bold text-[var(--side-ink)] bg-[var(--side-act)] hover:brightness-95 rounded-[13px] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)]"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[var(--teal-disabled)] shrink-0" />
+                <span className="truncate">Change password</span>
+              </button>
             )}
             <button
               type="button"

@@ -22,7 +22,14 @@ const fadeUp = {
   }),
 };
 
-type AuthMode = 'login' | 'forgot' | 'reset' | 'bootstrap';
+type AuthMode =
+  | 'login'
+  | 'forgot'
+  | 'reset'
+  | 'bootstrap'
+  | 'otp-request'
+  | 'otp-verify'
+  | 'otp-reset';
 
 export function LoginPage({ onSuccess }: LoginPageProps) {
   const [mode, setMode] = useState<AuthMode>('login');
@@ -31,6 +38,8 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [otp, setOtp] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -86,8 +95,32 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
     setResetToken('');
     setNewPassword('');
     setConfirmPassword('');
+    setOtp('');
     setShowPassword(false);
     setShowNewPassword(false);
+  };
+
+  const openForgot = async () => {
+    if (bootstrapRequired) return;
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch('/api/auth/recovery/status', {
+        credentials: 'include',
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        smsConfigured?: boolean;
+      };
+      const smsOn = !!data.smsConfigured;
+      switchMode(smsOn ? 'otp-request' : 'forgot');
+      if (!smsOn) {
+        setSuccess(
+          'SMS recovery is not configured. Use offline administrator recovery with your login email.'
+        );
+      }
+    } catch {
+      switchMode('forgot');
+    }
   };
 
   const handleLogin = async (e: FormEvent) => {
@@ -199,6 +232,109 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
     }
   };
 
+  const handleOtpRequest = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/auth/recovery/request-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ mobile: mobile.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+        code?: string;
+      };
+      if (res.status === 503 && data.code === 'SMS_NOT_CONFIGURED') {
+        setSuccess(
+          data.error ||
+            'SMS recovery is not configured. Use offline administrator recovery.'
+        );
+        setMode('forgot');
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(data.error || 'Unable to request a recovery code.');
+      }
+      setSuccess(
+        data.message ||
+          'If that mobile number is registered, a one-time code has been sent.'
+      );
+      setMode('otp-verify');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Request failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOtpVerify = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/auth/recovery/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ mobile: mobile.trim(), otp: otp.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        ok?: boolean;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Invalid or expired code.');
+      }
+      setOtp('');
+      setSuccess('Code verified. Choose a new password.');
+      setMode('otp-reset');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Verification failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOtpReset = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/auth/recovery/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          newPassword,
+          confirmPassword,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'Unable to reset password.');
+      }
+      setSuccess(data.message || 'Password updated. Please sign in.');
+      setNewPassword('');
+      setConfirmPassword('');
+      setMobile('');
+      setMode('login');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Reset failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleBootstrap = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -241,7 +377,13 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
         ? handleForgot
         : mode === 'bootstrap'
           ? handleBootstrap
-          : handleReset;
+          : mode === 'otp-request'
+            ? handleOtpRequest
+            : mode === 'otp-verify'
+              ? handleOtpVerify
+              : mode === 'otp-reset'
+                ? handleOtpReset
+                : handleReset;
 
   const isCompact = useIsCompactLayout();
 
@@ -249,16 +391,28 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
     mode === 'login'
       ? 'Welcome back'
       : mode === 'forgot'
-        ? 'Forgot password'
-        : mode === 'bootstrap'
-          ? 'First-time setup'
-          : 'Reset password';
+        ? 'Offline recovery'
+        : mode === 'otp-request'
+          ? 'Recover with mobile'
+          : mode === 'otp-verify'
+            ? 'Enter verification code'
+            : mode === 'otp-reset'
+              ? 'Choose a new password'
+              : mode === 'bootstrap'
+                ? 'First-time setup'
+                : 'Reset password';
 
   const modeSupport =
     mode === 'login'
-      ? 'Sign in to continue to your IT & GST workspace.'
+      ? 'Sign in to Associate IT & GST Management with your owner account.'
       : mode === 'forgot'
-        ? 'Enter your email. A reset token will be written to a local file on this machine (not emailed).'
+        ? 'Offline administrator recovery: a one-time token is written to a local file on this machine (not emailed or SMS).'
+      : mode === 'otp-request'
+        ? 'Enter the mobile number registered for your owner account. We will send a 6-digit code if SMS recovery is configured.'
+      : mode === 'otp-verify'
+        ? 'Enter the 6-digit code sent to your registered mobile.'
+      : mode === 'otp-reset'
+        ? 'Create a new password for your owner account.'
         : mode === 'bootstrap'
           ? 'Create the administrator account. Use a strong password (12+ chars, upper, lower, number, special).'
           : 'Paste the reset token from data/PASSWORD_RESET_TOKEN.txt, then set a new strong password.';
@@ -302,7 +456,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                   Associate
                 </p>
                 <p className="mt-1 text-[11px] font-medium text-[var(--muted)] tracking-wide">
-                  SRSB · IT &amp; GST Filing Ledger
+                  Associate IT &amp; GST Management
                 </p>
               </div>
 
@@ -318,8 +472,49 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
 
               {/* 5–6. Fields */}
               <div className="mt-6 space-y-3.5">
+                {(mode === 'otp-request' || mode === 'otp-verify') && (
+                  <label className="block">
+                    <span className={labelClass}>Registered mobile</span>
+                    <input
+                      id="recovery-mobile"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      required
+                      value={mobile}
+                      onChange={(e) => setMobile(e.target.value)}
+                      placeholder="10-digit mobile number"
+                      className={fieldClass}
+                      readOnly={mode === 'otp-verify'}
+                    />
+                  </label>
+                )}
+
+                {mode === 'otp-verify' && (
+                  <label className="block">
+                    <span className={labelClass}>6-digit code</span>
+                    <input
+                      id="recovery-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      required
+                      pattern="\d{6}"
+                      maxLength={6}
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="••••••"
+                      className={fieldClass}
+                    />
+                  </label>
+                )}
+
+                {(mode === 'login' ||
+                  mode === 'forgot' ||
+                  mode === 'reset' ||
+                  mode === 'bootstrap') && (
                 <label className="block">
-                  <span className={labelClass}>User Name</span>
+                  <span className={labelClass}>Email or username</span>
                   <motion.div
                     animate={{
                       boxShadow:
@@ -343,6 +538,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     />
                   </motion.div>
                 </label>
+                )}
 
                 {(mode === 'login' || mode === 'bootstrap') && (
                   <label className="block">
@@ -403,6 +599,42 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                   </label>
                 )}
 
+                {mode === 'otp-reset' && (
+                  <>
+                    <label className="block">
+                      <span className={labelClass}>New password</span>
+                      <input
+                        type={showNewPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        required
+                        minLength={12}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={labelClass}>Confirm password</span>
+                      <input
+                        type={showNewPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        required
+                        minLength={12}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((v) => !v)}
+                      className="text-xs font-bold uppercase tracking-wide text-[var(--primary)] cursor-pointer"
+                    >
+                      {showNewPassword ? 'Hide' : 'Show'} passwords
+                    </button>
+                  </>
+                )}
+
                 {mode === 'reset' && (
                   <>
                     <label className="block">
@@ -416,7 +648,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                         onChange={(e) => setResetToken(e.target.value)}
                         onFocus={() => setFocused('token')}
                         onBlur={() => setFocused(null)}
-                        placeholder="Paste token from data/PASSWORD_RESET_TOKEN.txt"
+                        placeholder="Paste token from data/PASSWORD_RESET_TOKEN*.txt"
                         className={`${fieldClass} font-mono text-sm`}
                       />
                     </label>
@@ -504,13 +736,21 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     ? submitting
                       ? 'Sending…'
                       : 'Send reset token'
-                    : mode === 'bootstrap'
+                    : mode === 'otp-request'
                       ? submitting
-                        ? 'Creating admin…'
-                        : 'Create administrator'
-                      : submitting
-                        ? 'Updating…'
-                        : 'Update password'}
+                        ? 'Sending code…'
+                        : 'Send verification code'
+                      : mode === 'otp-verify'
+                        ? submitting
+                          ? 'Verifying…'
+                          : 'Verify code'
+                        : mode === 'bootstrap'
+                          ? submitting
+                            ? 'Creating admin…'
+                            : 'Create administrator'
+                          : submitting
+                            ? 'Updating…'
+                            : 'Update password'}
               </button>
 
               {/* 8–9. Remember / Forgot / mode links */}
@@ -527,7 +767,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                   </label>
                   <button
                     type="button"
-                    onClick={() => switchMode('forgot')}
+                    onClick={() => void openForgot()}
                     className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-[var(--primary)] hover:underline underline-offset-2 cursor-pointer"
                   >
                     Forgot Password?
@@ -563,6 +803,15 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                       className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline underline-offset-2 cursor-pointer"
                     >
                       Request a new token
+                    </button>
+                  )}
+                  {(mode === 'otp-request' || mode === 'otp-verify') && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode('forgot')}
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline underline-offset-2 cursor-pointer"
+                    >
+                      Use offline administrator recovery
                     </button>
                   )}
                 </div>
@@ -745,29 +994,62 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
           >
             <div className="mb-8">
               <h2 className="font-display text-4xl sm:text-[2.75rem] font-extrabold tracking-tight text-[var(--ink)]">
-                {mode === 'login'
-                  ? 'Sign in'
-                  : mode === 'forgot'
-                    ? 'Forgot password'
-                    : mode === 'bootstrap'
-                      ? 'First-time setup'
-                      : 'Reset password'}
+                {modeHeading}
               </h2>
-              <p className="mt-3 text-base text-[var(--muted)]">
-                {mode === 'login'
-                  ? "Drop your email + password. Let's go."
-                  : mode === 'forgot'
-                    ? 'Enter your email. A reset token will be written to a local file on this machine (not emailed).'
-                    : mode === 'bootstrap'
-                      ? 'Create the administrator account. Use a strong password (12+ chars, upper, lower, number, special).'
-                      : 'Paste the reset token from data/PASSWORD_RESET_TOKEN.txt, then set a new strong password.'}
-              </p>
+              <p className="mt-3 text-base text-[var(--muted)]">{modeSupport}</p>
             </div>
 
             <div className="space-y-5">
+              {(mode === 'otp-request' || mode === 'otp-verify') && (
+                <label className="block space-y-2">
+                  <span className="text-base font-medium text-[var(--muted)]">
+                    Registered mobile
+                  </span>
+                  <input
+                    id="recovery-mobile-desktop"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    required
+                    value={mobile}
+                    onChange={(e) => setMobile(e.target.value)}
+                    placeholder="10-digit mobile number"
+                    readOnly={mode === 'otp-verify'}
+                    className="w-full rounded-2xl border border-[var(--line)] bg-[var(--frost-100)] px-4 py-4 text-base text-[var(--ink)] outline-none focus:border-[var(--blue-500)] focus:bg-white"
+                  />
+                </label>
+              )}
+
+              {mode === 'otp-verify' && (
+                <label className="block space-y-2">
+                  <span className="text-base font-medium text-[var(--muted)]">
+                    6-digit code
+                  </span>
+                  <input
+                    id="recovery-otp-desktop"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    required
+                    pattern="\d{6}"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) =>
+                      setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
+                    }
+                    placeholder="••••••"
+                    className="w-full rounded-2xl border border-[var(--line)] bg-[var(--frost-100)] px-4 py-4 text-base text-[var(--ink)] outline-none focus:border-[var(--blue-500)] focus:bg-white"
+                  />
+                </label>
+              )}
+
+              {(mode === 'login' ||
+                mode === 'forgot' ||
+                mode === 'reset' ||
+                mode === 'bootstrap') && (
               <label className="block space-y-2">
                 <span className="text-base font-medium text-[var(--muted)]">
-                  User Name
+                  Email or username
                 </span>
                 <motion.div
                   animate={{
@@ -792,6 +1074,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                   />
                 </motion.div>
               </label>
+              )}
 
               {(mode === 'login' || mode === 'bootstrap') && (
                 <label className="block space-y-2">
@@ -856,6 +1139,39 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                 </label>
               )}
 
+              {mode === 'otp-reset' && (
+                <>
+                  <label className="block space-y-2">
+                    <span className="text-base font-medium text-[var(--muted)]">
+                      New password
+                    </span>
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      required
+                      minLength={12}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full rounded-2xl border border-[var(--line)] bg-[var(--frost-100)] px-4 py-4 text-base text-[var(--ink)] outline-none focus:border-[var(--blue-500)] focus:bg-white"
+                    />
+                  </label>
+                  <label className="block space-y-2">
+                    <span className="text-base font-medium text-[var(--muted)]">
+                      Confirm password
+                    </span>
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      required
+                      minLength={12}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="w-full rounded-2xl border border-[var(--line)] bg-[var(--frost-100)] px-4 py-4 text-base text-[var(--ink)] outline-none focus:border-[var(--blue-500)] focus:bg-white"
+                    />
+                  </label>
+                </>
+              )}
+
               {mode === 'reset' && (
                 <>
                   <label className="block space-y-2">
@@ -871,7 +1187,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                       onChange={(e) => setResetToken(e.target.value)}
                       onFocus={() => setFocused('token')}
                       onBlur={() => setFocused(null)}
-                      placeholder="Paste token from data/PASSWORD_RESET_TOKEN.txt"
+                      placeholder="Paste token from data/PASSWORD_RESET_TOKEN*.txt"
                       className="w-full rounded-2xl border border-[var(--line)] bg-[var(--frost-100)] px-4 py-4 font-mono text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)]/70 focus:border-[var(--blue-500)] focus:bg-white"
                     />
                   </label>
@@ -935,7 +1251,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                 </label>
                 <button
                   type="button"
-                  onClick={() => switchMode('forgot')}
+                  onClick={() => void openForgot()}
                   className="text-sm font-semibold text-[var(--primary)] hover:text-[var(--primary-hover)] cursor-pointer underline-offset-2 hover:underline"
                 >
                   Forgot password?
@@ -971,6 +1287,15 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     className="text-sm font-semibold text-[var(--primary)] hover:text-[var(--primary-hover)] cursor-pointer underline-offset-2 hover:underline"
                   >
                     Request a new token
+                  </button>
+                )}
+                {(mode === 'otp-request' || mode === 'otp-verify') && (
+                  <button
+                    type="button"
+                    onClick={() => switchMode('forgot')}
+                    className="text-sm font-semibold text-[var(--primary)] hover:text-[var(--primary-hover)] cursor-pointer underline-offset-2 hover:underline"
+                  >
+                    Use offline administrator recovery
                   </button>
                 )}
               </div>
@@ -1018,24 +1343,32 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
               <span className="relative">
                 {mode === 'login'
                   ? submitting
-                    ? 'Locking you in…'
+                    ? 'Signing in…'
                     : 'Sign in →'
                   : mode === 'forgot'
                     ? submitting
                       ? 'Sending…'
                       : 'Send reset token →'
-                    : mode === 'bootstrap'
+                    : mode === 'otp-request'
                       ? submitting
-                        ? 'Creating admin…'
-                        : 'Create administrator →'
-                      : submitting
-                        ? 'Updating…'
-                        : 'Update password →'}
+                        ? 'Sending code…'
+                        : 'Send verification code →'
+                      : mode === 'otp-verify'
+                        ? submitting
+                          ? 'Verifying…'
+                          : 'Verify code →'
+                        : mode === 'bootstrap'
+                          ? submitting
+                            ? 'Creating admin…'
+                            : 'Create administrator →'
+                          : submitting
+                            ? 'Updating…'
+                            : 'Update password →'}
               </span>
             </motion.button>
 
             <p className="mt-6 text-center text-sm text-[var(--muted)]">
-              SRSB Associate · IT &amp; GST Filing Ledger
+              Associate IT &amp; GST Management · Authorized access only
             </p>
           </motion.form>
         </section>

@@ -76,6 +76,7 @@ import {
   type ResolvedAuthBackend,
 } from './src/auth/authBackend.ts';
 import {
+  clearExpiredLocalResetTokenFile,
   clearLocalResetTokenFile,
   jsonResetTokenPath,
   postgresResetTokenPath,
@@ -87,6 +88,7 @@ import { assertE2eHasNoDatabase } from './scripts/e2e-db-guard.mjs';
 import {
   createPasswordResetChallenge,
   consumePasswordResetChallenge,
+  invalidatePasswordResetChallenges,
   PasswordResetStoreError,
 } from './src/db/passwordResetStore.ts';
 import {
@@ -94,6 +96,35 @@ import {
   getPgSessionByRawToken,
   revokePgSessionByRawToken,
 } from './src/db/sessionStore.ts';
+import { normalizeMobileE164, maskMobileE164 } from './src/auth/mobileNormalize.ts';
+import {
+  getSmsProvider,
+  smsRecoveryStatus,
+} from './src/auth/smsProvider.ts';
+import { consumeOtpSendAllowance } from './src/auth/otpSendLimits.ts';
+import {
+  clearPendingMobile,
+  readPendingMobile,
+  writePendingMobile,
+} from './src/auth/pendingMobileStore.ts';
+import {
+  findOwnerByVerifiedMobile,
+  getOwnerMobileStatus,
+  setVerifiedOwnerMobile,
+  DuplicateMobileError,
+} from './src/db/ownerMobileStore.ts';
+import {
+  createOtpChallenge,
+  verifyOtpChallenge,
+  createRecoveryTicket,
+  consumeRecoveryTicket,
+  invalidateUnconsumedOtpChallenges,
+  getPendingMobileForChallenge,
+  OtpStoreError,
+  RECOVERY_TICKET_TTL_MS,
+} from './src/db/otpChallengeStore.ts';
+import { changeOwnerPassword, ChangePasswordError } from './src/db/changePassword.ts';
+import { recordAuthAuditEvent } from './src/db/authAuditStore.ts';
 import {
   resolveBusinessDataBackend,
   type ResolvedBusinessDataBackend,
@@ -108,6 +139,7 @@ import {
 import {
   clipField,
   FIELD_LIMITS,
+  isPlausibleEmailAddress,
   isValidPanFormat,
   normalizePanInput,
   validateOptionalPhone,
@@ -256,13 +288,16 @@ function resolveDataDir(): string {
 const DATA_DIR = resolveDataDir();
 const DATA_FILE = path.join(DATA_DIR, 'ledger.json');
 const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
-/** Local out-of-band delivery for JSON-auth reset tokens (no SMTP). Never commit. */
-const RESET_TOKEN_FILE = jsonResetTokenPath(DATA_DIR);
+/** Lazy — secure recovery dir must not block ordinary login startup. */
+function getJsonResetTokenFile(): string {
+  return jsonResetTokenPath(DATA_DIR);
+}
 const PORT = Number(process.env.PORT) || 3000;
 /** Local UAT default: loopback only. Override with HOST (never silently defaults to 0.0.0.0). */
 const HOST = (process.env.HOST || '127.0.0.1').trim() || '127.0.0.1';
 
 const SESSION_COOKIE = 'tl_session';
+const RECOVERY_COOKIE = 'tl_recovery';
 const RESET_TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes (JSON path; PG store has its own TTL)
 const sessions = new Map<string, { email: string; expiresAt: number }>();
 /** Set when auth.json exists but cannot be parsed — never auto-overwrite with defaults. */
@@ -534,12 +569,16 @@ function rateLimitRetryAfterSec(key: string, windowMs: number): number {
 }
 
 function clearResetTokenFile(): void {
-  clearLocalResetTokenFile(RESET_TOKEN_FILE);
+  try {
+    clearLocalResetTokenFile(getJsonResetTokenFile());
+  } catch {
+    // ignore
+  }
 }
 
 function writeResetTokenFile(token: string, expiresAt: Date): void {
   ensureDataDir();
-  writeLocalResetTokenFile(RESET_TOKEN_FILE, token, expiresAt);
+  writeLocalResetTokenFile(getJsonResetTokenFile(), token, expiresAt);
 }
 
 function writePostgresResetTokenFile(
@@ -548,15 +587,80 @@ function writePostgresResetTokenFile(
   expiresAt: Date
 ): void {
   ensureDataDir();
-  writeLocalResetTokenFile(
-    postgresResetTokenPath(DATA_DIR, email),
-    token,
-    expiresAt
-  );
+  const filePath = postgresResetTokenPath(DATA_DIR, email);
+  clearExpiredLocalResetTokenFile(filePath, expiresAt);
+  writeLocalResetTokenFile(filePath, token, expiresAt);
 }
 
 function clearPostgresResetTokenFile(email: string): void {
-  clearLocalResetTokenFile(postgresResetTokenPath(DATA_DIR, email));
+  try {
+    clearLocalResetTokenFile(postgresResetTokenPath(DATA_DIR, email));
+  } catch {
+    // ignore path resolution failures during cleanup
+  }
+}
+
+/** Cookie payload binds owner id to the single-use ticket (no email disclosure). */
+function encodeRecoveryCookieValue(userId: string, rawTicket: string): string {
+  return `${userId}.${rawTicket}`;
+}
+
+function parseRecoveryCookieValue(
+  raw: string
+): { userId: string; ticket: string } | null {
+  const s = String(raw || '').trim();
+  const dot = s.indexOf('.');
+  if (dot <= 0) return null;
+  const userId = s.slice(0, dot);
+  const ticket = s.slice(dot + 1);
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      userId
+    ) ||
+    !ticket
+  ) {
+    return null;
+  }
+  return { userId, ticket };
+}
+
+function setRecoveryCookie(
+  res: express.Response,
+  userId: string,
+  rawTicket: string,
+  req?: express.Request
+): void {
+  const maxAge = Math.floor(RECOVERY_TICKET_TTL_MS / 1000);
+  const secure = shouldUseSecureCookie(req);
+  const value = encodeURIComponent(
+    encodeRecoveryCookieValue(userId, rawTicket)
+  );
+  let header = `${RECOVERY_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+  if (secure) header += '; Secure';
+  res.append('Set-Cookie', header);
+}
+
+function clearRecoveryCookie(res: express.Response, req?: express.Request): void {
+  const secure = shouldUseSecureCookie(req);
+  let header = `${RECOVERY_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+  if (secure) header += '; Secure';
+  res.append('Set-Cookie', header);
+}
+
+function readRecoveryCookieRaw(req: express.Request): string {
+  const cookies = parseCookies(req.headers.cookie);
+  if (cookies[RECOVERY_COOKIE]) return cookies[RECOVERY_COOKIE];
+  // Body fallback for non-browser test clients that cannot set cookies.
+  return String(req.body?.recoveryTicket || '').trim();
+}
+
+async function resolveDurablePendingMobile(
+  pool: ReturnType<typeof getPool>,
+  userId: string
+): Promise<string | null> {
+  const fromDb = await getPendingMobileForChallenge(pool, userId);
+  if (fromDb) return fromDb;
+  return readPendingMobile(DATA_DIR, userId);
 }
 
 const GENERIC_FORGOT_MESSAGE =
@@ -680,10 +784,20 @@ async function requireAuth(
       res.status(401).json({ error: 'Unauthorized. Please log in.' });
       return;
     }
+    // Preserve separate owner identity for audit and authenticated mutations.
+    res.locals.authSession = session;
     next();
   } catch (err) {
     next(err);
   }
+}
+
+/** Read the authenticated owner attached by requireAuth (for future mutation audits). */
+export function getAuthSessionFromLocals(
+  res: express.Response
+): ResolvedSession | null {
+  const s = res.locals?.authSession as ResolvedSession | undefined;
+  return s || null;
 }
 
 /** Shared AY / GST month ordering — single implementation in ledgerUtils. */
@@ -748,7 +862,7 @@ function sanitizeOthersWorkRecord(
   }
   const phone = String(input.phone ?? existing?.phone ?? '').trim();
   const email = String(input.email ?? existing?.email ?? '').trim().toLowerCase();
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email && !isPlausibleEmailAddress(email)) {
     throw new BusinessRouteError(400, 'Enter a valid email address.');
   }
   const date = String(input.date ?? existing?.date ?? '').trim();
@@ -1849,15 +1963,30 @@ async function startServer() {
         if (!user || !passwordOk) {
           recordRateLimitAttempt(ipKey, LOGIN_RATE_WINDOW_MS);
           recordRateLimitAttempt(accountKey, LOGIN_RATE_WINDOW_MS);
+          await recordAuthAuditEvent(pool, {
+            organizationId: orgId,
+            userId: user?.id || null,
+            actorEmail: email,
+            eventType: 'login_failure',
+            ip: requestClientIp(req),
+          });
           res.status(401).json({ error: 'Invalid email or password.' });
           return;
         }
         clearRateLimitKey(accountKey);
         const created = await createPgSession(pool, user.id, user.email);
         setSessionCookie(res, created.rawToken, req);
+        await recordAuthAuditEvent(pool, {
+          organizationId: orgId,
+          userId: user.id,
+          actorEmail: user.email,
+          eventType: 'login_success',
+          ip: requestClientIp(req),
+        });
         res.json({
           ok: true,
           email: user.email,
+          userId: user.id,
           expiresInMs: SESSION_TTL_MS,
         });
         return;
@@ -1937,7 +2066,26 @@ async function startServer() {
               user.id,
               rawToken
             );
-            writePostgresResetTokenFile(user.email, rawToken, created.expiresAt);
+            try {
+              writePostgresResetTokenFile(
+                user.email,
+                rawToken,
+                created.expiresAt
+              );
+              await recordAuthAuditEvent(pool, {
+                organizationId: AUTH_BACKEND.organizationId,
+                userId: user.id,
+                actorEmail: user.email,
+                eventType: 'recovery_offline_issued',
+                ip: requestClientIp(req),
+              });
+            } catch {
+              // Fail closed: no usable challenge without secure out-of-band delivery.
+              await invalidatePasswordResetChallenges(pool, user.id);
+              console.error(
+                '[security] Unable to write offline recovery token to secure storage.'
+              );
+            }
             // Intentionally do not log the token.
           }
         }
@@ -1964,7 +2112,13 @@ async function startServer() {
           },
           updatedAt: new Date().toISOString(),
         });
-        writeResetTokenFile(rawToken, expiresAt);
+        try {
+          writeResetTokenFile(rawToken, expiresAt);
+        } catch {
+          console.error(
+            '[security] Unable to write offline recovery token to secure storage.'
+          );
+        }
         // Intentionally do not log the token.
       }
 
@@ -2040,7 +2194,16 @@ async function startServer() {
           throw err;
         }
         clearPostgresResetTokenFile(user.email);
+        await recordAuthAuditEvent(pool, {
+          organizationId: AUTH_BACKEND.organizationId,
+          userId: user.id,
+          actorEmail: user.email,
+          eventType: 'password_reset',
+          ip: requestClientIp(req),
+          detail: 'offline_token',
+        });
         clearSessionCookie(res, req);
+        clearRecoveryCookie(res, req);
         res.json({
           ok: true,
           message: 'Password updated. Please sign in with your new password.',
@@ -2097,11 +2260,579 @@ async function startServer() {
     }
   });
 
+  /**
+   * Authenticated password change. Keeps the current session; revokes others.
+   * Owners cannot change each other's passwords (bound to the caller's session).
+   */
+  app.post('/api/auth/change-password', async (req, res, next) => {
+    try {
+      const session = await resolveSession(req);
+      if (!session) {
+        res.status(401).json({ error: 'Unauthorized. Please log in.' });
+        return;
+      }
+      const currentPassword = String(req.body?.currentPassword || '');
+      const newPassword = String(req.body?.newPassword || '');
+      const confirmPassword = String(req.body?.confirmPassword || '');
+      if (!currentPassword || !newPassword || !confirmPassword) {
+        res.status(400).json({
+          error: 'Current password and new password confirmation are required.',
+        });
+        return;
+      }
+
+      if (AUTH_BACKEND.kind === 'postgres') {
+        if (!session.userId) {
+          res.status(401).json({ error: 'Unauthorized. Please log in.' });
+          return;
+        }
+        const pool = getPool();
+        try {
+          await changeOwnerPassword(pool, {
+            userId: session.userId,
+            email: session.email,
+            currentPassword,
+            newPassword,
+            confirmPassword,
+            keepRawSessionToken: session.token,
+          });
+        } catch (err) {
+          if (err instanceof ChangePasswordError) {
+            if (err.code === 'invalid_current') {
+              res.status(401).json({ error: 'Current password is incorrect.' });
+              return;
+            }
+            if (err.code === 'mismatch') {
+              res.status(400).json({
+                error: 'New password and confirm password do not match.',
+              });
+              return;
+            }
+            if (err.code === 'policy') {
+              const policy = validatePasswordPolicy(newPassword, {
+                email: session.email,
+              });
+              res.status(400).json({
+                error: policy.ok
+                  ? 'Password does not meet requirements.'
+                  : policy.error,
+              });
+              return;
+            }
+            res.status(400).json({ error: 'Unable to change password.' });
+            return;
+          }
+          throw err;
+        }
+        await recordAuthAuditEvent(pool, {
+          organizationId: AUTH_BACKEND.organizationId,
+          userId: session.userId,
+          actorEmail: session.email,
+          eventType: 'password_change',
+          ip: requestClientIp(req),
+        });
+        res.json({ ok: true, message: 'Password updated.' });
+        return;
+      }
+
+      // JSON single-admin path
+      const auth = readAuth();
+      if (!auth || session.email !== auth.email) {
+        res.status(401).json({ error: 'Unauthorized. Please log in.' });
+        return;
+      }
+      if (!verifySecret(currentPassword, auth.passwordSalt, auth.passwordHash)) {
+        res.status(401).json({ error: 'Current password is incorrect.' });
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        res.status(400).json({
+          error: 'New password and confirm password do not match.',
+        });
+        return;
+      }
+      const policy = validatePasswordPolicy(newPassword, { email: auth.email });
+      if (!policy.ok) {
+        res.status(400).json({ error: policy.error });
+        return;
+      }
+      const nextPassword = hashSecret(newPassword);
+      writeAuth({
+        ...auth,
+        passwordSalt: nextPassword.salt,
+        passwordHash: nextPassword.hash,
+        passwordReset: null,
+        updatedAt: new Date().toISOString(),
+      });
+      // Keep only the current JSON session.
+      for (const [tok, sess] of [...sessions.entries()]) {
+        if (tok !== session.token) sessions.delete(tok);
+        else void sess;
+      }
+      res.json({ ok: true, message: 'Password updated.' });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /** Public recovery capability probe — does not reveal accounts. */
+  app.get('/api/auth/recovery/status', (_req, res) => {
+    const status = smsRecoveryStatus(process.env);
+    res.json({
+      smsConfigured: status.smsConfigured,
+      provider: status.provider,
+      offlineRecoveryAvailable: status.offlineRecoveryAvailable,
+      authBackend: AUTH_BACKEND.kind,
+    });
+  });
+
+  /**
+   * Request an SMS OTP for password recovery by registered mobile.
+   * Generic responses only. Refuses pretend-send when SMS is not configured.
+   */
+  app.post('/api/auth/recovery/request-otp', async (req, res, next) => {
+    try {
+      if (AUTH_BACKEND.kind !== 'postgres') {
+        res.status(503).json({
+          ok: false,
+          code: 'SMS_NOT_CONFIGURED',
+          error:
+            'SMS recovery requires PostgreSQL authentication. Use offline administrator recovery on this server.',
+          offlineRecoveryAvailable: true,
+        });
+        return;
+      }
+
+      const sms = getSmsProvider();
+      if (!sms.configured) {
+        res.status(503).json({
+          ok: false,
+          code: 'SMS_NOT_CONFIGURED',
+          error:
+            'SMS recovery is not configured. Use offline administrator recovery, or ask an administrator to configure the SMS provider.',
+          offlineRecoveryAvailable: true,
+        });
+        return;
+      }
+
+      const normalized = normalizeMobileE164(String(req.body?.mobile || ''));
+      // Always return a generic success shape when the number format is valid,
+      // whether or not it matches an owner — no account enumeration.
+      const generic = {
+        ok: true,
+        message:
+          'If that mobile number is registered for an owner account, a one-time code has been sent.',
+      };
+      if (!normalized.ok) {
+        res.status(400).json({ error: normalized.error });
+        return;
+      }
+
+      const pool = getPool();
+      const orgId = AUTH_BACKEND.organizationId!;
+      const user = await findOwnerByVerifiedMobile(
+        pool,
+        orgId,
+        normalized.e164
+      );
+
+      // Apply mobile (+ IP / owner) limits even when no owner matches — anti-enumeration.
+      const limit = consumeOtpSendAllowance(rateLimitBuckets, {
+        ip: requestClientIp(req),
+        mobileE164: normalized.e164,
+        ownerUserId: user?.id || null,
+        purpose: 'password_recovery',
+      });
+      if (!limit.ok) {
+        res.status(429).json({
+          error: 'Too many recovery requests. Please try again later.',
+          retryAfterSec: limit.retryAfterSec,
+        });
+        return;
+      }
+
+      if (user) {
+        const created = await createOtpChallenge(
+          pool,
+          user.id,
+          'password_recovery'
+        );
+        const sendResult = await sms.send({
+          toE164: normalized.e164,
+          purpose: 'password_recovery',
+          body: `ASSOCIATE recovery code: ${created.otp}. Valid for 10 minutes. Do not share.`,
+        });
+        if (!sendResult.ok) {
+          await invalidateUnconsumedOtpChallenges(
+            pool,
+            user.id,
+            'password_recovery'
+          );
+          // Generic shape — do not claim an SMS was sent.
+          res.status(503).json({
+            ok: false,
+            code: sendResult.code,
+            error:
+              'Unable to deliver a recovery code right now. Try again later or use offline administrator recovery.',
+            offlineRecoveryAvailable: true,
+          });
+          return;
+        }
+        await recordAuthAuditEvent(pool, {
+          organizationId: orgId,
+          userId: user.id,
+          actorEmail: user.email,
+          eventType: 'otp_request',
+          ip: requestClientIp(req),
+          detail: `mobile=${maskMobileE164(normalized.e164)}`,
+        });
+      }
+      res.json(generic);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /**
+   * Verify recovery OTP and issue a short-lived HttpOnly recovery cookie.
+   * Does not return the ticket or owner email in JSON.
+   */
+  app.post('/api/auth/recovery/verify-otp', async (req, res, next) => {
+    try {
+      if (!allowRateLimit(clientKey(req, 'otp-verify'), 20, 15 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Too many verification attempts. Please try again later.',
+        });
+        return;
+      }
+      if (AUTH_BACKEND.kind !== 'postgres') {
+        res.status(401).json({ error: 'Invalid or expired code.' });
+        return;
+      }
+
+      const normalized = normalizeMobileE164(String(req.body?.mobile || ''));
+      const otp = String(req.body?.otp || '').trim();
+      if (!normalized.ok || !/^\d{6}$/.test(otp)) {
+        res.status(401).json({ error: 'Invalid or expired code.' });
+        return;
+      }
+
+      const pool = getPool();
+      const orgId = AUTH_BACKEND.organizationId!;
+      const user = await findOwnerByVerifiedMobile(
+        pool,
+        orgId,
+        normalized.e164
+      );
+      if (!user) {
+        res.status(401).json({ error: 'Invalid or expired code.' });
+        return;
+      }
+
+      try {
+        await verifyOtpChallenge(pool, user.id, 'password_recovery', otp);
+      } catch (err) {
+        await recordAuthAuditEvent(pool, {
+          organizationId: orgId,
+          userId: user.id,
+          actorEmail: user.email,
+          eventType: 'otp_verify_failure',
+          ip: requestClientIp(req),
+        });
+        if (err instanceof OtpStoreError) {
+          res.status(401).json({ error: 'Invalid or expired code.' });
+          return;
+        }
+        throw err;
+      }
+
+      const ticket = await createRecoveryTicket(pool, user.id);
+      await recordAuthAuditEvent(pool, {
+        organizationId: orgId,
+        userId: user.id,
+        actorEmail: user.email,
+        eventType: 'otp_verify_success',
+        ip: requestClientIp(req),
+      });
+      setRecoveryCookie(res, user.id, ticket.rawTicket, req);
+      res.json({
+        ok: true,
+        expiresAt: ticket.expiresAt.toISOString(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /**
+   * Complete password reset after OTP verification (recovery cookie / ticket).
+   * Invalidates that owner's sessions. Owner binding comes from the cookie.
+   */
+  app.post('/api/auth/recovery/reset-password', async (req, res, next) => {
+    try {
+      if (!allowRateLimit(clientKey(req, 'otp-reset'), 10, 15 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Too many reset attempts. Please try again later.',
+        });
+        return;
+      }
+      if (AUTH_BACKEND.kind !== 'postgres') {
+        res.status(401).json({ error: 'Unable to reset password.' });
+        return;
+      }
+
+      const parsed = parseRecoveryCookieValue(readRecoveryCookieRaw(req));
+      const newPassword = String(req.body?.newPassword || '');
+      const confirmPassword = String(req.body?.confirmPassword || '');
+      if (!parsed || !newPassword || !confirmPassword) {
+        res.status(400).json({
+          error: 'Recovery session and new password confirmation are required.',
+        });
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        res.status(400).json({
+          error: 'New password and confirm password do not match.',
+        });
+        return;
+      }
+      const policy = validatePasswordPolicy(newPassword);
+      if (!policy.ok) {
+        res.status(400).json({ error: policy.error });
+        return;
+      }
+
+      const pool = getPool();
+      const orgId = AUTH_BACKEND.organizationId!;
+      // Optional email in body must match the cookie-bound owner when provided
+      // (legacy test clients); never required for the browser cookie flow.
+      const emailHint = String(req.body?.email || '')
+        .trim()
+        .toLowerCase();
+      if (emailHint) {
+        const byEmail = await findOwnerByEmail(pool, orgId, emailHint);
+        if (!byEmail || byEmail.id !== parsed.userId) {
+          res.status(401).json({ error: 'Unable to reset password.' });
+          return;
+        }
+      }
+
+      const nextPassword = hashSecret(newPassword);
+      try {
+        await consumeRecoveryTicket(
+          pool,
+          parsed.userId,
+          parsed.ticket,
+          nextPassword
+        );
+      } catch (err) {
+        if (err instanceof OtpStoreError) {
+          res.status(401).json({ error: 'Unable to reset password.' });
+          return;
+        }
+        throw err;
+      }
+
+      await recordAuthAuditEvent(pool, {
+        organizationId: orgId,
+        userId: parsed.userId,
+        actorEmail: emailHint || null,
+        eventType: 'password_reset',
+        ip: requestClientIp(req),
+        detail: 'otp_recovery',
+      });
+      clearSessionCookie(res, req);
+      clearRecoveryCookie(res, req);
+      res.json({
+        ok: true,
+        message: 'Password updated. Please sign in with your new password.',
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /**
+   * Register / verify a recovery mobile for the logged-in owner (OTP required when SMS configured).
+   * Step 1: request verification OTP to the new mobile.
+   */
+  app.post('/api/auth/mobile/request-verify', async (req, res, next) => {
+    try {
+      const session = await resolveSession(req);
+      if (!session?.userId || AUTH_BACKEND.kind !== 'postgres') {
+        res.status(401).json({ error: 'Unauthorized. Please log in.' });
+        return;
+      }
+      const sms = getSmsProvider();
+      if (!sms.configured) {
+        res.status(503).json({
+          code: 'SMS_NOT_CONFIGURED',
+          error:
+            'SMS is not configured. A verified mobile cannot be registered until an SMS provider is configured.',
+        });
+        return;
+      }
+      const normalized = normalizeMobileE164(String(req.body?.mobile || ''));
+      if (!normalized.ok) {
+        res.status(400).json({ error: normalized.error });
+        return;
+      }
+
+      const limit = consumeOtpSendAllowance(rateLimitBuckets, {
+        ip: requestClientIp(req),
+        mobileE164: normalized.e164,
+        ownerUserId: session.userId,
+        purpose: 'mobile_verify',
+      });
+      if (!limit.ok) {
+        res.status(429).json({
+          error: 'Too many requests. Please try again later.',
+          retryAfterSec: limit.retryAfterSec,
+        });
+        return;
+      }
+
+      const pool = getPool();
+      const created = await createOtpChallenge(
+        pool,
+        session.userId,
+        'mobile_verify',
+        normalized.e164
+      );
+      try {
+        writePendingMobile(
+          DATA_DIR,
+          session.userId,
+          normalized.e164,
+          created.expiresAt
+        );
+      } catch {
+        await invalidateUnconsumedOtpChallenges(
+          pool,
+          session.userId,
+          'mobile_verify'
+        );
+        res.status(503).json({
+          error: 'Unable to store mobile verification state securely.',
+        });
+        return;
+      }
+
+      const sendResult = await sms.send({
+        toE164: normalized.e164,
+        purpose: 'mobile_verify',
+        body: `ASSOCIATE mobile verification code: ${created.otp}. Valid for 10 minutes.`,
+      });
+      if (!sendResult.ok) {
+        await invalidateUnconsumedOtpChallenges(
+          pool,
+          session.userId,
+          'mobile_verify'
+        );
+        clearPendingMobile(DATA_DIR, session.userId);
+        res.status(503).json({
+          code: sendResult.code,
+          error: 'Unable to deliver a verification code right now.',
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        message: 'If the number can receive SMS, a verification code was sent.',
+        maskedMobile: maskMobileE164(normalized.e164),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/auth/mobile/confirm-verify', async (req, res, next) => {
+    try {
+      const session = await resolveSession(req);
+      if (!session?.userId || AUTH_BACKEND.kind !== 'postgres') {
+        res.status(401).json({ error: 'Unauthorized. Please log in.' });
+        return;
+      }
+      const otp = String(req.body?.otp || '').trim();
+      const pool = getPool();
+      const pending = await resolveDurablePendingMobile(pool, session.userId);
+      if (!pending || !/^\d{6}$/.test(otp)) {
+        res.status(401).json({ error: 'Invalid or expired code.' });
+        return;
+      }
+      try {
+        await verifyOtpChallenge(pool, session.userId, 'mobile_verify', otp);
+      } catch {
+        res.status(401).json({ error: 'Invalid or expired code.' });
+        return;
+      }
+      try {
+        await setVerifiedOwnerMobile(pool, session.userId, pending);
+      } catch (err) {
+        clearPendingMobile(DATA_DIR, session.userId);
+        if (err instanceof DuplicateMobileError) {
+          res.status(409).json({
+            error:
+              'That mobile number cannot be registered for this account.',
+          });
+          return;
+        }
+        throw err;
+      }
+      clearPendingMobile(DATA_DIR, session.userId);
+      await recordAuthAuditEvent(pool, {
+        organizationId: AUTH_BACKEND.organizationId,
+        userId: session.userId,
+        actorEmail: session.email,
+        eventType: 'mobile_verified',
+        ip: requestClientIp(req),
+        detail: `mobile=${maskMobileE164(pending)}`,
+      });
+      res.json({
+        ok: true,
+        message: 'Mobile number verified for password recovery.',
+        maskedMobile: maskMobileE164(pending),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/auth/mobile/status', async (req, res, next) => {
+    try {
+      const session = await resolveSession(req);
+      if (!session?.userId || AUTH_BACKEND.kind !== 'postgres') {
+        res.status(401).json({ error: 'Unauthorized. Please log in.' });
+        return;
+      }
+      const status = await getOwnerMobileStatus(getPool(), session.userId);
+      res.json({
+        verified: status.verified,
+        maskedMobile: status.mobileE164
+          ? maskMobileE164(status.mobileE164)
+          : null,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.post('/api/auth/logout', async (req, res, next) => {
     try {
+      const session = await resolveSession(req);
       const token = readSessionToken(req);
       if (AUTH_BACKEND.kind === 'postgres') {
-        await revokePgSessionByRawToken(getPool(), token);
+        const pool = getPool();
+        await revokePgSessionByRawToken(pool, token);
+        if (session) {
+          await recordAuthAuditEvent(pool, {
+            organizationId: AUTH_BACKEND.organizationId,
+            userId: session.userId || null,
+            actorEmail: session.email,
+            eventType: 'logout',
+            ip: requestClientIp(req),
+          });
+        }
       } else {
         destroySession(token);
       }
@@ -2119,7 +2850,11 @@ async function startServer() {
         res.status(401).json({ authenticated: false });
         return;
       }
-      res.json({ authenticated: true, email: session.email });
+      res.json({
+        authenticated: true,
+        email: session.email,
+        userId: session.userId || null,
+      });
     } catch (err) {
       next(err);
     }
@@ -3143,7 +3878,9 @@ async function startServer() {
             'resolution.acknowledged must be a list of acknowledgement tokens (code:digest) copied from the review.',
         };
       }
-      out.acknowledged = [...new Set(r.acknowledged as string[])].sort();
+      out.acknowledged = [...new Set(r.acknowledged as string[])].sort((a, b) =>
+        a.localeCompare(b)
+      );
     }
     return { ok: true, value: out };
   }

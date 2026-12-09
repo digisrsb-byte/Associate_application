@@ -67,6 +67,26 @@ async function withTransaction<T>(
   }
 }
 
+/** Mark all unconsumed reset challenges for a user as consumed (fail-closed delivery). */
+export async function invalidatePasswordResetChallenges(
+  pool: DbPool,
+  userId: string
+): Promise<number> {
+  const client = await pool.connect();
+  try {
+    const res = await client.query(
+      `UPDATE password_reset_challenges
+       SET consumed_at = NOW()
+       WHERE user_id = $1::uuid
+         AND consumed_at IS NULL`,
+      [userId]
+    );
+    return res.rowCount || 0;
+  } finally {
+    client.release();
+  }
+}
+
 /**
  * Create a single-use reset challenge for one user.
  * Stores only token_salt / token_hash. Supersedes any prior unconsumed challenge.

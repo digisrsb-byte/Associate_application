@@ -1,19 +1,36 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+﻿import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import type pg from 'pg';
 import { hashSecret, verifySecret } from '../../authCrypto.ts';
 import {
   createPasswordResetChallenge,
   consumePasswordResetChallenge,
   PasswordResetStoreError,
   PASSWORD_RESET_TTL_MS,
+  type DbClient,
   type DbPool,
 } from '../../src/db/passwordResetStore.ts';
 
 type QueryCall = { text: string; values?: unknown[] };
 
-function createMockPool(handler: (call: QueryCall) => {
-  rowCount: number;
-  rows: Record<string, unknown>[];
-}): {
+function queryResult(
+  rows: Record<string, unknown>[] = [],
+  rowCount?: number
+): pg.QueryResult<Record<string, unknown>> {
+  return {
+    rows,
+    rowCount: rowCount ?? rows.length,
+    command: '',
+    oid: 0,
+    fields: [],
+  };
+}
+
+function createMockPool(
+  handler: (call: QueryCall) => {
+    rowCount: number;
+    rows: Record<string, unknown>[];
+  }
+): {
   pool: DbPool;
   calls: QueryCall[];
   release: ReturnType<typeof vi.fn>;
@@ -23,19 +40,24 @@ function createMockPool(handler: (call: QueryCall) => {
   let failPredicate: ((text: string) => boolean) | null = null;
 
   const release = vi.fn();
-  const client = {
-    query: vi.fn(async (text: string, values?: unknown[]) => {
+  const client: DbClient & { release: () => void } = {
+    query: async (text: string, values?: unknown[]) => {
       const call = { text, values };
       calls.push(call);
       if (failPredicate && failPredicate(text)) {
         failPredicate = null;
         throw new Error('simulated query failure');
       }
-      if (/^\s*BEGIN\s*$/i.test(text) || /^\s*COMMIT\s*$/i.test(text) || /^\s*ROLLBACK\s*$/i.test(text)) {
-        return { rowCount: 0, rows: [] };
+      if (
+        /^\s*BEGIN\s*$/i.test(text) ||
+        /^\s*COMMIT\s*$/i.test(text) ||
+        /^\s*ROLLBACK\s*$/i.test(text)
+      ) {
+        return queryResult([], 0);
       }
-      return handler(call);
-    }),
+      const partial = handler(call);
+      return queryResult(partial.rows, partial.rowCount);
+    },
     release,
   };
 

@@ -3,6 +3,7 @@ import {
   Building2,
   Download,
   FileSpreadsheet,
+  KeyRound,
   LogOut,
   SlidersHorizontal,
   Smartphone,
@@ -24,6 +25,7 @@ interface MobileMoreSheetProps {
   onOpenDataTransfer: () => void;
   onExportCsv: () => void;
   onLogout: () => void;
+  onChangePassword?: () => void;
 }
 
 export function MobileMoreSheet({
@@ -37,6 +39,7 @@ export function MobileMoreSheet({
   onOpenDataTransfer,
   onExportCsv,
   onLogout,
+  onChangePassword,
 }: MobileMoreSheetProps) {
   if (!open) return null;
 
@@ -180,6 +183,19 @@ export function MobileMoreSheet({
             </div>
           </section>
 
+          {onChangePassword ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onChangePassword();
+              }}
+              className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--frost-100)] text-[var(--ink)] text-sm font-bold cursor-pointer mb-2"
+            >
+              <KeyRound className="w-4 h-4" />
+              Change password
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => {

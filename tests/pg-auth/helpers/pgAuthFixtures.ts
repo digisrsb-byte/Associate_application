@@ -27,14 +27,14 @@ const DEFAULT_OWNER_B_EMAIL = 'pg-auth-owner-b@example.com';
 const DEFAULT_OWNER_A_PASSWORD = 'PgAuth-OwnerA-Pass!99';
 const DEFAULT_OWNER_B_PASSWORD = 'PgAuth-OwnerB-Pass!99';
 
-type DbClient = {
+export type DbClient = {
   query: (
     text: string,
     values?: unknown[]
   ) => Promise<pg.QueryResult<Record<string, unknown>>>;
 };
 
-type DbPool = {
+export type DbPool = {
   connect: () => Promise<DbClient & { release: () => void }>;
 };
 
@@ -145,8 +145,48 @@ async function insertOwnerUser(
 }
 
 /**
+ * True when public.<table> exists. Uses to_regclass so a missing table never
+ * aborts an open PostgreSQL transaction (unlike DELETE + .catch()).
+ */
+export async function publicTableExists(
+  client: DbClient,
+  tableName: string
+): Promise<boolean> {
+  const safe = String(tableName || '').trim();
+  if (!/^[a-z][a-z0-9_]*$/i.test(safe)) {
+    throw new Error(`Refusing unsafe table name for existence check: ${tableName}`);
+  }
+  const res = await client.query(
+    `SELECT to_regclass($1) IS NOT NULL AS present`,
+    [`public.${safe}`]
+  );
+  return Boolean(res.rows[0]?.present);
+}
+
+/**
+ * DELETE scoped rows from an optional table. Skips only when the table is
+ * absent. Any other query error propagates (does not swallow).
+ */
+export async function deleteScopedIfTableExists(
+  client: DbClient,
+  tableName: string,
+  sql: string,
+  values: unknown[]
+): Promise<'deleted' | 'skipped_missing'> {
+  if (!(await publicTableExists(client, tableName))) {
+    return 'skipped_missing';
+  }
+  await client.query(sql, values);
+  return 'deleted';
+}
+
+/**
  * Delete only rows belonging to the given fixture, in FK-safe order,
  * inside one transaction.
+ *
+ * Optional auth/custom-field/others-work tables (migrations 005/008/009) are
+ * deleted only when present — never via DELETE+.catch, which leaves the
+ * transaction aborted in PostgreSQL.
  */
 export async function cleanupTwoOwnerOrganization(
   pool: DbPool,
@@ -181,11 +221,69 @@ export async function cleanupTwoOwnerOrganization(
       `DELETE FROM assessment_years WHERE organization_id = $1::uuid`,
       [orgId]
     );
+
+    // Optional 005 — others work (also CASCADE from organizations when present).
+    await deleteScopedIfTableExists(
+      client,
+      'others_works',
+      `DELETE FROM others_works WHERE organization_id = $1::uuid`,
+      [orgId]
+    );
+
+    // Optional 008 — custom fields (CASCADE from org; explicit scoped cleanup).
+    await deleteScopedIfTableExists(
+      client,
+      'custom_field_values',
+      `DELETE FROM custom_field_values WHERE organization_id = $1::uuid`,
+      [orgId]
+    );
+    await deleteScopedIfTableExists(
+      client,
+      'custom_record_state',
+      `DELETE FROM custom_record_state WHERE organization_id = $1::uuid`,
+      [orgId]
+    );
+    await deleteScopedIfTableExists(
+      client,
+      'custom_field_periods',
+      `DELETE FROM custom_field_periods WHERE organization_id = $1::uuid`,
+      [orgId]
+    );
+    await deleteScopedIfTableExists(
+      client,
+      'custom_field_definitions',
+      `DELETE FROM custom_field_definitions WHERE organization_id = $1::uuid`,
+      [orgId]
+    );
+
     await client.query(
       `DELETE FROM password_reset_challenges
        WHERE user_id = ANY($1::uuid[])`,
       [userIds]
     );
+
+    // Optional 009 — OTP / recovery / audit (never DELETE+.catch inside a txn).
+    await deleteScopedIfTableExists(
+      client,
+      'auth_otp_challenges',
+      `DELETE FROM auth_otp_challenges WHERE user_id = ANY($1::uuid[])`,
+      [userIds]
+    );
+    await deleteScopedIfTableExists(
+      client,
+      'auth_recovery_tickets',
+      `DELETE FROM auth_recovery_tickets WHERE user_id = ANY($1::uuid[])`,
+      [userIds]
+    );
+    await deleteScopedIfTableExists(
+      client,
+      'auth_audit_events',
+      `DELETE FROM auth_audit_events
+       WHERE user_id = ANY($1::uuid[])
+          OR organization_id = $2::uuid`,
+      [userIds, orgId]
+    );
+
     await client.query(
       `DELETE FROM sessions
        WHERE user_id = ANY($1::uuid[])`,
