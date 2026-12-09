@@ -1,5 +1,10 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { apiFetch, revealPortalPassword } from '../../src/utils/api.ts';
+import {
+  apiErrorMessage,
+  apiFetch,
+  readApiJson,
+  revealPortalPassword,
+} from '../../src/utils/api.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -29,6 +34,48 @@ describe('apiFetch', () => {
     const args = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     const headers = new Headers(args[1].headers);
     expect(headers.has('Content-Type')).toBe(false);
+  });
+});
+
+describe('readApiJson + apiErrorMessage (empty API body guard)', () => {
+  it('returns {} for empty 404 bodies instead of throwing', async () => {
+    const res = new Response('', { status: 404 });
+    await expect(readApiJson(res)).resolves.toEqual({});
+  });
+
+  it('parses valid JSON bodies', async () => {
+    const res = new Response(JSON.stringify({ record: { id: 'e1' }, ledger: {} }), {
+      status: 201,
+      headers: { 'Content-Type': 'application/json' },
+    });
+    await expect(readApiJson<{ record: { id: string } }>(res)).resolves.toEqual({
+      record: { id: 'e1' },
+      ledger: {},
+    });
+  });
+
+  it('prefers server error text, else includes HTTP status', () => {
+    const res404 = new Response('', { status: 404 });
+    expect(apiErrorMessage(res404, {}, 'Failed to save expense.')).toBe(
+      'Failed to save expense. (404)'
+    );
+    expect(
+      apiErrorMessage(res404, { error: 'API route not found: POST /api/x' }, 'Failed to save expense.')
+    ).toBe('API route not found: POST /api/x');
+  });
+
+  it('mirrors expense save/delete failure messaging for empty bodies', async () => {
+    const empty404 = new Response('', { status: 404 });
+    const data = await readApiJson<{ error?: string }>(empty404);
+    expect(() => {
+      throw new Error(apiErrorMessage(empty404, data, 'Failed to save expense.'));
+    }).toThrow('Failed to save expense. (404)');
+
+    const emptyDelete = new Response('', { status: 404 });
+    const delData = await readApiJson<{ error?: string }>(emptyDelete);
+    expect(() => {
+      throw new Error(apiErrorMessage(emptyDelete, delData, 'Failed to delete expense.'));
+    }).toThrow('Failed to delete expense. (404)');
   });
 });
 

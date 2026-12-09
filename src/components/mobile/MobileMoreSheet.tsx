@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   KeyRound,
   LogOut,
+  Receipt,
   SlidersHorizontal,
   Smartphone,
   TableProperties,
@@ -21,6 +22,7 @@ interface MobileMoreSheetProps {
   userEmail: string | null;
   onGoTab: (section: MainSection, tab: SheetTab) => void;
   onOpenOthersWork?: () => void;
+  onOpenExpenses?: () => void;
   onOpenCustomFields?: () => void;
   onOpenDataTransfer: () => void;
   onExportCsv: () => void;
@@ -35,6 +37,7 @@ export function MobileMoreSheet({
   userEmail,
   onGoTab,
   onOpenOthersWork,
+  onOpenExpenses,
   onOpenCustomFields,
   onOpenDataTransfer,
   onExportCsv,
@@ -121,20 +124,32 @@ export function MobileMoreSheet({
             </div>
           </section>
 
-          {onOpenOthersWork ? (
+          {onOpenOthersWork || onOpenExpenses ? (
             <section>
               <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] mb-1.5">
-                Tax Audit & other jobs
+                Business
               </p>
               <div className="rounded-2xl border border-[var(--line)] overflow-hidden divide-y divide-[var(--line)]">
-                <MoreRow
-                  icon={Briefcase}
-                  label="Tax Audit / Others"
-                  onClick={() => {
-                    onOpenOthersWork();
-                    onClose();
-                  }}
-                />
+                {onOpenOthersWork ? (
+                  <MoreRow
+                    icon={Briefcase}
+                    label="Tax Audit / Others"
+                    onClick={() => {
+                      onOpenOthersWork();
+                      onClose();
+                    }}
+                  />
+                ) : null}
+                {onOpenExpenses ? (
+                  <MoreRow
+                    icon={Receipt}
+                    label="Expenses"
+                    onClick={() => {
+                      onOpenExpenses();
+                      onClose();
+                    }}
+                  />
+                ) : null}
               </div>
             </section>
           ) : null}

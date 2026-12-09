@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import type {
   ClientRecord,
+  ExpenseRecord,
   FilingRecord,
   GstClientRecord,
   GstMonthlyFiling,
@@ -14,6 +15,7 @@ import type {
   OthersWorkParticular,
   OthersWorkRecord,
 } from './src/types/ledger.ts';
+import { isValidExpenseDate } from './src/utils/expenses.ts';
 import { PAYMENT_TYPES } from './src/types/ledger.ts';
 import {
   computeGstFilingOutstanding,
@@ -840,7 +842,114 @@ function createInitialLedger(): LedgerState {
     gstMonths: [...BASELINE_GST_MONTHS],
     gstClients: [],
     othersWorks: [],
+    expenses: [],
   };
+}
+
+function sanitizeExpenseParticulars(value: unknown): string | null {
+  const raw = String(value || '').trim().replace(/\s+/g, ' ');
+  if (!raw || raw.length > 200) return null;
+  return raw;
+}
+
+function sanitizeExpenseReason(value: unknown): string | null {
+  const raw = String(value || '').trim();
+  if (!raw || raw.length > 2000) return null;
+  return raw;
+}
+
+function sanitizeExpenseAmount(value: unknown): number | null {
+  const n = typeof value === 'number' ? value : Number(String(value ?? '').trim());
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.round(n * 100) / 100;
+}
+
+function sanitizeExpenseRecord(
+  input: Partial<ExpenseRecord> & { id?: string },
+  existing?: ExpenseRecord,
+  actorEmail?: string
+): ExpenseRecord {
+  const particulars =
+    sanitizeExpenseParticulars(input.particulars) ||
+    sanitizeExpenseParticulars(existing?.particulars) ||
+    null;
+  if (!particulars) {
+    throw new BusinessRouteError(400, 'Enter particulars (max 200 characters).');
+  }
+  const reason =
+    sanitizeExpenseReason(input.reason) ||
+    sanitizeExpenseReason(existing?.reason) ||
+    null;
+  if (!reason) {
+    throw new BusinessRouteError(400, 'Enter a reason (max 2000 characters).');
+  }
+  const dateRaw = String(input.date ?? existing?.date ?? '').trim();
+  if (!isValidExpenseDate(dateRaw)) {
+    throw new BusinessRouteError(400, 'Enter a valid date (YYYY-MM-DD).');
+  }
+  const amount =
+    input.amount !== undefined
+      ? sanitizeExpenseAmount(input.amount)
+      : existing
+        ? sanitizeExpenseAmount(existing.amount)
+        : null;
+  if (amount == null) {
+    throw new BusinessRouteError(400, 'Amount must be a positive number.');
+  }
+  const now = new Date().toISOString();
+  const actor = String(actorEmail || '').trim().toLowerCase();
+  const record: ExpenseRecord = {
+    id: existing?.id || input.id || `exp-${crypto.randomUUID().slice(0, 8)}`,
+    particulars,
+    date: dateRaw,
+    amount,
+    reason,
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+  };
+  if (existing?.createdByEmail) {
+    record.createdByEmail = existing.createdByEmail;
+  } else if (actor) {
+    record.createdByEmail = actor;
+  }
+  if (actor) {
+    record.updatedByEmail = actor;
+  } else if (existing?.updatedByEmail) {
+    record.updatedByEmail = existing.updatedByEmail;
+  }
+  return record;
+}
+
+function normalizeExpenses(raw: unknown): ExpenseRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ExpenseRecord[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    const rec = row as Partial<ExpenseRecord>;
+    const id = String(rec.id || '').trim();
+    const particulars = sanitizeExpenseParticulars(rec.particulars);
+    const reason = sanitizeExpenseReason(rec.reason);
+    const date = String(rec.date || '').trim();
+    const amount = sanitizeExpenseAmount(rec.amount);
+    if (!id || !particulars || !reason || !isValidExpenseDate(date) || amount == null) {
+      continue;
+    }
+    const entry: ExpenseRecord = {
+      id,
+      particulars,
+      date,
+      amount,
+      reason,
+      createdAt: String(rec.createdAt || rec.updatedAt || '1970-01-01T00:00:00.000Z'),
+      updatedAt: String(rec.updatedAt || rec.createdAt || '1970-01-01T00:00:00.000Z'),
+    };
+    const createdBy = String(rec.createdByEmail || '').trim();
+    const updatedBy = String(rec.updatedByEmail || '').trim();
+    if (createdBy) entry.createdByEmail = createdBy;
+    if (updatedBy) entry.updatedByEmail = updatedBy;
+    out.push(entry);
+  }
+  return out;
 }
 
 function sanitizeOthersWorkParticular(value: unknown): OthersWorkParticular | null {
@@ -966,6 +1075,7 @@ function readLedger(): LedgerState {
       gstMonths: sortMonths([...allMonths]),
       gstClients: normalizedGstClients,
       othersWorks: normalizeOthersWorks(parsed.othersWorks),
+      expenses: normalizeExpenses(parsed.expenses),
     };
 
     const migrateStats = migratePortalPasswordsInState(state);
@@ -1247,6 +1357,7 @@ function sanitizeLedgerForClient(state: LedgerState): LedgerState {
     gstMonths: state.gstMonths,
     gstClients: state.gstClients.map((c) => stripPublicSecrets(c) as GstClientRecord),
     othersWorks: Array.isArray(state.othersWorks) ? state.othersWorks : [],
+    expenses: Array.isArray(state.expenses) ? state.expenses : [],
   };
 }
 
@@ -1446,6 +1557,7 @@ function normalizeLedgerForPersist(state: LedgerState): LedgerState {
     gstMonths: sortMonths([...allMonths]),
     gstClients: (state.gstClients || []).map(persistGst),
     othersWorks: Array.isArray(state.othersWorks) ? state.othersWorks : [],
+    expenses: Array.isArray(state.expenses) ? state.expenses : [],
   };
 }
 
@@ -5402,18 +5514,93 @@ async function startServer() {
     }
   });
 
+  app.post('/api/expenses', async (req, res, next) => {
+    try {
+      const session = getAuthSessionFromLocals(res);
+      let created: ExpenseRecord | null = null;
+      const saved = await mutateBusinessLedger((state) => {
+        if (!Array.isArray(state.expenses)) state.expenses = [];
+        const record = sanitizeExpenseRecord(req.body || {}, undefined, session?.email);
+        state.expenses.unshift(record);
+        created = record;
+        return state;
+      });
+      res.status(201).json({ record: created, ledger: saved });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put('/api/expenses/:id', async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const session = getAuthSessionFromLocals(res);
+      let updated: ExpenseRecord | null = null;
+      const saved = await mutateBusinessLedger((state) => {
+        if (!Array.isArray(state.expenses)) state.expenses = [];
+        const index = state.expenses.findIndex((row) => row.id === id);
+        if (index === -1) {
+          throw new BusinessRouteError(404, 'Expense not found.');
+        }
+        const next = sanitizeExpenseRecord(
+          req.body || {},
+          state.expenses[index],
+          session?.email
+        );
+        state.expenses[index] = next;
+        updated = next;
+        return state;
+      });
+      res.json({ record: updated, ledger: saved });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.delete('/api/expenses/:id', async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const saved = await mutateBusinessLedger((state) => {
+        if (!Array.isArray(state.expenses)) state.expenses = [];
+        const next = state.expenses.filter((row) => row.id !== id);
+        if (next.length === state.expenses.length) {
+          throw new BusinessRouteError(404, 'Expense not found.');
+        }
+        state.expenses = next;
+        return state;
+      });
+      res.json(saved);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Deny HTTP access to on-disk storage trees before Vite / static / SPA fallback
   // (prevents accidental exposure of reset-token or ledger files under /data*).
   app.use(['/data', '/data-e2e'], (_req, res) => {
     res.status(404).type('text/plain').send('Not found');
   });
 
+  // Unmatched /api/* must never fall through to Vite/SPA as an empty body.
+  // Runs only when no earlier /api route handled the request.
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      error: `API route not found: ${req.method} ${req.originalUrl}`,
+    });
+  });
+
   // PG_AUTH_HTTP_TEST=1 → API-only (no Vite) for isolated postgres HTTP integration tests.
+  // ASSOCIATE_SERVE_DIST=1 → serve built dist/ without Vite (local desktop TEST pack only).
+  // Unset on Cloud Run / normal production (NODE_ENV=production already serves dist).
+  const serveBuiltDist =
+    process.env.NODE_ENV === 'production' ||
+    String(process.env.ASSOCIATE_SERVE_DIST || '').trim() === '1';
+
   if (process.env.PG_AUTH_HTTP_TEST === '1') {
     app.get('*', (_req, res) => {
       res.status(404).type('text/plain').send('Not found');
     });
-  } else if (process.env.NODE_ENV !== 'production') {
+  } else if (!serveBuiltDist) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -5421,12 +5608,12 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    // Production: static SPA only — never fall back to Vite middleware.
+    // Static SPA only — never fall back to Vite middleware.
     const distDir = path.resolve(__dirname, 'dist');
     const distIndex = path.join(distDir, 'index.html');
     if (!fs.existsSync(distIndex)) {
       console.error(
-        '[startup] NODE_ENV=production but dist/index.html is missing. Run `npm run build` first.'
+        '[startup] Built dist/index.html is missing. Run `npm run build` first.'
       );
       process.exit(1);
     }

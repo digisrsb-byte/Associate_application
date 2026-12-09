@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Search } from 'lucide-react';
 import type {
   ClientRecord,
+  ExpenseRecord,
   FilingRecord,
   GstClientRecord,
   GstMonthlyFiling,
@@ -52,6 +53,7 @@ import {
   exportOthersWorkCsv,
   exportYearSummaryExcelCsv,
 } from './utils/csvExport.ts';
+import { downloadExpensesExcel } from './utils/expensesExcelExport.ts';
 import { MobileHeader, Sidebar, type SheetTab } from './components/Sidebar.tsx';
 import { ChangePasswordModal } from './components/ChangePasswordModal.tsx';
 import { TopSummaryCards } from './components/TopSummaryCards.tsx';
@@ -60,6 +62,10 @@ import {
   OthersWorkView,
   type OthersWorkSavePayload,
 } from './components/OthersWorkView.tsx';
+import {
+  ExpensesView,
+  type ExpenseSavePayload,
+} from './components/ExpensesView.tsx';
 import { ClientSummaryView } from './components/ClientSummaryView.tsx';
 import { MobileSummaryView } from './components/MobileSummaryView.tsx';
 import { IT_ALL_DATA_SEARCH_INPUT_CLASS } from './components/SummaryShared.tsx';
@@ -89,7 +95,7 @@ import { PageFade } from './components/MotionBits.tsx';
 import { MobileBottomNav } from './components/mobile/MobileBottomNav.tsx';
 import { MobileMoreSheet } from './components/mobile/MobileMoreSheet.tsx';
 import { ViewportHScrollProvider } from './components/shared/ViewportHScroll.tsx';
-import { apiFetch } from './utils/api.ts';
+import { apiErrorMessage, apiFetch, readApiJson } from './utils/api.ts';
 import {
   CustomFieldsProvider,
   useCustomFields,
@@ -120,6 +126,7 @@ function AppShell() {
     gstMonths: [],
     gstClients: [],
     othersWorks: [],
+    expenses: [],
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -157,6 +164,7 @@ function AppShell() {
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [othersWorkAddKey, setOthersWorkAddKey] = useState(0);
+  const [expensesAddKey, setExpensesAddKey] = useState(0);
   const currentGstFy = useMemo(() => getCurrentGstFinancialYearLabel(), []);
   const [selectedGstFy, setSelectedGstFy] = useState(currentGstFy);
 
@@ -192,6 +200,7 @@ function AppShell() {
       gstMonths: [],
       gstClients: [],
       othersWorks: [],
+      expenses: [],
     });
   };
 
@@ -212,6 +221,7 @@ function AppShell() {
         gstMonths: sortGstMonths(data.gstMonths || []),
         gstClients: data.gstClients || [],
         othersWorks: Array.isArray(data.othersWorks) ? data.othersWorks : [],
+        expenses: Array.isArray(data.expenses) ? data.expenses : [],
       });
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to load records.');
@@ -978,11 +988,51 @@ function AppShell() {
     showToast('success', 'Tax Audit / job deleted.');
   };
 
+  const handleSaveExpense = async (payload: ExpenseSavePayload) => {
+    const isEdit = Boolean(payload.id);
+    const res = await apiFetch(
+      isEdit
+        ? `/api/expenses/${encodeURIComponent(payload.id!)}`
+        : '/api/expenses',
+      {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
+    );
+    const data = await readApiJson<{
+      error?: string;
+      ledger?: LedgerState;
+      record?: ExpenseRecord;
+    }>(res);
+    if (!res.ok) {
+      throw new Error(apiErrorMessage(res, data, 'Failed to save expense.'));
+    }
+    if (data.ledger) setLedger(data.ledger);
+    showToast('success', isEdit ? 'Expense updated.' : 'Expense saved.');
+  };
+
+  const handleDeleteExpense = async (id: string) => {
+    const res = await apiFetch(`/api/expenses/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    const data = await readApiJson<LedgerState & { error?: string }>(res);
+    if (!res.ok) {
+      throw new Error(apiErrorMessage(res, data, 'Failed to delete expense.'));
+    }
+    setLedger(data);
+    showToast('success', 'Expense deleted.');
+  };
+
   // ---------- Action & Export Helpers ----------
 
   const openAddPrimaryModal = () => {
     if (activeTab === 'others-work') {
       setOthersWorkAddKey((n) => n + 1);
+      return;
+    }
+    if (activeTab === 'expenses') {
+      setExpensesAddKey((n) => n + 1);
       return;
     }
     if (mainSection === 'it') {
@@ -995,9 +1045,11 @@ function AppShell() {
   const addLabel =
     activeTab === 'others-work'
       ? 'Add Tax Audit / job'
-      : mainSection === 'it'
-        ? 'Add Client'
-        : 'Add GST Company';
+      : activeTab === 'expenses'
+        ? 'Add Expense'
+        : mainSection === 'it'
+          ? 'Add Client'
+          : 'Add GST Company';
 
   const handleSectionChange = (nextSection: MainSection) => {
     setMainSection(nextSection);
@@ -1082,6 +1134,16 @@ function AppShell() {
       return;
     }
 
+    if (activeTab === 'expenses') {
+      void downloadExpensesExcel(ledger.expenses ?? []).catch((err) => {
+        showToast(
+          'error',
+          err instanceof Error ? err.message : 'Unable to export Expenses Excel.'
+        );
+      });
+      return;
+    }
+
     if (mainSection === 'it') {
       if (activeTab === 'client-summary') {
         downloadTextFile(
@@ -1130,19 +1192,28 @@ function AppShell() {
       ? 'Dashboard'
       : activeTab === 'others-work'
         ? 'Tax Audit / Others'
-        : activeTab === 'custom-fields'
-          ? 'Custom Fields'
-          : activeTab === 'all-data'
-          ? mainSection === 'it'
-            ? 'IT Filling · All Data'
-            : gstMonthlyFilingCompany
-              ? 'GST Filing · Monthly Filing'
-              : 'GST Filing · All Data'
-          : activeTab === 'client-summary'
+        : activeTab === 'expenses'
+          ? 'Expenses'
+          : activeTab === 'custom-fields'
+            ? 'Custom Fields'
+            : activeTab === 'all-data'
             ? mainSection === 'it'
-              ? 'IT Filling · Client Summary'
-              : 'GST Filing · Company Summary'
-            : 'IT Filling · Mobile Summary';
+              ? 'IT Filling · All Data'
+              : gstMonthlyFilingCompany
+                ? 'GST Filing · Monthly Filing'
+                : 'GST Filing · All Data'
+            : activeTab === 'client-summary'
+              ? mainSection === 'it'
+                ? 'IT Filling · Client Summary'
+                : 'GST Filing · Company Summary'
+              : 'IT Filling · Mobile Summary';
+
+  const exportLabel =
+    activeTab === 'expenses'
+      ? 'Export Expenses Excel'
+      : activeTab === 'others-work'
+        ? 'Export Others CSV'
+        : 'Export CSV';
 
   const firstYearLabel = ledger.assessmentYears[0] || 'AY 2019-20';
   const lastYearLabel =
@@ -1216,6 +1287,7 @@ function AppShell() {
         onAddClient={openAddPrimaryModal}
         addLabel={addLabel}
         onExportCsv={handleExportCsv}
+        exportLabel={exportLabel}
         onOpenDataTransfer={() => setTransferOpen(true)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -1248,7 +1320,10 @@ function AppShell() {
               : 'max-w-[1680px] px-3 sm:px-5 lg:px-3'
           }`}
         >
-        {activeTab !== 'year-summary' && activeTab !== 'others-work' && activeTab !== 'custom-fields' && (
+        {activeTab !== 'year-summary' &&
+          activeTab !== 'others-work' &&
+          activeTab !== 'expenses' &&
+          activeTab !== 'custom-fields' && (
           <motion.header
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1338,6 +1413,7 @@ function AppShell() {
 
         {activeTab !== 'year-summary' &&
           activeTab !== 'others-work' &&
+          activeTab !== 'expenses' &&
           activeTab !== 'custom-fields' &&
           !isItLedgerFill && (
           <div className="hidden lg:block">
@@ -1485,6 +1561,7 @@ function AppShell() {
             gstClients={ledger.gstClients}
             gstMonths={ledger.gstMonths}
             othersWorks={ledger.othersWorks || []}
+            expenses={ledger.expenses || []}
             userEmail={userEmail}
             refreshing={loading}
             onRefresh={() => void fetchLedger()}
@@ -1495,6 +1572,7 @@ function AppShell() {
             onOpenItClient={dashOpenItClient}
             onOpenGstCompany={dashOpenGstCompany}
             onOpenOthersWork={() => setActiveTab('others-work')}
+            onOpenExpenses={() => setActiveTab('expenses')}
           />
         ) : activeTab === 'custom-fields' ? (
           <CustomFieldsManager />
@@ -1504,6 +1582,13 @@ function AppShell() {
             addRequestKey={othersWorkAddKey}
             onSave={handleSaveOthersWork}
             onDelete={handleDeleteOthersWork}
+          />
+        ) : activeTab === 'expenses' ? (
+          <ExpensesView
+            records={ledger.expenses || []}
+            addRequestKey={expensesAddKey}
+            onSave={handleSaveExpense}
+            onDelete={handleDeleteExpense}
           />
         ) : mainSection === 'it' ? (
           activeTab === 'all-data' ? (
@@ -1700,6 +1785,7 @@ function AppShell() {
           setActiveTab(tab);
         }}
         onOpenOthersWork={() => setActiveTab('others-work')}
+        onOpenExpenses={() => setActiveTab('expenses')}
         onOpenCustomFields={() => setActiveTab('custom-fields')}
         onOpenDataTransfer={() => setTransferOpen(true)}
         onExportCsv={handleExportCsv}

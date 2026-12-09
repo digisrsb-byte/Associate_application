@@ -12,6 +12,7 @@ import {
   Menu,
   Phone,
   Plus,
+  Receipt,
   SlidersHorizontal,
   Table2,
   Upload,
@@ -26,6 +27,7 @@ export type SheetTab =
   | 'client-summary'
   | 'mobile-summary'
   | 'others-work'
+  | 'expenses'
   | 'custom-fields';
 
 interface SidebarProps {
@@ -70,13 +72,21 @@ export function Sidebar({
 }: SidebarProps) {
   const isDashboard = activeTab === 'year-summary';
   const isOthersWork = activeTab === 'others-work';
+  const isExpenses = activeTab === 'expenses';
   const isCustomFields = activeTab === 'custom-fields';
   const [openSection, setOpenSection] = useState<MainSection | null>(
-    isDashboard || isOthersWork || isCustomFields ? null : mainSection
+    isDashboard || isOthersWork || isExpenses || isCustomFields ? null : mainSection
   );
 
   useEffect(() => {
-    if (activeTab === 'year-summary' || activeTab === 'others-work' || activeTab === 'custom-fields') return;
+    if (
+      activeTab === 'year-summary' ||
+      activeTab === 'others-work' ||
+      activeTab === 'expenses' ||
+      activeTab === 'custom-fields'
+    ) {
+      return;
+    }
     setOpenSection(mainSection);
   }, [mainSection, activeTab]);
 
@@ -94,6 +104,12 @@ export function Sidebar({
 
   const goOthersWork = () => {
     onTabChange('others-work');
+    setOpenSection(null);
+    onCloseMobile();
+  };
+
+  const goExpenses = () => {
+    onTabChange('expenses');
     setOpenSection(null);
     onCloseMobile();
   };
@@ -125,6 +141,7 @@ export function Sidebar({
     const isActive =
       !isDashboard &&
       !isOthersWork &&
+      !isExpenses &&
       !isCustomFields &&
       item.section === mainSection &&
       activeTab === item.id;
@@ -157,7 +174,12 @@ export function Sidebar({
     items: NavItem[]
   ) => {
     const isOpen = openSection === section;
-    const sectionActive = !isDashboard && !isOthersWork && !isCustomFields && mainSection === section;
+    const sectionActive =
+      !isDashboard &&
+      !isOthersWork &&
+      !isExpenses &&
+      !isCustomFields &&
+      mainSection === section;
     const SectionIcon = section === 'it' ? FileText : Building2;
 
     return (
@@ -255,6 +277,25 @@ export function Sidebar({
               }`}
             />
             <span className="whitespace-nowrap truncate">TAX AUDIT / OTHERS</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={goExpenses}
+            title="Business expenses — separate from IT and GST fees"
+            aria-current={isExpenses ? 'page' : undefined}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-3 min-h-[44px] text-[13px] font-bold tracking-[0.06em] transition-colors duration-200 cursor-pointer rounded-[14px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-disabled)] ${
+              isExpenses
+                ? 'bg-[var(--nav-active)] text-white shadow-[inset_3px_0_0_var(--teal-disabled)]'
+                : 'text-[var(--side-ink)] hover:bg-white/10'
+            }`}
+          >
+            <Receipt
+              className={`w-[18px] h-[18px] shrink-0 ${
+                isExpenses ? 'text-white' : 'text-white/90'
+              }`}
+            />
+            <span className="whitespace-nowrap truncate">EXPENSES</span>
           </button>
 
           <button
@@ -411,11 +452,13 @@ export function MobileHeader({
       ? 'Overall'
       : activeTab === 'others-work'
         ? 'Tax Audit / Others'
-        : activeTab === 'custom-fields'
-          ? 'Custom Fields'
-          : mainSection === 'it'
-          ? 'IT Filling'
-          : 'GST Filing';
+        : activeTab === 'expenses'
+          ? 'Expenses'
+          : activeTab === 'custom-fields'
+            ? 'Custom Fields'
+            : mainSection === 'it'
+            ? 'IT Filling'
+            : 'GST Filing';
 
   return (
     <div className="lg:hidden sticky top-0 z-30 bg-[var(--card)] text-[var(--ink)] px-4 py-3 flex items-center justify-between gap-2 border-b border-[var(--line)] shadow-card pt-[max(0.75rem,env(safe-area-inset-top,0px))]">

@@ -18,6 +18,26 @@ export async function apiFetch(
   });
 }
 
+/**
+ * Parse JSON from an API Response without throwing on empty/invalid bodies
+ * (e.g. unmatched /api routes that previously fell through Vite as empty 404).
+ */
+export async function readApiJson<T extends object = Record<string, unknown>>(
+  res: Response
+): Promise<T> {
+  return (await res.json().catch(() => ({}))) as T;
+}
+
+/** Prefer server `error` string; otherwise include HTTP status in the fallback. */
+export function apiErrorMessage(
+  res: Response,
+  data: { error?: unknown },
+  fallback: string
+): string {
+  if (typeof data.error === 'string' && data.error.trim()) return data.error;
+  return `${fallback} (${res.status})`;
+}
+
 /** Session-authenticated reveal — passwords are never in ordinary ledger JSON. */
 export async function revealPortalPassword(
   kind: 'it' | 'gst',

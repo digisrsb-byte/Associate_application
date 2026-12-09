@@ -1,10 +1,13 @@
 ﻿import { useCallback, useMemo, useState } from 'react';
-import { Building2, LayoutDashboard, UserPlus } from 'lucide-react';
+import { Building2, LayoutDashboard, Receipt, UserPlus } from 'lucide-react';
 import type {
   ClientRecord,
+  ExpenseRecord,
   GstClientRecord,
   OthersWorkRecord,
 } from '../../types/ledger.ts';
+import { computeExpenseSummary } from '../../utils/expenses.ts';
+import { formatCurrency } from '../../utils/ledgerUtils.ts';
 import {
   collectDashboardFys,
   computeDashboard,
@@ -40,6 +43,7 @@ export interface BusinessDashboardProps {
   gstClients: GstClientRecord[];
   gstMonths: string[];
   othersWorks?: OthersWorkRecord[];
+  expenses?: ExpenseRecord[];
   userEmail?: string | null;
   refreshing?: boolean;
   onRefresh: () => void;
@@ -52,6 +56,7 @@ export interface BusinessDashboardProps {
   onOpenItClient: (clientId: string) => void;
   onOpenGstCompany: (companyId: string, fy?: string) => void;
   onOpenOthersWork: () => void;
+  onOpenExpenses?: () => void;
 }
 
 export function BusinessDashboard({
@@ -60,6 +65,7 @@ export function BusinessDashboard({
   gstClients,
   gstMonths,
   othersWorks,
+  expenses,
   userEmail,
   refreshing,
   onRefresh,
@@ -70,6 +76,7 @@ export function BusinessDashboard({
   onOpenItClient,
   onOpenGstCompany,
   onOpenOthersWork,
+  onOpenExpenses,
 }: BusinessDashboardProps) {
   const [now, setNow] = useState(() => new Date());
   const [fyValue, setFyValue] = useState<string>(() => getCurrentGstFinancialYearLabel());
@@ -98,6 +105,10 @@ export function BusinessDashboard({
     [scope, preset, custom, now]
   );
   const model = useMemo(() => computeDashboard(ledger, scope, range, now), [ledger, scope, range, now]);
+  const expenseSummary = useMemo(
+    () => computeExpenseSummary(expenses ?? [], now),
+    [expenses, now]
+  );
 
   const handleRefresh = useCallback(() => {
     setNow(new Date());
@@ -137,6 +148,46 @@ export function BusinessDashboard({
 
   const isEmptyLedger = itClients.length === 0 && gstClients.length === 0;
 
+  const expensesSummaryCard =
+    onOpenExpenses ? (
+      <Card className="d-rise">
+        <button
+          type="button"
+          onClick={onOpenExpenses}
+          className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-[var(--d-radius)] p-4 text-left hover:bg-[var(--d-hover)] sm:p-5"
+          aria-label={`Expenses total ${formatCurrency(expenseSummary.total)}. Open Expenses.`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--frost-100)] text-[var(--primary)]">
+              <Receipt className="h-[18px] w-[18px]" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-medium uppercase tracking-wide text-[var(--d-muted)]">
+                Expenses
+              </p>
+              <p className="text-[13px] text-[var(--d-text2)]">
+                Business costs · not part of IT/GST collections
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-end gap-6">
+            <div>
+              <p className="text-[11px] text-[var(--d-muted)]">Total</p>
+              <p className="text-lg font-semibold tabular-nums text-[var(--d-ink)]">
+                {formatCurrency(expenseSummary.total)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] text-[var(--d-muted)]">This month</p>
+              <p className="text-lg font-semibold tabular-nums text-[var(--d-ink)]">
+                {formatCurrency(expenseSummary.currentMonth)}
+              </p>
+            </div>
+          </div>
+        </button>
+      </Card>
+    ) : null;
+
   return (
     <div className="biz-dash space-y-5 rounded-2xl p-3 sm:p-5 lg:space-y-6 lg:p-6">
       <DashboardHeader
@@ -155,6 +206,8 @@ export function BusinessDashboard({
         alertCount={model.pending.alertCount}
         onBellClick={() => jumpTo(PENDING_ID)}
       />
+
+      {expensesSummaryCard}
 
       {isEmptyLedger ? (
         <Card>

@@ -1,5 +1,6 @@
 import type {
   ClientRecord,
+  ExpenseRecord,
   FilingRecord,
   GstClientRecord,
   GstMonthlyFiling,
@@ -482,6 +483,22 @@ export function exportOthersWorkCsv(
       r.paymentPaid ?? 0,
       r.pending ?? 0,
       ...customExportCells(custom, customCols, { others_work: { parentKey: r.id } }),
+    ]);
+  }
+  return toCsvLines(rows);
+}
+
+/** Expenses export — Particulars, Date, Amount, Reason (Excel/CSV conventions). */
+export function exportExpensesCsv(records: ExpenseRecord[]): string {
+  const rows: (string | number)[][] = [
+    ['Particulars', 'Date', 'Amount', 'Reason'],
+  ];
+  for (const r of records) {
+    rows.push([
+      r.particulars,
+      formatExcelDate(r.date) || r.date || '',
+      r.amount ?? 0,
+      r.reason || '',
     ]);
   }
   return toCsvLines(rows);

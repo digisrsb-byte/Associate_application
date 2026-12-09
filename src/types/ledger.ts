@@ -120,6 +120,22 @@ export interface OthersWorkRecord {
   updatedAt: string;
 }
 
+/** Organization expense (business cost) — separate from IT/GST filing fees. */
+export interface ExpenseRecord {
+  id: string;
+  particulars: string;
+  /** Calendar date as YYYY-MM-DD. */
+  date: string;
+  /** Positive INR amount. */
+  amount: number;
+  reason: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Owner email when available (audit). */
+  createdByEmail?: string;
+  updatedByEmail?: string;
+}
+
 export interface LedgerState {
   assessmentYears: string[];
   clients: ClientRecord[];
@@ -127,6 +143,8 @@ export interface LedgerState {
   gstClients: GstClientRecord[];
   /** Optional for older backups / fixtures; treat missing as []. */
   othersWorks?: OthersWorkRecord[];
+  /** Optional for older backups / fixtures; treat missing as []. */
+  expenses?: ExpenseRecord[];
 }
 
 export interface ClientTotals {

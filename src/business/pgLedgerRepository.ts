@@ -8,6 +8,7 @@
 import crypto from 'crypto';
 import type {
   ClientRecord,
+  ExpenseRecord,
   FilingRecord,
   GstClientRecord,
   GstMonthlyFiling,
@@ -92,6 +93,11 @@ export async function computeLedgerRevision(
               work_date || ':' || work_time || ':' || payment_paid::text || ':' ||
               pending::text || ':' || EXTRACT(EPOCH FROM updated_at)::text
          FROM others_works WHERE organization_id = $1::uuid
+       UNION ALL
+       SELECT 'ex:' || id || ':' || particulars || ':' || expense_date || ':' ||
+              amount::text || ':' || reason || ':' ||
+              EXTRACT(EPOCH FROM updated_at)::text
+         FROM expenses WHERE organization_id = $1::uuid
      ) parts`,
     [organizationId]
   );
@@ -160,6 +166,23 @@ function mapOthersWorkRow(row: Record<string, unknown>): OthersWorkRecord {
   };
 }
 
+function mapExpenseRow(row: Record<string, unknown>): ExpenseRecord {
+  const createdBy = str(row.created_by_email).trim();
+  const updatedBy = str(row.updated_by_email).trim();
+  const rec: ExpenseRecord = {
+    id: str(row.id),
+    particulars: str(row.particulars).trim().replace(/\s+/g, ' ').slice(0, 200),
+    date: str(row.expense_date),
+    amount: Math.max(0, num(row.amount)),
+    reason: str(row.reason).trim(),
+    createdAt: new Date(String(row.created_at)).toISOString(),
+    updatedAt: new Date(String(row.updated_at)).toISOString(),
+  };
+  if (createdBy) rec.createdByEmail = createdBy;
+  if (updatedBy) rec.updatedByEmail = updatedBy;
+  return rec;
+}
+
 function mapLedgerFromRows(args: {
   years: Record<string, unknown>[];
   months: Record<string, unknown>[];
@@ -169,6 +192,7 @@ function mapLedgerFromRows(args: {
   gstFilings: Record<string, unknown>[];
   gstPayments: Record<string, unknown>[];
   othersWorks: Record<string, unknown>[];
+  expenses: Record<string, unknown>[];
 }): LedgerState {
   const filingsByClient = new Map<string, Record<string, FilingRecord>>();
   for (const row of args.itFilings) {
@@ -284,6 +308,7 @@ function mapLedgerFromRows(args: {
   });
 
   const othersWorks: OthersWorkRecord[] = args.othersWorks.map(mapOthersWorkRow);
+  const expenses: ExpenseRecord[] = args.expenses.map(mapExpenseRow);
 
   return {
     assessmentYears: args.years.map((r) => String(r.label)),
@@ -291,6 +316,7 @@ function mapLedgerFromRows(args: {
     gstMonths: args.months.map((r) => String(r.label)),
     gstClients,
     othersWorks,
+    expenses,
   };
 }
 
@@ -356,6 +382,14 @@ async function readLedgerRows(
      ORDER BY created_at DESC, id`,
     [organizationId]
   );
+  const expenses = await client.query(
+    `SELECT id, particulars, expense_date, amount, reason,
+            created_at, updated_at, created_by_email, updated_by_email
+     FROM expenses
+     WHERE organization_id = $1::uuid
+     ORDER BY expense_date DESC, created_at DESC, id`,
+    [organizationId]
+  );
 
   return mapLedgerFromRows({
     years: years.rows,
@@ -366,6 +400,7 @@ async function readLedgerRows(
     gstFilings: gstFilings.rows,
     gstPayments: gstPayments.rows,
     othersWorks: othersWorks.rows,
+    expenses: expenses.rows,
   });
 }
 
@@ -422,6 +457,9 @@ async function replaceLedgerRows(
     `DELETE FROM others_works WHERE organization_id = $1::uuid`,
     [organizationId]
   );
+  await client.query(`DELETE FROM expenses WHERE organization_id = $1::uuid`, [
+    organizationId,
+  ]);
   await client.query(`DELETE FROM gst_months WHERE organization_id = $1::uuid`, [
     organizationId,
   ]);
@@ -616,6 +654,41 @@ async function replaceLedgerRows(
         Math.max(0, Number(row.pending) || 0),
         row.createdAt || new Date().toISOString(),
         row.updatedAt || new Date().toISOString(),
+      ]
+    );
+  }
+
+  for (const row of state.expenses || []) {
+    const id = String(row?.id || '').trim();
+    if (!id) {
+      throw new Error('Expense id is required for PostgreSQL persistence.');
+    }
+    const amount = Number(row.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error('Expense amount must be a positive number.');
+    }
+    await client.query(
+      `INSERT INTO expenses (
+         id, organization_id, particulars, expense_date, amount, reason,
+         created_at, updated_at, created_by_email, updated_by_email
+       ) VALUES (
+         $1, $2::uuid, $3, $4, $5, $6,
+         $7::timestamptz, $8::timestamptz, $9, $10
+       )`,
+      [
+        id,
+        organizationId,
+        String(row.particulars || '')
+          .trim()
+          .replace(/\s+/g, ' ')
+          .slice(0, 200),
+        row.date || '',
+        amount,
+        String(row.reason || '').trim().slice(0, 2000),
+        row.createdAt || new Date().toISOString(),
+        row.updatedAt || new Date().toISOString(),
+        row.createdByEmail || '',
+        row.updatedByEmail || '',
       ]
     );
   }

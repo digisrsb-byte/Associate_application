@@ -26,7 +26,13 @@ function resolveActive(
 ): MobileNavTab {
   if (moreOpen) return 'more';
   if (activeTab === 'year-summary') return 'dashboard';
-  if (activeTab === 'others-work' || activeTab === 'custom-fields') return 'more';
+  if (
+    activeTab === 'others-work' ||
+    activeTab === 'expenses' ||
+    activeTab === 'custom-fields'
+  ) {
+    return 'more';
+  }
   if (mainSection === 'gst') return 'gst';
   return 'it';
 }

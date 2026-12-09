@@ -6,12 +6,15 @@ interface GstYearSelectorProps {
   currentYear: string;
   onChange: (year: string) => void;
   onShiftYear: (delta: number) => void;
+  /** Optional secondary hint under “Financial Year”. */
+  hint?: string;
 }
 
 export function GstYearSelector({
   selectedYear,
   currentYear,
   onShiftYear,
+  hint = 'Showing Apr–Mar months for the selected year',
 }: GstYearSelectorProps) {
   const isCurrent = selectedYear === currentYear;
 
@@ -22,7 +25,7 @@ export function GstYearSelector({
           Financial Year
         </p>
         <p className="text-xs text-[var(--muted)] mt-0.5">
-          Showing Apr–Mar months for the selected year
+          {hint}
         </p>
       </div>
 
