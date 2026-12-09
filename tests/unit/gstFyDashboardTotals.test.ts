@@ -56,12 +56,14 @@ describe('computeGstFyDashboardTotals (Phase 8D.14 / 8D.12 §8)', () => {
               amount: 3000,
               paymentDate: '2026-05-01', // payment date in next FY — still counts in filing FY
               paymentMode: 'GPay',
+              createdAt: '2026-05-01T00:00:00.000Z',
             },
             {
               id: 'p2',
               amount: 2000,
               paymentDate: '2025-04-20',
               paymentMode: 'Cash',
+              createdAt: '2025-04-20T00:00:00.000Z',
             },
           ],
         }),
@@ -83,6 +85,7 @@ describe('computeGstFyDashboardTotals (Phase 8D.14 / 8D.12 §8)', () => {
               amount: 1500,
               paymentDate: '2026-04-10',
               paymentMode: 'GPay',
+              createdAt: '2026-04-10T00:00:00.000Z',
             },
           ],
         }),
@@ -97,6 +100,7 @@ describe('computeGstFyDashboardTotals (Phase 8D.14 / 8D.12 §8)', () => {
               amount: 5000, // over-received
               paymentDate: '2026-06-01',
               paymentMode: 'Bank',
+              createdAt: '2026-06-01T00:00:00.000Z',
             },
           ],
         }),
@@ -111,6 +115,7 @@ describe('computeGstFyDashboardTotals (Phase 8D.14 / 8D.12 §8)', () => {
               amount: 1000, // partial
               paymentDate: '2026-07-01',
               paymentMode: 'GPay',
+              createdAt: '2026-07-01T00:00:00.000Z',
             },
           ],
         }),

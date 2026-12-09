@@ -498,7 +498,7 @@ export function summarizeLedger(state) {
   const itIds = [];
   const gstIds = [];
   const paymentIds = [];
-  /** @type {Record<string, { paymentCount: number, paymentAmountSum: number, unallocated: number, totalReceived: number }>} */
+  /** @type {Record<string, { paymentCount: number, paymentAmountSum: number, unallocated: number, totalReceived: number, usesPaymentAccounting: boolean }>} */
   const perCompany = {};
 
   for (const c of clients) {

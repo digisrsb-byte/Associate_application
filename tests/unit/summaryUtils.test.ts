@@ -253,6 +253,7 @@ describe('computeGstMonthSummary / computeGstClientSummaries', () => {
                 amount: 1000,
                 paymentDate: '2026-04-15',
                 paymentMode: 'GPay',
+                createdAt: '2026-04-15T00:00:00.000Z',
               },
             ],
           },

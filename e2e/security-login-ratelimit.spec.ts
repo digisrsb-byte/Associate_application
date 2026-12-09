@@ -65,11 +65,13 @@ test.describe('Stage 7B — login rate limiting', () => {
       });
       if (res.status() === 429) {
         saw429 = true;
-        last429 = await res.json();
+        const body: { error?: string; retryAfterSec?: number } =
+          await res.json();
+        last429 = body;
         const retryHeader = res.headers()['retry-after'];
         expect(retryHeader).toBeTruthy();
-        expect(Number(last429.retryAfterSec)).toBeGreaterThan(0);
-        expect(String(last429.error || '')).toMatch(/too many login attempts/i);
+        expect(Number(body.retryAfterSec)).toBeGreaterThan(0);
+        expect(String(body.error || '')).toMatch(/too many login attempts/i);
         break;
       }
       expect(res.status()).toBe(401);

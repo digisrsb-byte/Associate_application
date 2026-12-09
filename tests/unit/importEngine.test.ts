@@ -384,11 +384,58 @@ describe('Phase 6 import engine', () => {
     expect(validated.passwordsByUserId.synthuser1).toBe('secret-pass');
   });
 
-  it('rejects missing required GST columns via mapping validation', () => {
+  it('allows soft GST mapping; validateImport excludes companies missing identity', () => {
+    // fieldCatalog marks GST identity fields required:false — mapping is permissive.
+    // Company name + User ID are enforced later in validateImport (row exclusion).
     const headings = ['Fees', 'Interest'];
     const sug = suggestColumnMapping('gst', headings);
     const check = validateMapping('gst', sug.mapping, headings);
-    expect(check.ok).toBe(false);
+    expect(check.ok).toBe(true);
+
+    const validated = validateGstImport(
+      {
+        companies: [
+          {
+            userId: '',
+            companyName: '',
+            phone: '',
+            referenceNumber: '',
+            remark: '',
+            password: '',
+            gstin: '',
+            totalReceived: 0,
+            filings: {
+              'Apr 2026': {
+                month: 'Apr 2026',
+                fees: 100,
+                interest: 0,
+                tax: 0,
+                total: 100,
+                totalImported: 100,
+                sourceRow: 2,
+              },
+            },
+          },
+        ],
+        issues: [],
+        rowsRead: 1,
+        rowsSkipped: 0,
+        duplicateFilingRows: 0,
+        audit: emptyAudit(),
+      },
+      emptyLedger(),
+      { mode: 'merge', onConflict: 'update' },
+      headings,
+      sug.mapping
+    );
+    expect(validated.companies).toHaveLength(0);
+    expect(
+      validated.issues.some(
+        (i) =>
+          i.code === 'missing_company_identity' ||
+          /Company name and User ID required/i.test(i.message)
+      )
+    ).toBe(true);
   });
 
   it('applies GST import and encrypts via passwordEnc field', () => {
@@ -614,7 +661,13 @@ describe('Phase 6 import engine', () => {
       remark: '',
       totalReceived: 0,
       filings: {
-        'Apr 2026': { fees: 1, interest: 0, tax: 0, total: 1 },
+        'Apr 2026': {
+          month: 'Apr 2026',
+          fees: 1,
+          interest: 0,
+          tax: 0,
+          total: 1,
+        },
       },
       createdAt: '',
       updatedAt: '',

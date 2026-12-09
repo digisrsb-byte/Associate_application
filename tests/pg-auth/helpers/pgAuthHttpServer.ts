@@ -3,7 +3,7 @@
  * pointed exclusively at the validated it_gst_management_test URL.
  * Never logs connection strings or passwords.
  */
-import { spawn, type ChildProcessWithoutNullStreams } from 'child_process';
+import { spawn, type ChildProcess } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -30,7 +30,7 @@ export async function startPgAuthHttpServer(options: {
 }): Promise<PgAuthHttpServerHandle> {
   const baseUrl = `http://127.0.0.1:${options.port}`;
 
-  const child = spawn(
+  const child: ChildProcess = spawn(
     process.execPath,
     // tsx CLI via node_modules
     [path.join(appRoot, 'node_modules/tsx/dist/cli.mjs'), 'server.ts'],
@@ -54,7 +54,12 @@ export async function startPgAuthHttpServer(options: {
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     }
-  ) as ChildProcessWithoutNullStreams;
+  );
+
+  if (!child.stderr) {
+    child.kill();
+    throw new Error('Failed to capture PG auth HTTP server stderr');
+  }
 
   let stderrBuf = '';
   child.stderr.on('data', (chunk) => {
