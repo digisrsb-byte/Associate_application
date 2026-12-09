@@ -1,0 +1,35 @@
+{
+  "appId": "com.srsb.associate.itgst.localtest",
+  "productName": "ASSOCIATE IT GST Ledger LOCAL TEST",
+  "copyright": "Copyright © SRSB",
+  "directories": {
+    "output": "release-local-test",
+    "buildResources": "electron/resources"
+  },
+  "files": [
+    "electron/**/*",
+    "dist/**/*",
+    "server.mjs",
+    "package.json"
+  ],
+  "extraResources": [],
+  "asar": false,
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "electron/resources/icon.ico",
+    "artifactName": "ASSOCIATE-IT-GST-Ledger-LOCAL-TEST-Setup-${version}-${arch}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "ASSOCIATE IT GST Ledger LOCAL TEST",
+    "uninstallDisplayName": "ASSOCIATE IT GST Ledger LOCAL TEST"
+  }
+}

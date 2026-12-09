@@ -5,6 +5,11 @@ dist/
 server.mjs
 server.mjs.map
 release/
+release-test/
+release-local-test/
+.electron-test-build/
+.electron-local-test-build/
+.local-desktop-test-smoke-data/
 coverage/
 .DS_Store
 *.log

@@ -19,6 +19,8 @@
     "electron:start": "electron .",
     "electron:verify": "node scripts/verify-electron-shell.mjs",
     "dist:win": "electron-builder --win nsis --x64",
+    "dist:win:test": "node scripts/dist-win-test.mjs",
+    "dist:win:local-test": "node scripts/dist-win-local-test.mjs",
     "e2e:prepare": "node scripts/e2e-prepare-data-dir.mjs",
     "e2e:assert-isolation": "node scripts/e2e-assert-isolation.mjs",
     "e2e:stage0-verify": "node scripts/e2e-stage0-regression.mjs",

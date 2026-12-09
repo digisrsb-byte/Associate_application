@@ -1,0 +1,40 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.srsb.associate.itgst.test",
+  "productName": "ASSOCIATE IT GST Ledger TEST",
+  "copyright": "Copyright © SRSB",
+  "directories": {
+    "output": "release-test",
+    "buildResources": "electron/resources"
+  },
+  "files": [
+    "electron/**/*",
+    "package.json",
+    "desktop-config.example.json"
+  ],
+  "extraResources": [
+    {
+      "from": "desktop-config.example.json",
+      "to": "desktop-config.example.json"
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "electron/resources/icon.ico",
+    "artifactName": "ASSOCIATE-IT-GST-Ledger-TEST-Setup-${version}-${arch}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "ASSOCIATE IT GST Ledger TEST",
+    "uninstallDisplayName": "ASSOCIATE IT GST Ledger TEST"
+  },
+  "asar": true
+}
